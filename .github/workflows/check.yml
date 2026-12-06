@@ -32,6 +32,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/preview/swarm"
           unzip -q "$bundle" -d "$RUNNER_TEMP/preview/swarm"
           (cd "$RUNNER_TEMP/preview/swarm" && sha256sum -c SHA256SUMS && test "$(cat COMMIT)" = "$GITHUB_SHA")
+          cmp docs/model.md "$RUNNER_TEMP/preview/swarm/model.md"
           python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/preview" &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT

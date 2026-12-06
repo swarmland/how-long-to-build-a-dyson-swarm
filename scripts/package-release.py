@@ -12,6 +12,7 @@ if "index.html" not in files:
     raise SystemExit("Run npm run build first")
 files["LICENSE"] = (root / "LICENSE").read_bytes()
 files["README.md"] = (root / "docs/release.md").read_bytes()
+files["model.md"] = (root / "docs/model.md").read_bytes()
 files["COMMIT"] = (commit + "\n").encode()
 files["SHA256SUMS"] = "".join(
     f"{hashlib.sha256(contents).hexdigest()}  {name}\n" for name, contents in sorted(files.items())
