@@ -58,3 +58,16 @@ test('target crossing on adjacent sides of the Mercury mass limit', () => {
   assert.equal(cases, 10050);
   console.log('Verified', cases, 'mass-limit and zero-delivery scenarios.');
 });
+
+test('Mercury-orbit geometry and film mass reproduce the published mass budget', () => {
+  // Armstrong & Sandberg (2013), section 4.1. Reference values are rounded.
+  const publishedArea = 4.21e22;
+  const publishedKgPerSquareMetre = 3.92;
+  const thickness = Math.round(publishedKgPerSquareMetre / 2700 * 1e6);
+  const { years } = simulate({ ...defaults, efficiency: 50, thickness });
+  const final = years.at(-1);
+  assert.equal(thickness, 1452);
+  assert.ok(Math.abs(targetArea / publishedArea - 1) < 0.002);
+  assert.ok(Math.abs(final.launched / final.area / publishedKgPerSquareMetre - 1) < 0.001);
+  assert.ok(Math.abs(final.area / targetArea - 1) < 0.002);
+});
