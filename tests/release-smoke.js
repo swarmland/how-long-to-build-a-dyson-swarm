@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium, firefox } from 'playwright';
 
@@ -96,7 +97,7 @@ async function checkLocalFile(browser, errors) {
   const file = pathToFileURL(process.argv[3]).href;
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => {
-    if (request.url().split('#')[0] !== file && !request.url().startsWith('data:')) {
+    if (request.url().split('#')[0] !== file && !request.url().startsWith('data:') && !request.url().startsWith('blob:')) {
       errors.push('Single-file preview requested another resource: ' + request.url());
     }
   });
@@ -112,6 +113,23 @@ async function checkLocalFile(browser, errors) {
   assert.equal(await page.locator('#result').textContent(), '826 years');
   assert.equal(await page.getByLabel('Inspect year').inputValue(), '400');
   assert.equal(await page.locator('#year-values').textContent(), readout);
+  await page.getByText('Year-by-year results', {exact:true}).click();
+  const downloadEvent = page.waitForEvent('download');
+  await page.getByRole('button', {name:'Download annual data (CSV)'}).click();
+  const download = await downloadEvent;
+  assert.equal(download.suggestedFilename(), 'mercury-swarm.csv');
+  const csv = await readFile(await download.path(), 'utf8');
+  const [header, ...rows] = csv.trimEnd().split(/\r?\n/);
+  assert.equal(header, 'year,harvested_kg,launched_kg,collector_area_m2,doubling_years,delivery_percent,thickness_um');
+  assert.equal(rows.length, 869);
+  const sample = rows[400].split(',').map(Number);
+  assert.deepEqual([sample[0], ...sample.slice(4)], [400, 20, 30, 200]);
+  assert.equal(await page.locator('tbody tr').nth(400).locator('td').nth(1).textContent(),
+    sample[1].toExponential(4));
+  const final = rows.at(-1).split(',').map(Number);
+  assert.equal(final[0], 868);
+  assert.equal(final[1], 3.301e23);
+
 }
 
 for (const engine of [chromium, firefox]) {
