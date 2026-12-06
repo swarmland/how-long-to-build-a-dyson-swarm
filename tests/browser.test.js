@@ -49,6 +49,28 @@ test('built chart responds to each input', async () => {
       if (recording) await page.waitForTimeout(1600);
       console.log(id, value, '403 years ->', expected);
     }
+    await page.reload();
+    const inspector = page.getByLabel('Inspect year');
+    async function checkYear(year, settings = defaults) {
+      assert.equal(await inspector.inputValue(), String(year));
+      const row = simulate(settings).years[year];
+      const fields = [row.harvested, row.launched, row.area / 1e6].map(value => value.toExponential(4));
+      const table = await page.locator('tbody tr').nth(year).locator('td').allTextContents();
+      assert.deepEqual(table, [String(year), ...fields]);
+      assert.equal(await page.locator('#year-values').textContent(), fields[0] + ' kg harvested · ' +
+        fields[1] + ' kg launched · ' + fields[2] + ' km² of collectors');
+    }
+    await checkYear(0);
+    const getChart = () => page.locator('canvas').evaluate(c => c.toDataURL());
+    const initialChart = await getChart();
+    await inspector.fill('399');
+    await inspector.press('ArrowUp');
+    await checkYear(400);
+    assert.notEqual(await getChart(), initialChart);
+    await page.locator('#efficiency').fill('30');
+    await checkYear(400, { ...defaults, efficiency: 30 });
+    await page.locator('#doubling').fill('1');
+    await checkYear(48, { ...defaults, efficiency: 30, doubling: 1 });
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

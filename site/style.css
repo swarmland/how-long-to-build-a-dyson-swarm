@@ -3,3 +3,7 @@
 .legend { display:flex; gap:1rem; flex-wrap:wrap; font-size:.85rem; }
 .legend span::before { content:""; display:inline-block; width:1.5rem; margin-right:.4rem; vertical-align:middle; border-top:3px solid #98e4d0; }
 .legend span + span::before { border-top:2px dashed #fbcd8d; }
+
+.inspect {display:flex;align-items:center;gap:.75rem;margin:1rem 0 .4rem}
+.inspect input {width:6rem;padding:.4rem;color:inherit;background:#14222b;border:1px solid #81919b;border-radius:.25rem;font:inherit}
+#year-values {color:#dce9e9;font-variant-numeric:tabular-nums}
