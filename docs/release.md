@@ -6,7 +6,7 @@ The next milestone is a public, documented release of the Mercury swarm simulato
 
 Extract the ZIP into an empty directory. In that directory run `sha256sum -c SHA256SUMS` (Linux) or `shasum -a 256 -c SHA256SUMS` (macOS). Start `python3 -m http.server 8000 --bind 127.0.0.1` and open http://localhost:8000/. The app uses local files and requires no account.
 
-The default build reaches its area target in model year 403. Open `/?doubling=20&efficiency=30&thickness=200` to reproduce year 826. Under “Year-by-year results”, download the CSV to inspect the annual mass and area values. Sources and assumptions are in “Model and sources”.
+The default build reaches its area target in model year 403. Open `/?doubling=20&efficiency=30&thickness=200` to reproduce year 826. Under “Year-by-year results”, download the CSV to inspect the annual mass and area values. The [model notes](model.md) include the equations, units, scenario assumptions, physical sources and a worked mass-budget comparison.
 
 ## Next milestone acceptance
 
