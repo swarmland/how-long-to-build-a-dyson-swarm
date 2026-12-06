@@ -8,7 +8,7 @@ Extract the ZIP and open **offline.html** in a browser. It includes the simulato
 
 To verify the extracted files, run `sha256sum -c SHA256SUMS` (Linux) or `shasum -a 256 -c SHA256SUMS` (macOS). To try the hosted entry point locally, start `python3 -m http.server 8000 --bind 127.0.0.1` and open http://localhost:8000/. The app uses local files and requires no account.
 
-The default build reaches its area target in model year 403. Open `/?doubling=20&efficiency=30&thickness=200` to reproduce year 826. Under “Year-by-year results”, download the CSV to inspect the annual mass and area values. The [model notes](model.md) include the equations, units, scenario assumptions, physical sources and a worked mass-budget comparison.
+The default build reaches its area target in model year 403. To reproduce year 826, set factory doubling time to 20 years, launch efficiency to 30%, and collector thickness to 200 μm. You can also open the [offline 826-year scenario](offline.html#doubling=20&efficiency=30&thickness=200) from the extracted directory. When serving the extracted files over HTTP, open the [hosted 826-year scenario](./?doubling=20&efficiency=30&thickness=200) relative to that directory. Under “Year-by-year results”, download the CSV to inspect the annual mass and area values. The [model notes](model.md) include the equations, units, scenario assumptions, physical sources and a worked mass-budget comparison.
 
 ## Next milestone acceptance
 
