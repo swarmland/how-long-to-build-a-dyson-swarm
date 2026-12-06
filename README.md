@@ -3,7 +3,7 @@ How long to build a Dyson swarm?: An open browser simulator for dismantling Merc
 
 ## Run locally
 
-Use Node 20 or newer. Run `npm ci`, `npm run build` and `python3 -m http.server 8000 --directory dist`. Open http://localhost:8000. The built site uses only local files.
+Use Node 20 or newer. Run `npm ci`, `npm run build` and `python3 -m http.server 8000 --directory dist`. Open http://localhost:8000. The built site uses only local files. After adjusting the sliders, copy the address to share the scenario. For example, `/?doubling=20&efficiency=30&thickness=200` selects a 20-year doubling time, 30% delivery and 200 μm film. Missing or invalid settings use their respective defaults.
 
 ## Model
 

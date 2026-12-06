@@ -9,7 +9,7 @@ test('built chart responds to each input', async () => {
   const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/style.css':'style.css'};
   const types = { html:'text/html', js:'text/javascript', css:'text/css' };
   const server = createServer(async (req, res) => {
-    const file = assets[req.url];
+    const file = assets[new URL(req.url, 'http://localhost').pathname];
     if (!file) { res.writeHead(404).end(); return; }
     try {
       const bytes = await readFile(new URL('../dist/' + file, import.meta.url));
@@ -30,9 +30,10 @@ test('built chart responds to each input', async () => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
-    await page.goto('http://127.0.0.1:' + server.address().port);
+    const root = 'http://127.0.0.1:' + server.address().port;
+    await page.goto(root);
     for (const [id,value,expected] of [['doubling',20,'786 years'],['efficiency',30,'413 years'],['thickness',200,'413 years'],['thickness',1,'337 years'],['efficiency',0,'Unreachable']]) {
-      await page.reload();
+      await page.goto(root);
       await page.waitForFunction(() => document.querySelector('#result').textContent === '403 years');
       const chart = page.locator('canvas');
       if (recording) await page.waitForTimeout(900);
@@ -49,7 +50,7 @@ test('built chart responds to each input', async () => {
       if (recording) await page.waitForTimeout(1600);
       console.log(id, value, '403 years ->', expected);
     }
-    await page.reload();
+    await page.goto(root);
     const inspector = page.getByLabel('Inspect year');
     async function checkYear(year, settings = defaults) {
       assert.equal(await inspector.inputValue(), String(year));
@@ -71,6 +72,30 @@ test('built chart responds to each input', async () => {
     await checkYear(400, { ...defaults, efficiency: 30 });
     await page.locator('#doubling').fill('1');
     await checkYear(48, { ...defaults, efficiency: 30, doubling: 1 });
+    await page.goto(root + '/?campaign=review#chart');
+    const historySize = await page.evaluate(() => history.length);
+    for (const [id, value] of Object.entries({doubling:20, efficiency:30, thickness:200})) {
+      await page.locator('#' + id).fill(String(value));
+    }
+    assert.equal(await page.evaluate(() => history.length), historySize);
+    const scenarioUrl = new URL(page.url());
+    assert.equal(scenarioUrl.searchParams.get('campaign'), 'review');
+    assert.equal(scenarioUrl.hash, '#chart');
+    const editedChart = await getChart();
+    const fresh = await browser.newPage({viewport:size});
+    try {
+      await fresh.goto(scenarioUrl.href);
+      for (const [id, value] of Object.entries({doubling:20, efficiency:30, thickness:200})) {
+        assert.equal(await fresh.locator('#' + id).inputValue(), String(value));
+      }
+      assert.equal(await fresh.locator('#result').textContent(), '826 years');
+      assert.equal(await fresh.locator('canvas').evaluate(c => c.toDataURL()), editedChart);
+      await fresh.goto(root + '/?doubling=&efficiency=0&thickness=5001');
+      assert.equal(await fresh.locator('#result').textContent(), 'Unreachable');
+      assert.equal(await fresh.locator('#doubling').inputValue(), '10');
+      assert.equal(await fresh.locator('#efficiency').inputValue(), '0');
+      assert.equal(await fresh.locator('#thickness').inputValue(), '100');
+    } finally { await fresh.close(); }
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
