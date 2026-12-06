@@ -116,6 +116,22 @@ test('built chart responds to each input', async () => {
       years.forEach((row, index) => assert.deepEqual(lines[index].split(',').map(Number),
         [row.year, row.harvested, row.launched, row.area, settings.doubling, settings.efficiency, settings.thickness]));
     }
+    await page.goto(root);
+    await inspector.fill('400');
+    const output = await page.locator('#year-values').textContent();
+    const beforeScale = await getChart();
+    const scaleChoice = page.getByLabel('Vertical scale');
+    await scaleChoice.focus();
+    await scaleChoice.press('End');
+    assert.equal(await scaleChoice.inputValue(), 'linear');
+    assert.notEqual(await getChart(), beforeScale);
+    assert.equal(await inspector.inputValue(), '400');
+    assert.equal(await page.locator('#year-values').textContent(), output);
+    assert.equal(await page.locator('#result').textContent(), '403 years');
+    await page.locator('#efficiency').fill('0');
+    await page.reload();
+    assert.equal(await scaleChoice.inputValue(), 'linear');
+    assert.equal(await page.locator('#result').textContent(), 'Unreachable');
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
