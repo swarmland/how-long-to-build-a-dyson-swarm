@@ -226,6 +226,19 @@ test('built chart responds to each input', async () => {
     await session.detach();
     await page.locator('#efficiency').fill('0');
     assert.match(await page.locator('#year-comparison').textContent(), /covers 0% of the target/);
+    for (const [efficiency, thickness, wording, result] of [
+      [74, 2147, 'just under 100%', 'Unreachable'],
+      [1, 29, 'just over 100%', '444 years']
+    ]) {
+      await page.goto(root + '/?efficiency=' + efficiency + '&thickness=' + thickness + '&year=444');
+      assert.equal(await page.locator('#result').textContent(), result);
+      assert.ok((await page.locator('#summary').textContent()).includes('yielding ' + wording));
+      assert.ok((await page.locator('#year-comparison').textContent()).includes('covers ' + wording));
+    }
+    for (const [thickness, direction] of [[90, 'earlier'], [103, 'later']]) {
+      await page.goto(root + '/?thickness=' + thickness);
+      assert.equal(await page.locator('#comparison').textContent(), '1 year ' + direction + ' than the default (403 years).');
+    }
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

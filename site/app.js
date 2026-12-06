@@ -46,13 +46,20 @@ function rowValues(row) {
   return [row.harvested, row.launched, row.area / 1e6].map(value => value.toExponential(4));
 }
 const targetPercent = new Intl.NumberFormat('en-US', { style: 'percent', maximumSignificantDigits: 4 });
+function describeCoverage(area) {
+  const text = targetPercent.format(area / targetArea);
+  if (text === '100%' && area !== targetArea) {
+    return area < targetArea ? 'just under 100%' : 'just over 100%';
+  }
+  return text;
+}
 function updateInspection() {
   syncAddress();
   const row = current.years[inspectedYear];
   const baseline = reference.years[Math.min(inspectedYear, reference.years.length - 1)];
   document.querySelector('#year-comparison').textContent = 'At year ' + inspectedYear +
-    ', the current scenario covers ' + targetPercent.format(row.area / targetArea) +
-    ' of the target. The default covers ' + targetPercent.format(baseline.area / targetArea) + '.';
+    ', the current scenario covers ' + describeCoverage(row.area) +
+    ' of the target. The default covers ' + describeCoverage(baseline.area) + '.';
   const [harvested, launched, area] = rowValues(row);
   document.querySelector('#year-values').textContent =
     harvested + ' kg harvested · ' + launched + ' kg launched · ' + area + ' km² of collectors';
@@ -186,10 +193,10 @@ function render() {
   if (current.completionYear !== null) {
     const delta = current.completionYear - reference.completionYear;
     comparison = delta === 0 ? 'Same completion year as the default.' :
-      Math.abs(delta) + ' years ' + (delta < 0 ? 'earlier' : 'later') + ' than the default (' + reference.completionYear + ' years).';
+      Math.abs(delta) + (Math.abs(delta) === 1 ? ' year ' : ' years ') + (delta < 0 ? 'earlier' : 'later') + ' than the default (' + reference.completionYear + ' years).';
   }
   document.querySelector('#comparison').textContent = comparison;
-  document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + (100 * last.area / targetArea).toLocaleString('en-US', {maximumFractionDigits:2}) + '% of the target.';
+  document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + describeCoverage(last.area) + ' of the target.';
   if (current.completionYear === null) {
     const explanation = settings.efficiency === 0
       ? 'At 0% launch efficiency, no collector material reaches orbit.'
