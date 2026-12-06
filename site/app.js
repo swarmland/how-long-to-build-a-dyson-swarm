@@ -155,6 +155,17 @@ function chart() {
   ctx.strokeStyle = '#ffffff';
   ctx.stroke();
 }
+const annualResults = document.querySelector('#annual-results');
+const tableBody = annualResults.querySelector('tbody');
+function renderAnnualTable() {
+  tableBody.innerHTML = current.years.map(r =>
+    '<tr><td>' + [r.year, ...rowValues(r)].join('</td><td>') + '</td></tr>').join('');
+}
+annualResults.addEventListener('toggle', () => {
+  if (annualResults.open) renderAnnualTable();
+  else tableBody.replaceChildren();
+});
+
 function render() {
   current = simulate(settings);
   const last = current.years.at(-1);
@@ -178,8 +189,7 @@ function render() {
   inspectedYear = Math.min(inspectedYear, last.year);
   inspector.value = inspectedYear;
   updateInspection();
-  document.querySelector('tbody').innerHTML = current.years.map(r =>
-    '<tr><td>' + [r.year, ...rowValues(r)].join('</td><td>') + '</td></tr>').join('');
+  if (annualResults.open) renderAnnualTable();
   chart();
 }
 new ResizeObserver(chart).observe(canvas);
