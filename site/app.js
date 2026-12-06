@@ -8,6 +8,18 @@ const query = new URLSearchParams(location.search);
 let current;
 const inspector = document.querySelector('#inspect-year');
 let inspectedYear = 0;
+document.querySelector('#download-series').addEventListener('click', () => {
+  const header = 'year,harvested_kg,launched_kg,collector_area_m2,doubling_years,delivery_percent,thickness_um';
+  const rows = current.years.map(({ year, harvested, launched, area }) =>
+    [year, harvested, launched, area, settings.doubling, settings.efficiency, settings.thickness].join(','));
+  const file = new Blob([[header, ...rows, ''].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(file);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'mercury-swarm.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
 function rowValues(row) {
   return [row.harvested, row.launched, row.area / 1e6].map(value => value.toExponential(4));
 }
