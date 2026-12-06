@@ -107,7 +107,11 @@ test('built chart responds to each input', async () => {
       const csv = await readFile(await download.path(), 'utf8');
       const [header, ...lines] = csv.trimEnd().split(/\r?\n/);
       assert.equal(header, 'year,harvested_kg,launched_kg,collector_area_m2,doubling_years,delivery_percent,thickness_um');
-      const years = simulate(settings).years;
+      // Test exact CSV round-tripping against the engine in the exporting runtime.
+      const years = await page.evaluate(async values => {
+        const { simulate } = await import('./model.js');
+        return simulate(values).years;
+      }, settings);
       assert.equal(lines.length, years.length);
       years.forEach((row, index) => assert.deepEqual(lines[index].split(',').map(Number),
         [row.year, row.harvested, row.launched, row.area, settings.doubling, settings.efficiency, settings.thickness]));
