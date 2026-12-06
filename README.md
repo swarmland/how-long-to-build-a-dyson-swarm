@@ -16,3 +16,7 @@ The target 4πr² represents enough projected collector area for an ideal spheri
 ## Reproduce the checks
 
 Run `npm test` for numerical outputs and conservation assertions. After building, run `npx playwright install chromium` and `npm run check:browser` to verify the default and each slider against the built site. The browser test also accepts CHROME_BIN for a locally installed Chromium executable.
+
+## Release candidate
+
+From a clean checkout, run `npm ci`, `npm run build`, and `python3 scripts/package-release.py`. CI verifies that two builds of the archive match, checks every extracted payload hash and opens the extracted site under a nested path in Chromium. The commit-specific artifact contains the ZIP. The [release guide](docs/release.md) describes local use and the proposed public-release milestone.
