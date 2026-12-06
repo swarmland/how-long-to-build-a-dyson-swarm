@@ -4,6 +4,7 @@ const settings = { ...defaults };
 const controls = document.querySelector('#controls');
 const canvas = document.querySelector('canvas');
 const reference = simulate(defaults);
+const query = new URLSearchParams(location.search);
 let current;
 const inspector = document.querySelector('#inspect-year');
 let inspectedYear = 0;
@@ -40,10 +41,25 @@ for (const [key, title, min, max, unit] of [
   const input = label.querySelector('input');
   input.id = key;
   input.setAttribute('aria-label', title);
-  Object.assign(input, { min, max, value: defaults[key] });
+  const raw = query.get(key);
+  const requested = Number(raw);
+  if (raw !== null && /^\d+$/.test(raw) && Number.isSafeInteger(requested) && requested >= min && requested <= max) {
+    settings[key] = requested;
+  }
+  Object.assign(input, { min, max, value: settings[key] });
   const show = () => label.querySelector('output').textContent = input.value + ' ' + unit;
   show();
-  input.oninput = () => { settings[key] = Number(input.value); show(); render(); };
+  input.oninput = () => {
+    settings[key] = Number(input.value);
+    const url = new URL(location.href);
+    for (const [name, value] of Object.entries(settings)) {
+      if (value === defaults[name]) url.searchParams.delete(name);
+      else url.searchParams.set(name, value);
+    }
+    history.replaceState(history.state, '', url);
+    show();
+    render();
+  };
   controls.append(label);
 }
 
