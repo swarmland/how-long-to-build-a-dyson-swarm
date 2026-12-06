@@ -72,11 +72,21 @@ async function checkLocalFile(browser, errors) {
       errors.push('Single-file preview requested another resource: ' + request.url());
     }
   });
+  async function inspectOutcome(label, year) {
+    await page.getByRole('button', { name: label }).press('Enter');
+    const expected = String(year);
+    assert.equal(await page.locator('#inspect-year').inputValue(), expected);
+    await page.reload();
+    assert.equal(await page.locator('#inspect-year').inputValue(), expected);
+    assert.equal(new URLSearchParams(new URL(page.url()).hash.slice(1)).get('year'), expected);
+  }
   await page.goto(file);
+  await inspectOutcome('Inspect first year at target', 403);
   assert.equal(await page.locator('#result').textContent(), '403 years');
   for (const [key, value] of Object.entries({doubling:20, efficiency:30, thickness:200})) {
     await page.locator('#' + key).fill(String(value));
   }
+  await inspectOutcome('Inspect first year at target', 826);
   await page.getByLabel('Inspect year').fill('400');
   const readout = await page.locator('#year-values').textContent();
   assert.ok(readout.includes('kg harvested'));
@@ -84,6 +94,9 @@ async function checkLocalFile(browser, errors) {
   assert.equal(await page.locator('#result').textContent(), '826 years');
   assert.equal(await page.getByLabel('Inspect year').inputValue(), '400');
   assert.equal(await page.locator('#year-values').textContent(), readout);
+  await page.locator('#efficiency').fill('0');
+  assert.equal(await page.locator('#result').textContent(), 'Unreachable');
+  await inspectOutcome('Inspect depletion year', 868);
 }
 
 const firefoxBrowser = await firefox.launch();

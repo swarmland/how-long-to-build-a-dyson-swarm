@@ -52,6 +52,13 @@ function updateInspection() {
   document.querySelector('#year-values').textContent =
     harvested + ' kg harvested · ' + launched + ' kg launched · ' + area + ' km² of collectors';
 }
+const inspectOutcome = document.querySelector('#inspect-outcome');
+inspectOutcome.addEventListener('click', () => {
+  inspectedYear = current.completionYear ?? current.years.at(-1).year;
+  inspector.value = inspectedYear;
+  updateInspection();
+  chart();
+});
 inspector.addEventListener('input', () => {
   if (!inspector.validity.valid || !Number.isInteger(inspector.valueAsNumber)) return;
   inspectedYear = inspector.valueAsNumber;
@@ -193,6 +200,7 @@ function render() {
         current.maxThicknessMicrons + ' μm thick.';
     document.querySelector('#summary').textContent += ' ' + explanation;
   }
+  inspectOutcome.textContent = current.completionYear === null ? 'Inspect depletion year' : 'Inspect first year at target';
   inspector.max = last.year;
   inspectedYear = Math.min(inspectedYear, last.year);
   inspector.value = inspectedYear;

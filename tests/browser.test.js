@@ -32,6 +32,23 @@ test('built chart responds to each input', async () => {
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
     const root = 'http://127.0.0.1:' + server.address().port;
     await page.goto(root);
+    for (const [query, label, year] of [
+      ['', 'Inspect first year at target', 403],
+      ['?doubling=20&efficiency=30&thickness=200', 'Inspect first year at target', 826],
+      ['?efficiency=0', 'Inspect depletion year', 444]
+    ]) {
+      await page.goto(root + '/' + query);
+      await page.getByRole('button', { name: label }).press('Enter');
+      assert.equal(await page.getByLabel('Inspect year', { exact: true }).inputValue(), String(year));
+      assert.equal(new URL(page.url()).searchParams.get('year'), String(year));
+      const settings = { ...defaults };
+      for (const [key, value] of new URLSearchParams(query)) settings[key] = Number(value);
+      const sample = simulate(settings).years[year];
+      assert.equal(await page.locator('#year-values').textContent(),
+        sample.harvested.toExponential(4) + ' kg harvested · ' +
+        sample.launched.toExponential(4) + ' kg launched · ' +
+        (sample.area / 1e6).toExponential(4) + ' km² of collectors');
+    }
     for (const [id,value,expected] of [['doubling',20,'786 years'],['efficiency',30,'413 years'],['thickness',200,'413 years'],['thickness',1,'337 years'],['efficiency',0,'Unreachable']]) {
       await page.goto(root);
       await page.waitForFunction(() => document.querySelector('#result').textContent === '403 years');
