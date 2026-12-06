@@ -22,3 +22,7 @@ Run `npm test` for numerical outputs and conservation assertions. After building
 Armstrong and Sandberg estimate a sphere area of 4.21 × 10²² m² at Mercury’s orbit. Allocating half of Mercury’s mass to reflective surfaces gives about 3.92 kg per square metre. Their 0.5 mm figure is an equivalent uniform iron thickness for that material budget. [Armstrong and Sandberg (2013), section 4.1](https://doi.org/10.1016/j.actaastro.2013.04.002)
 
 To compare that budget with this simulator’s aluminium film, divide 3.92 kg/m² by 2,700 kg/m³ and round to the nearest selectable thickness, 1,452 μm. Set delivery to 50% to allocate the same mass fraction to collectors. At depletion the simulator covers 99.904% of its target area. The small difference from full coverage reflects the rounded reference values and the simulator’s adopted planetary constants. This comparison checks geometry and material accounting. The paper models the construction timeline separately using energy feedback.
+
+## Release candidate
+
+From a clean checkout, run `npm ci`, `npm run build`, and `python3 scripts/package-release.py`. CI verifies that two builds of the archive match, checks every extracted payload hash and opens the extracted site under a nested path in Chromium. The commit-specific artifact contains the ZIP. The [release guide](docs/release.md) describes local use and the proposed public-release milestone.
