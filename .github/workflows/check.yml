@@ -10,6 +10,7 @@ jobs:
           node-version: 22
       - run: npm ci
       - run: npm test
+      - run: python3 scripts/check-annual-mass.py
       - run: npm run build
       - run: npx playwright install --with-deps chromium firefox
       - run: npm run check:browser
