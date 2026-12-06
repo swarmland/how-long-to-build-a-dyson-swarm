@@ -41,6 +41,7 @@ test('target crossing on adjacent sides of the Mercury mass limit', () => {
           Math.ceil(Math.log1p(requiredMass * growth / initialRateKgPerYear) / growth);
         const result = simulate(settings);
         assert.equal(result.completionYear, expected, JSON.stringify(settings));
+        assert.equal(result.maxThicknessMicrons, lastFeasibleMicrons);
         if (expected !== null) {
           assert.ok(result.years[expected - 1].area < targetArea);
           assert.ok(result.years[expected].area >= targetArea);

@@ -162,6 +162,13 @@ function render() {
   }
   document.querySelector('#comparison').textContent = comparison;
   document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + (100 * last.area / targetArea).toLocaleString('en-US', {maximumFractionDigits:2}) + '% of the target.';
+  if (current.completionYear === null) {
+    const explanation = settings.efficiency === 0
+      ? 'At 0% launch efficiency, no collector material reaches orbit.'
+      : 'At this launch efficiency, the available mass can cover the target with film up to ' +
+        current.maxThicknessMicrons + ' μm thick.';
+    document.querySelector('#summary').textContent += ' ' + explanation;
+  }
   inspector.max = last.year;
   inspectedYear = Math.min(inspectedYear, last.year);
   inspector.value = inspectedYear;
