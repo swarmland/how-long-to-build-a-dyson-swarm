@@ -5,6 +5,15 @@ const controls = document.querySelector('#controls');
 const canvas = document.querySelector('canvas');
 const reference = simulate(defaults);
 const query = new URLSearchParams(location.search);
+const scaleChoice = document.querySelector('#vertical-scale');
+scaleChoice.value = query.get('scale') === 'linear' ? 'linear' : 'log';
+scaleChoice.addEventListener('change', () => {
+  const url = new URL(location.href);
+  if (scaleChoice.value === 'linear') url.searchParams.set('scale', 'linear');
+  else url.searchParams.delete('scale');
+  history.replaceState(history.state, '', url);
+  chart();
+});
 let current;
 const inspector = document.querySelector('#inspect-year');
 let inspectedYear = 0;
@@ -87,15 +96,26 @@ function chart() {
   const referenceEnd = reference.years.at(-1);
   const horizon = Math.ceil(Math.max(last.year, referenceEnd.year) / 100) * 100;
   const x = t => 48 + t / horizon * (width - 72);
-  // Log1p retains zero and keeps the exponential growth legible.
-  const maxPercent = Math.max(100, 10 ** Math.ceil(Math.log10(Math.max(last.area, referenceEnd.area) / targetArea * 100)));
-  const y = p => height - 28 - Math.log1p(p) / Math.log1p(maxPercent) * (height - 42);
+  const peak = Math.max(100, Math.max(last.area, referenceEnd.area) / targetArea * 100);
+  const linear = scaleChoice.value === 'linear';
+  const magnitude = 10 ** Math.floor(Math.log10(peak));
+  const maxPercent = linear ? Math.ceil(peak / magnitude) * magnitude : 10 ** Math.ceil(Math.log10(peak));
+  const ticks = linear ? [0, 1, 2, 3, 4].map(i => i * maxPercent / 4) :
+    [0, 1, 10, 100, 1000, 10000, 100000, 1000000].filter(p => p <= maxPercent);
+  const y = p => {
+    const fraction = linear ? p / maxPercent : Math.log1p(p) / Math.log1p(maxPercent);
+    return height - 28 - fraction * (height - 42);
+  };
   ctx.font = '12px sans-serif';
-  for (const p of [0, 1, 10, 100, 1000, 10000, 100000, 1000000].filter(p => p <= maxPercent)) {
-    ctx.fillStyle = '#dce3df'; ctx.textAlign = 'right'; ctx.fillText(p + '%', 45, y(p) + 4);
-    ctx.strokeStyle = p === 100 ? '#c19b65' : '#43515a';
-    ctx.beginPath(); ctx.moveTo(x(0), y(p)); ctx.lineTo(x(horizon), y(p)); ctx.stroke();
+  function gridLine(percent, color) {
+    ctx.strokeStyle = color;
+    ctx.beginPath(); ctx.moveTo(x(0), y(percent)); ctx.lineTo(x(horizon), y(percent)); ctx.stroke();
   }
+  for (const p of ticks) {
+    ctx.fillStyle = '#dce3df'; ctx.textAlign = 'right'; ctx.fillText(p + '%', 45, y(p) + 4);
+    gridLine(p, '#43515a');
+  }
+  gridLine(100, '#c19b65');
   ctx.textAlign = 'center';
   for (const t of [0, horizon / 2, horizon]) ctx.fillText(t, x(t), height - 6);
   function drawSeries(series, color, dash, lineWidth) {
