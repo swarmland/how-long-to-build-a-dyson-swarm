@@ -3,6 +3,7 @@ import { simulate, defaults, targetArea } from './model.js';
 const settings = { ...defaults };
 const controls = document.querySelector('#controls');
 const canvas = document.querySelector('canvas');
+const reference = simulate(defaults);
 let current;
 for (const [key, title, min, max, unit] of [
   ['doubling', 'Factory doubling time', 1, 50, 'years'],
@@ -30,10 +31,11 @@ function chart() {
   ctx.scale(scale, scale);
   const last = current.years.at(-1);
   // Round the horizon up to an integral century.
-  const horizon = Math.ceil(last.year / 100) * 100;
+  const referenceEnd = reference.years.at(-1);
+  const horizon = Math.ceil(Math.max(last.year, referenceEnd.year) / 100) * 100;
   const x = t => 48 + t / horizon * (width - 72);
   // Log1p retains zero and keeps the exponential growth legible.
-  const maxPercent = Math.max(100, 10 ** Math.ceil(Math.log10(last.area / targetArea * 100 || 1)));
+  const maxPercent = Math.max(100, 10 ** Math.ceil(Math.log10(Math.max(last.area, referenceEnd.area) / targetArea * 100)));
   const y = p => height - 28 - Math.log1p(p) / Math.log1p(maxPercent) * (height - 42);
   ctx.font = '12px sans-serif';
   for (const p of [0, 1, 10, 100, 1000, 10000, 100000, 1000000].filter(p => p <= maxPercent)) {
@@ -43,14 +45,29 @@ function chart() {
   }
   ctx.textAlign = 'center';
   for (const t of [0, horizon / 2, horizon]) ctx.fillText(t, x(t), height - 6);
-  ctx.beginPath();
-  for (const row of current.years) ctx.lineTo(x(row.year), y(100 * row.area / targetArea));
-  ctx.strokeStyle = '#98e4d0'; ctx.lineWidth = 3; ctx.stroke();
+  function drawSeries(series, color, dash, lineWidth) {
+    ctx.beginPath();
+    for (const row of series.years) ctx.lineTo(x(row.year), y(100 * row.area / targetArea));
+    ctx.lineTo(x(horizon), y(100 * series.years.at(-1).area / targetArea));
+    ctx.strokeStyle = color;
+    ctx.setLineDash(dash);
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+  }
+  drawSeries(current, '#98e4d0', [], 3);
+  drawSeries(reference, '#fbcd8d', [7, 5], 1.5);
 }
 function render() {
   current = simulate(settings);
   const last = current.years.at(-1);
   document.querySelector('#result').textContent = current.completionYear === null ? 'Unreachable' : current.completionYear + ' years';
+  let comparison = 'Default reaches the target in ' + reference.completionYear + ' years.';
+  if (current.completionYear !== null) {
+    const delta = current.completionYear - reference.completionYear;
+    comparison = delta === 0 ? 'Same completion year as the default.' :
+      Math.abs(delta) + ' years ' + (delta < 0 ? 'earlier' : 'later') + ' than the default (' + reference.completionYear + ' years).';
+  }
+  document.querySelector('#comparison').textContent = comparison;
   document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + (100 * last.area / targetArea).toLocaleString('en-US', {maximumFractionDigits:2}) + '% of the target.';
   document.querySelector('tbody').innerHTML = current.years.map(r =>
     '<tr><td>' + [r.year, r.harvested.toExponential(4), r.launched.toExponential(4), (r.area / 1e6).toExponential(4)].join('</td><td>') + '</td></tr>').join('');
