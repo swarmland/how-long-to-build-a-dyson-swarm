@@ -33,9 +33,9 @@ test('built chart responds to each input', async () => {
     const root = 'http://127.0.0.1:' + server.address().port;
     await page.goto(root + '/?doubling=20&efficiency=30&thickness=200');
     const session = await context.newCDPSession(page);
-    const { root: documentNode } = await session.send('DOM.getDocument');
+    const { root: slidersDocument } = await session.send('DOM.getDocument');
     for (const [id, unit, restored] of [['doubling', 'years', 20], ['efficiency', '%', 30], ['thickness', 'μm', 200]]) {
-      const { nodeId } = await session.send('DOM.querySelector', { nodeId: documentNode.nodeId, selector: '#' + id });
+      const { nodeId } = await session.send('DOM.querySelector', { nodeId: slidersDocument.nodeId, selector: '#' + id });
       for (const expected of [restored, restored + 1]) {
         if (expected !== restored) await page.locator('#' + id).press('ArrowRight');
         const { nodes } = await session.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
@@ -44,7 +44,6 @@ test('built chart responds to each input', async () => {
         assert.equal(Number(nodes[0].value.value), expected);
       }
     }
-    await session.detach();
     await page.goto(root);
     for (const [query, label, year] of [
       ['', 'Inspect first year at target', 403],
@@ -242,7 +241,6 @@ test('built chart responds to each input', async () => {
     await page.goto(root + '/?doubling=20&year=600');
     const yearComparison = 'At year 600, the current scenario covers 0.1634% of the target. The default covers 1,741%.';
     assert.equal(await page.locator('#year-comparison').textContent(), yearComparison);
-    const session = await page.context().newCDPSession(page);
     const { root: documentNode } = await session.send('DOM.getDocument');
     const { nodeId } = await session.send('DOM.querySelector', { nodeId:documentNode.nodeId, selector:'canvas' });
     const { nodes } = await session.send('Accessibility.getPartialAXTree', { nodeId });
