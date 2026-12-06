@@ -2,7 +2,17 @@ import assert from 'node:assert/strict';
 import { chromium, firefox } from 'playwright';
 
 const address = process.argv[2];
-function watchErrors(page, errors) {
+async function watchReleaseRequests(page, errors) {
+  const base = new URL(address);
+  await page.route(/^https?:/, async route => {
+    const url = new URL(route.request().url());
+    if (url.origin === base.origin && url.pathname.startsWith(base.pathname)) {
+      await route.continue();
+    } else {
+      errors.push('Request outside extracted release: ' + url.href);
+      await route.abort();
+    }
+  });
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() === 'error') errors.push(message.text());
@@ -11,7 +21,7 @@ function watchErrors(page, errors) {
 
 async function checkDesktop(browser, errors) {
   const page = await browser.newPage();
-  watchErrors(page, errors);
+  await watchReleaseRequests(page, errors);
   for (const [query, expected] of [['', '403 years'], ['?doubling=20&efficiency=30&thickness=200', '826 years']]) {
     await page.goto(address + query);
     await page.waitForFunction(value => document.querySelector('#result')?.textContent === value, expected);
@@ -25,13 +35,24 @@ async function checkDesktop(browser, errors) {
   await page.reload();
   assert.equal(await page.locator('#efficiency').inputValue(), '0');
   assert.equal(await page.locator('#result').textContent(), 'Unreachable');
+  // After the static files load, a changed scenario must work even without the local server.
+  await page.context().setOffline(true);
+  await page.locator('#efficiency').fill('30');
+  assert.equal(await page.locator('#result').textContent(), '826 years');
+  await page.getByLabel('Inspect year').fill('400');
+  await page.getByText('Year-by-year results', {exact:true}).click();
+  await page.locator('tbody tr').first().waitFor({state:'visible'});
+  const year = page.locator('tbody tr').nth(400);
+  const mass = await year.locator('td').nth(1).textContent();
+  assert.ok((await page.locator('#year-values').textContent()).includes(mass + ' kg harvested'));
+
 }
 
 async function checkPhone(browser, errors) {
   const phone = await browser.newPage({
     viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true
   });
-  watchErrors(phone, errors);
+  await watchReleaseRequests(phone, errors);
   await phone.goto(address);
   async function fitsViewport(width) {
     const actual = await phone.evaluate(() => ({
