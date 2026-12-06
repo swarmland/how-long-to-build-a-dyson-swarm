@@ -13,3 +13,5 @@ The default build reaches its area target in model year 403. Open `/?doubling=20
 ## Next milestone acceptance
 
 After the chart milestone merges, build a candidate from the accepted commit and publish its verified files at a stable HTTPS address. From a fresh, signed-out browser, verify the default chart and the 826-year scenario, change each slider and download the annual data. Check the served file hashes against the release manifest. Record the public URL, source commit and verification results in the project. The CI artifact is the staging deliverable. Public release acceptance requires the live URL checks.
+
+From the source checkout, run `python3 scripts/verify-served-release.py path/to/ci-release.zip https://your-host.example/swarm/` with Python 3.11 or later. The verifier downloads every packaged file from that directory and compares its bytes with the corresponding entry in the trusted CI ZIP.
