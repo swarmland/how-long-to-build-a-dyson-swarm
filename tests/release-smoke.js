@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { pathToFileURL } from 'node:url';
+import { chromium, firefox } from 'playwright';
 
 const address = process.argv[2];
 const browser = await chromium.launch();
@@ -56,7 +57,40 @@ try {
   assert.equal(await phone.locator('#result').textContent(), '826 years');
   assert.equal(await phone.getByLabel('Inspect year').inputValue(), '400');
   assert.equal(await phone.locator('#year-values').textContent(), readout);
+  await checkLocalFile(browser, errors);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
+}
+
+async function checkLocalFile(browser, errors) {
+  const page = await browser.newPage({ offline: true });
+  const file = pathToFileURL(process.argv[3]).href;
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('request', request => {
+    if (request.url().split('#')[0] !== file && !request.url().startsWith('data:')) {
+      errors.push('Single-file preview requested another resource: ' + request.url());
+    }
+  });
+  await page.goto(file);
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  for (const [key, value] of Object.entries({doubling:20, efficiency:30, thickness:200})) {
+    await page.locator('#' + key).fill(String(value));
+  }
+  await page.getByLabel('Inspect year').fill('400');
+  const readout = await page.locator('#year-values').textContent();
+  assert.ok(readout.includes('kg harvested'));
+  await page.reload();
+  assert.equal(await page.locator('#result').textContent(), '826 years');
+  assert.equal(await page.getByLabel('Inspect year').inputValue(), '400');
+  assert.equal(await page.locator('#year-values').textContent(), readout);
+}
+
+const firefoxBrowser = await firefox.launch();
+try {
+  const errors = [];
+  await checkLocalFile(firefoxBrowser, errors);
+  assert.deepEqual(errors, []);
+} finally {
+  await firefoxBrowser.close();
 }

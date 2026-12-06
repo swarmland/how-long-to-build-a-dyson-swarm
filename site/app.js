@@ -5,19 +5,32 @@ const controls = document.querySelector('#controls');
 const canvas = document.querySelector('canvas');
 const reference = simulate(defaults);
 const targetPercent = new Intl.NumberFormat('en-US', { style: 'percent', maximumSignificantDigits: 4 });
-const query = new URLSearchParams(location.search);
+const fromDisk = location.protocol === 'file:';
+const query = new URLSearchParams(fromDisk ? location.hash.slice(1) : location.search);
 const scaleChoice = document.querySelector('#vertical-scale');
 scaleChoice.value = query.get('scale') === 'linear' ? 'linear' : 'log';
 scaleChoice.addEventListener('change', () => {
-  const url = new URL(location.href);
-  if (scaleChoice.value === 'linear') url.searchParams.set('scale', 'linear');
-  else url.searchParams.delete('scale');
-  history.replaceState(history.state, '', url);
+  syncAddress();
   chart();
 });
 let current;
 const inspector = document.querySelector('#inspect-year');
-let inspectedYear = 0;
+const yearParam = query.get('year');
+const yearNumber = Number(yearParam);
+let inspectedYear = /^\d+$/.test(yearParam ?? '') && Number.isSafeInteger(yearNumber) ? yearNumber : 0;
+
+function syncAddress() {
+  const url = new URL(location.href);
+  const params = fromDisk ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
+  const parameters = { ...settings, year: inspectedYear, scale: scaleChoice.value };
+  const omitted = { ...defaults, year: 0, scale: 'log' };
+  for (const [name, value] of Object.entries(parameters)) {
+    if (value === omitted[name]) params.delete(name);
+    else params.set(name, value);
+  }
+  if (fromDisk) url.hash = params.toString();
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
 document.querySelector('#download-series').addEventListener('click', () => {
   const header = 'year,harvested_kg,launched_kg,collector_area_m2,doubling_years,delivery_percent,thickness_um';
   const rows = current.years.map(({ year, harvested, launched, area }) =>
@@ -34,6 +47,7 @@ function rowValues(row) {
   return [row.harvested, row.launched, row.area / 1e6].map(value => value.toExponential(4));
 }
 function updateInspection() {
+  syncAddress();
   const [harvested, launched, area] = rowValues(current.years[inspectedYear]);
   document.querySelector('#year-values').textContent =
     harvested + ' kg harvested · ' + launched + ' kg launched · ' + area + ' km² of collectors';
@@ -81,12 +95,6 @@ for (const [key, title, min, max, unit] of [
     settings[key] = value;
     input.value = value;
     if (exact.valueAsNumber !== value) exact.value = value;
-    const url = new URL(location.href);
-    for (const [name, value] of Object.entries(settings)) {
-      if (value === defaults[name]) url.searchParams.delete(name);
-      else url.searchParams.set(name, value);
-    }
-    history.replaceState(history.state, '', url);
     render();
   }
   input.oninput = () => update(input.valueAsNumber);
