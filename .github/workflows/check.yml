@@ -24,6 +24,9 @@ jobs:
           python3 scripts/package-release.py
           bundle="release/mercury-swarm-${GITHUB_SHA}.zip"
           cp "$bundle" "$RUNNER_TEMP/first-build.zip"
+          mkdir -p dist/retired/assets
+          touch dist/obsolete.txt dist/retired/assets/old.js
+          npm run build
           python3 scripts/package-release.py
           cmp "$bundle" "$RUNNER_TEMP/first-build.zip"
           mkdir -p "$RUNNER_TEMP/preview/swarm"
