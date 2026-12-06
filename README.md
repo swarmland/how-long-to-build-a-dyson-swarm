@@ -11,7 +11,7 @@ The [model notes](docs/model.md) give the harvest equation, units, sourced physi
 
 ## Reproduce the checks
 
-Run `npm test` for numerical outputs and conservation assertions. After building, run `npx playwright install chromium` and `npm run check:browser` to verify the default and each slider against the built site. The browser test also accepts CHROME_BIN for a locally installed Chromium executable.
+Run `npm test` for numerical outputs and conservation assertions. With Python 3.10 or newer, run `python3 scripts/check-annual-mass.py` to compare every annual harvest value across the 50 supported doubling times with an independent 60-digit recurrence. After building, run `npx playwright install chromium` and `npm run check:browser` to verify the default and each slider against the built site. The browser test also accepts CHROME_BIN for a locally installed Chromium executable.
 
 ## Release candidate
 
