@@ -196,6 +196,24 @@ test('built chart responds to each input', async () => {
     await rows.first().waitFor({state:'visible'});
     assert.equal(await rows.count(), 445);
     assert.equal(await rows.last().locator('td').first().textContent(), '444');
+    // Check the positions actually painted for the largest percentage labels.
+    await page.setViewportSize({width:320, height:640});
+    await page.addInitScript(() => {
+      window.chartTicks = [];
+      const paint = CanvasRenderingContext2D.prototype.fillText;
+      CanvasRenderingContext2D.prototype.fillText = function(text, x, y, ...args) {
+        if (this.canvas.matches('article canvas') && String(text).endsWith('%')) {
+          window.chartTicks.push({ text, left: x - this.measureText(text).width });
+        }
+        return paint.call(this, text, x, y, ...args);
+      };
+    });
+    for (const [mode, largestTick] of [['log','1000000%'], ['linear','300000%']]) {
+      await page.goto(root + '/?thickness=1&efficiency=100&scale=' + mode);
+      await page.waitForFunction(tick => window.chartTicks.some(t => t.text === tick), largestTick);
+      const clipped = await page.evaluate(() => window.chartTicks.filter(t => t.left < 0));
+      assert.deepEqual(clipped, []);
+    }
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

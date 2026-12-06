@@ -112,7 +112,6 @@ function chart() {
   // Round the horizon up to an integral century.
   const referenceEnd = reference.years.at(-1);
   const horizon = Math.ceil(Math.max(last.year, referenceEnd.year) / 100) * 100;
-  const x = t => 48 + t / horizon * (width - 72);
   const peak = Math.max(100, Math.max(last.area, referenceEnd.area) / targetArea * 100);
   const linear = scaleChoice.value === 'linear';
   const magnitude = 10 ** Math.floor(Math.log10(peak));
@@ -124,12 +123,16 @@ function chart() {
     return height - 28 - fraction * (height - 42);
   };
   ctx.font = '12px sans-serif';
+  const widestTick = Math.max(...ticks.map(p => ctx.measureText(p + '%').width));
+  const plotLeft = Math.ceil(widestTick) + 8;
+  const plotRight = width - Math.ceil(ctx.measureText(String(horizon)).width / 2) - 4;
+  const x = t => plotLeft + t / horizon * (plotRight - plotLeft);
   function gridLine(percent, color) {
     ctx.strokeStyle = color;
     ctx.beginPath(); ctx.moveTo(x(0), y(percent)); ctx.lineTo(x(horizon), y(percent)); ctx.stroke();
   }
   for (const p of ticks) {
-    ctx.fillStyle = '#dce3df'; ctx.textAlign = 'right'; ctx.fillText(p + '%', 45, y(p) + 4);
+    ctx.fillStyle = '#dce3df'; ctx.textAlign = 'right'; ctx.fillText(p + '%', plotLeft - 4, y(p) + 4);
     gridLine(p, '#43515a');
   }
   gridLine(100, '#c19b65');
