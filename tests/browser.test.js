@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { simulate, defaults } from '../site/model.js';
 import { chromium } from 'playwright';
 
 test('built chart responds to each input', async () => {
@@ -30,7 +31,7 @@ test('built chart responds to each input', async () => {
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
     await page.goto('http://127.0.0.1:' + server.address().port);
-    for (const [id,value,expected] of [['doubling',20,'786 years'],['efficiency',30,'413 years'],['thickness',200,'413 years'],['efficiency',0,'Unreachable']]) {
+    for (const [id,value,expected] of [['doubling',20,'786 years'],['efficiency',30,'413 years'],['thickness',200,'413 years'],['thickness',1,'337 years'],['efficiency',0,'Unreachable']]) {
       await page.reload();
       await page.waitForFunction(() => document.querySelector('#result').textContent === '403 years');
       const chart = page.locator('canvas');
@@ -38,6 +39,12 @@ test('built chart responds to each input', async () => {
       const before = await chart.evaluate(c => c.toDataURL());
       await page.locator('#'+id).fill(String(value));
       assert.equal(await page.locator('#result').textContent(), expected);
+      const editedYear = simulate({ ...defaults, [id]: value }).completionYear;
+      const defaultYear = simulate().completionYear;
+      const diff = editedYear - defaultYear;
+      const comparison = editedYear === null ? 'Default reaches the target in ' + defaultYear + ' years.' :
+        Math.abs(diff) + ' years ' + (diff < 0 ? 'earlier' : 'later') + ' than the default (' + defaultYear + ' years).';
+      assert.equal(await page.locator('#comparison').textContent(), comparison);
       assert.notEqual(await chart.evaluate(c => c.toDataURL()), before);
       if (recording) await page.waitForTimeout(1600);
       console.log(id, value, '403 years ->', expected);
