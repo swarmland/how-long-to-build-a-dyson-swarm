@@ -7,7 +7,7 @@ Use Node 20 or newer. Run `npm ci`, `npm run build` and `python3 -m http.server 
 
 ## Model
 
-Let q = 10⁹ kg/year be the initial rate, D the doubling time in years, and k = ln(2)/D. At elapsed year t the cumulative harvested mass is min(M, q × expm1(kt)/k). Delivered mass is harvested mass multiplied by the launch efficiency as a fraction. Dividing by film density in kg/m³ and thickness in metres gives collector area in m². The table converts m² to km². The chart shows the percentage of the target with a log(1 + percent) vertical scale by default. Select Linear to compare absolute percentage changes on evenly spaced ticks. The shared URL preserves the scale choice.
+Let q = 10⁹ kg/year be the initial rate, D the doubling time in years, and k = ln(2)/D. At elapsed year t the cumulative harvested mass is min(M, q × expm1(kt)/k). Delivered mass is harvested mass multiplied by the launch efficiency as a fraction. Dividing by film density in kg/m³ and thickness in metres gives collector area in m². The table converts m² to km². The chart shows the percentage of the target with a log(1 + percent) vertical scale by default. Select Linear to compare absolute percentage changes on evenly spaced ticks. The shared URL preserves the scale choice and inspected year. If a scenario runs out of material sooner, the year is clamped to its final sample.
 
 M = 3.3010 × 10²³ kg and orbital radius r = 5.7909 × 10¹⁰ m use the mass and semimajor axis in the [NASA Mercury Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html). Density is 2,700 kg/m³, from the [Royal Society of Chemistry aluminium reference](https://periodic-table.rsc.org/element/13/Aluminium).
 

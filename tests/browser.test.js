@@ -78,19 +78,27 @@ test('built chart responds to each input', async () => {
       await page.locator('#' + id).fill(String(value));
     }
     assert.equal(await page.evaluate(() => history.length), historySize);
+    await inspector.fill('400');
+    const expectedReadout = await page.locator('#year-values').textContent();
     const scenarioUrl = new URL(page.url());
+    assert.equal(scenarioUrl.searchParams.get('year'), '400');
     assert.equal(scenarioUrl.searchParams.get('campaign'), 'review');
     assert.equal(scenarioUrl.hash, '#chart');
     const editedChart = await getChart();
     const fresh = await browser.newPage({viewport:size});
     try {
       await fresh.goto(scenarioUrl.href);
+      assert.equal(await fresh.getByLabel('Inspect year').inputValue(), '400');
+      assert.equal(await fresh.locator('#year-values').textContent(), expectedReadout);
       for (const [id, value] of Object.entries({doubling:20, efficiency:30, thickness:200})) {
         assert.equal(await fresh.locator('#' + id).inputValue(), String(value));
       }
       assert.equal(await fresh.locator('#result').textContent(), '826 years');
       assert.equal(await fresh.locator('canvas').evaluate(c => c.toDataURL()), editedChart);
-      await fresh.goto(root + '/?doubling=&efficiency=0&thickness=5001');
+      await fresh.locator('#doubling').fill('1');
+      assert.equal(new URL(fresh.url()).searchParams.get('year'), '48');
+      await fresh.goto(root + '/?doubling=&efficiency=0&thickness=5001&year=-3');
+      assert.equal(await fresh.getByLabel('Inspect year').inputValue(), '0');
       assert.equal(await fresh.locator('#result').textContent(), 'Unreachable');
       assert.equal(await fresh.locator('#doubling').inputValue(), '10');
       assert.equal(await fresh.locator('#efficiency').inputValue(), '0');
