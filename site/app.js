@@ -5,6 +5,31 @@ const controls = document.querySelector('#controls');
 const canvas = document.querySelector('canvas');
 const reference = simulate(defaults);
 let current;
+const inspector = document.querySelector('#inspect-year');
+let inspectedYear = 0;
+function rowValues(row) {
+  return [row.harvested, row.launched, row.area / 1e6].map(value => value.toExponential(4));
+}
+function updateInspection() {
+  const [harvested, launched, area] = rowValues(current.years[inspectedYear]);
+  document.querySelector('#year-values').textContent =
+    harvested + ' kg harvested · ' + launched + ' kg launched · ' + area + ' km² of collectors';
+}
+inspector.addEventListener('input', () => {
+  if (!inspector.validity.valid || !Number.isInteger(inspector.valueAsNumber)) return;
+  inspectedYear = inspector.valueAsNumber;
+  updateInspection();
+  chart();
+});
+inspector.addEventListener('change', () => {
+  const requested = inspector.valueAsNumber;
+  if (Number.isFinite(requested)) {
+    inspectedYear = Math.min(current.years.length - 1, Math.max(0, Math.round(requested)));
+  }
+  inspector.value = inspectedYear;
+  updateInspection();
+  chart();
+});
 for (const [key, title, min, max, unit] of [
   ['doubling', 'Factory doubling time', 1, 50, 'years'],
   ['efficiency', 'Launch efficiency', 0, 100, '%'],
@@ -56,6 +81,14 @@ function chart() {
   }
   drawSeries(current, '#98e4d0', [], 3);
   drawSeries(reference, '#fbcd8d', [7, 5], 1.5);
+  const row = current.years[inspectedYear];
+  ctx.setLineDash([]);
+  ctx.beginPath();
+  ctx.arc(x(row.year), y(100 * row.area / targetArea), 4, 0, 2 * Math.PI);
+  ctx.fillStyle = '#14222b';
+  ctx.fill();
+  ctx.strokeStyle = '#ffffff';
+  ctx.stroke();
 }
 function render() {
   current = simulate(settings);
@@ -69,8 +102,12 @@ function render() {
   }
   document.querySelector('#comparison').textContent = comparison;
   document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + (100 * last.area / targetArea).toLocaleString('en-US', {maximumFractionDigits:2}) + '% of the target.';
+  inspector.max = last.year;
+  inspectedYear = Math.min(inspectedYear, last.year);
+  inspector.value = inspectedYear;
+  updateInspection();
   document.querySelector('tbody').innerHTML = current.years.map(r =>
-    '<tr><td>' + [r.year, r.harvested.toExponential(4), r.launched.toExponential(4), (r.area / 1e6).toExponential(4)].join('</td><td>') + '</td></tr>').join('');
+    '<tr><td>' + [r.year, ...rowValues(r)].join('</td><td>') + '</td></tr>').join('');
   chart();
 }
 new ResizeObserver(chart).observe(canvas);
