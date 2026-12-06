@@ -7,3 +7,5 @@
 .inspect {display:flex;align-items:center;gap:.75rem;margin:1rem 0 .4rem}
 .inspect input {width:6rem;padding:.4rem;color:inherit;background:#14222b;border:1px solid #81919b;border-radius:.25rem;font:inherit}
 #year-values {color:#dce9e9;font-variant-numeric:tabular-nums}
+
+#download-series {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}
