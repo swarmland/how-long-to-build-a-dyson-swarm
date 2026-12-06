@@ -87,10 +87,13 @@ for (const [key, title, min, max, unit] of [
   label.htmlFor = key;
   const exact = group.querySelector('input[type=number]');
   exact.setAttribute('aria-label', title + ' in ' + unit);
-  group.querySelector('span').textContent = unit;
+  const unitLabel = group.querySelector('span');
+  unitLabel.id = key + '-unit';
+  unitLabel.textContent = unit;
   const input = group.querySelector('input[type=range]');
   input.id = key;
   input.setAttribute('aria-label', title);
+  input.setAttribute('aria-describedby', unitLabel.id);
   const raw = query.get(key);
   const requested = Number(raw);
   if (raw !== null && /^\d+$/.test(raw) && Number.isSafeInteger(requested) && requested >= min && requested <= max) {

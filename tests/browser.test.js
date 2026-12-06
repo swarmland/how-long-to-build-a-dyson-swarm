@@ -31,6 +31,20 @@ test('built chart responds to each input', async () => {
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
     const root = 'http://127.0.0.1:' + server.address().port;
+    await page.goto(root + '/?doubling=20&efficiency=30&thickness=200');
+    const session = await context.newCDPSession(page);
+    const { root: documentNode } = await session.send('DOM.getDocument');
+    for (const [id, unit, restored] of [['doubling', 'years', 20], ['efficiency', '%', 30], ['thickness', 'μm', 200]]) {
+      const { nodeId } = await session.send('DOM.querySelector', { nodeId: documentNode.nodeId, selector: '#' + id });
+      for (const expected of [restored, restored + 1]) {
+        if (expected !== restored) await page.locator('#' + id).press('ArrowRight');
+        const { nodes } = await session.send('Accessibility.getPartialAXTree', { nodeId, fetchRelatives: false });
+        assert.equal(nodes[0].role.value, 'slider');
+        assert.equal(nodes[0].description.value, unit);
+        assert.equal(Number(nodes[0].value.value), expected);
+      }
+    }
+    await session.detach();
     await page.goto(root);
     for (const [query, label, year] of [
       ['', 'Inspect first year at target', 403],
