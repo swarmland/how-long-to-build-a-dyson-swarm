@@ -17,6 +17,45 @@ try {
     await page.locator('tbody tr').first().waitFor({state:'visible'});
     assert.ok(await page.locator('tbody tr').count() > 1);
   }
+  const phone = await browser.newPage({
+    viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true
+  });
+  phone.on('pageerror', error => errors.push(error.message));
+  await phone.goto(address);
+  async function fitsViewport(width) {
+    const actual = await phone.evaluate(() => ({
+      layout: document.documentElement.clientWidth, content: document.documentElement.scrollWidth
+    }));
+    assert.equal(actual.layout, width);
+    assert.ok(actual.content <= width, 'Document overflow: ' + JSON.stringify(actual));
+  }
+  await fitsViewport(320);
+  for (const [key, value] of [['doubling', '20'], ['efficiency', '30'], ['thickness', '200']]) {
+    const slider = phone.locator('#' + key);
+    await slider.tap();
+    assert.ok(Number(await slider.inputValue()) > 0);
+    const entry = slider.locator('..').locator('input[type=number]');
+    await entry.fill(value);
+    assert.equal(await slider.inputValue(), value);
+  }
+  assert.equal(await phone.locator('#result').textContent(), '826 years');
+  await phone.getByLabel('Inspect year').fill('400');
+  const readout = await phone.locator('#year-values').textContent();
+  await phone.getByText('Year-by-year results', {exact:true}).tap();
+  await phone.locator('tbody tr').first().waitFor({state:'visible'});
+  await fitsViewport(320);
+  const portraitWidth = await phone.locator('canvas').evaluate(c => c.width);
+  await phone.setViewportSize({ width: 640, height: 320 });
+  await phone.waitForFunction(oldWidth => {
+    const canvas = document.querySelector('canvas');
+    const rect = canvas.getBoundingClientRect();
+    return canvas.width !== oldWidth && canvas.width === Math.round(rect.width * devicePixelRatio) &&
+      canvas.height === Math.round(rect.height * devicePixelRatio);
+  }, portraitWidth);
+  await fitsViewport(640);
+  assert.equal(await phone.locator('#result').textContent(), '826 years');
+  assert.equal(await phone.getByLabel('Inspect year').inputValue(), '400');
+  assert.equal(await phone.locator('#year-values').textContent(), readout);
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();
