@@ -4,7 +4,8 @@ const settings = { ...defaults };
 const controls = document.querySelector('#controls');
 const canvas = document.querySelector('canvas');
 const reference = simulate(defaults);
-const query = new URLSearchParams(location.search);
+const fromDisk = location.protocol === 'file:';
+const query = new URLSearchParams(fromDisk ? location.hash.slice(1) : location.search);
 const scaleChoice = document.querySelector('#vertical-scale');
 scaleChoice.value = query.get('scale') === 'linear' ? 'linear' : 'log';
 scaleChoice.addEventListener('change', () => {
@@ -19,12 +20,14 @@ let inspectedYear = /^\d+$/.test(yearParam ?? '') && Number.isSafeInteger(yearNu
 
 function syncAddress() {
   const url = new URL(location.href);
+  const params = fromDisk ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
   const parameters = { ...settings, year: inspectedYear, scale: scaleChoice.value };
   const omitted = { ...defaults, year: 0, scale: 'log' };
   for (const [name, value] of Object.entries(parameters)) {
-    if (value === omitted[name]) url.searchParams.delete(name);
-    else url.searchParams.set(name, value);
+    if (value === omitted[name]) params.delete(name);
+    else params.set(name, value);
   }
+  if (fromDisk) url.hash = params.toString();
   if (url.href !== location.href) history.replaceState(history.state, '', url);
 }
 document.querySelector('#download-series').addEventListener('click', () => {

@@ -38,7 +38,9 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           curl --retry 8 --retry-connrefused --fail --silent http://127.0.0.1:8000/swarm/ >/dev/null
-          node tests/release-smoke.js http://127.0.0.1:8000/swarm/
+          mkdir "$RUNNER_TEMP/single-file"
+          cp "$RUNNER_TEMP/preview/swarm/offline.html" "$RUNNER_TEMP/single-file/offline.html"
+          node tests/release-smoke.js http://127.0.0.1:8000/swarm/ "$RUNNER_TEMP/single-file/offline.html"
       - uses: actions/upload-artifact@v4
         with:
           name: mercury-swarm-${{ github.sha }}
