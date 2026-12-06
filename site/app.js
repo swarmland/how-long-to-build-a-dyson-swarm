@@ -57,9 +57,16 @@ for (const [key, title, min, max, unit] of [
   ['efficiency', 'Launch efficiency', 0, 100, '%'],
   ['thickness', 'Collector thickness', 1, 5000, 'μm']
 ]) {
-  const label = document.createElement('label');
-  label.innerHTML = title + ' <output></output><input type="range">';
-  const input = label.querySelector('input');
+  const group = document.createElement('div');
+  group.className = 'scenario-control';
+  group.innerHTML = '<label></label><div class="quantity"><input type="number" required step="1"><span></span></div><input type="range">';
+  const label = group.querySelector('label');
+  label.textContent = title;
+  label.htmlFor = key;
+  const exact = group.querySelector('input[type=number]');
+  exact.setAttribute('aria-label', title + ' in ' + unit);
+  group.querySelector('span').textContent = unit;
+  const input = group.querySelector('input[type=range]');
   input.id = key;
   input.setAttribute('aria-label', title);
   const raw = query.get(key);
@@ -68,20 +75,25 @@ for (const [key, title, min, max, unit] of [
     settings[key] = requested;
   }
   Object.assign(input, { min, max, value: settings[key] });
-  const show = () => label.querySelector('output').textContent = input.value + ' ' + unit;
-  show();
-  input.oninput = () => {
-    settings[key] = Number(input.value);
+  Object.assign(exact, { min, max, value: settings[key] });
+  function update(value) {
+    settings[key] = value;
+    input.value = value;
+    if (exact.valueAsNumber !== value) exact.value = value;
     const url = new URL(location.href);
     for (const [name, value] of Object.entries(settings)) {
       if (value === defaults[name]) url.searchParams.delete(name);
       else url.searchParams.set(name, value);
     }
     history.replaceState(history.state, '', url);
-    show();
     render();
+  }
+  input.oninput = () => update(input.valueAsNumber);
+  exact.oninput = () => {
+    if (exact.validity.valid) update(exact.valueAsNumber);
   };
-  controls.append(label);
+  exact.onblur = () => { exact.value = settings[key]; };
+  controls.append(group);
 }
 
 function chart() {
