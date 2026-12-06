@@ -214,6 +214,18 @@ test('built chart responds to each input', async () => {
       const clipped = await page.evaluate(() => window.chartTicks.filter(t => t.left < 0));
       assert.deepEqual(clipped, []);
     }
+    await page.goto(root + '/?doubling=20&year=600');
+    const yearComparison = 'At year 600, the current scenario covers 0.1634% of the target. The default covers 1,741%.';
+    assert.equal(await page.locator('#year-comparison').textContent(), yearComparison);
+    const session = await page.context().newCDPSession(page);
+    const { root: documentNode } = await session.send('DOM.getDocument');
+    const { nodeId } = await session.send('DOM.querySelector', { nodeId:documentNode.nodeId, selector:'canvas' });
+    const { nodes } = await session.send('Accessibility.getPartialAXTree', { nodeId });
+    const chartNode = nodes.find(node => node.role?.value === 'image');
+    assert.equal(chartNode?.description?.value, yearComparison);
+    await session.detach();
+    await page.locator('#efficiency').fill('0');
+    assert.match(await page.locator('#year-comparison').textContent(), /covers 0% of the target/);
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

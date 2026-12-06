@@ -42,9 +42,15 @@ document.querySelector('#download-series').addEventListener('click', () => {
 function rowValues(row) {
   return [row.harvested, row.launched, row.area / 1e6].map(value => value.toExponential(4));
 }
+const targetPercent = new Intl.NumberFormat('en-US', { style: 'percent', maximumSignificantDigits: 4 });
 function updateInspection() {
   syncAddress();
-  const [harvested, launched, area] = rowValues(current.years[inspectedYear]);
+  const row = current.years[inspectedYear];
+  const baseline = reference.years[Math.min(inspectedYear, reference.years.length - 1)];
+  document.querySelector('#year-comparison').textContent = 'At year ' + inspectedYear +
+    ', the current scenario covers ' + targetPercent.format(row.area / targetArea) +
+    ' of the target. The default covers ' + targetPercent.format(baseline.area / targetArea) + '.';
+  const [harvested, launched, area] = rowValues(row);
   document.querySelector('#year-values').textContent =
     harvested + ' kg harvested · ' + launched + ' kg launched · ' + area + ' km² of collectors';
 }
