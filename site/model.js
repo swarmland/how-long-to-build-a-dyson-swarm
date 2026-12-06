@@ -22,5 +22,6 @@ export function simulate({ doubling, efficiency, thickness } = defaults) {
     years.push({ year, harvested, launched, area });
     if (completionYear === null && area >= targetArea) completionYear = year;
   }
-  return { years, completionYear };
+  const maxThicknessMicrons = Math.floor((years.at(-1).launched / targetArea) / density * 1e6);
+  return { years, completionYear, maxThicknessMicrons };
 }
