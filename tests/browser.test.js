@@ -32,6 +32,17 @@ test('built chart responds to each input', async () => {
     page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
     const root = 'http://127.0.0.1:' + server.address().port;
     await page.goto(root);
+    for (const [query, label, year] of [
+      ['', 'Inspect first year at target', 403],
+      ['?doubling=20&efficiency=30&thickness=200', 'Inspect first year at target', 826],
+      ['?efficiency=0', 'Inspect depletion year', 444]
+    ]) {
+      await page.goto(root + '/' + query);
+      await page.getByRole('button', { name: label }).press('Enter');
+      assert.equal(await page.getByLabel('Inspect year', { exact: true }).inputValue(), String(year));
+      assert.equal(new URL(page.url()).searchParams.get('year'), String(year));
+      assert.ok((await page.locator('#year-comparison').textContent()).startsWith('At year ' + year + ','));
+    }
     for (const [id,value,expected] of [['doubling',20,'786 years'],['efficiency',30,'413 years'],['thickness',200,'413 years'],['thickness',1,'337 years'],['efficiency',0,'Unreachable']]) {
       await page.goto(root);
       await page.waitForFunction(() => document.querySelector('#result').textContent === '403 years');
