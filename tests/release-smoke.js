@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 
 const address = process.argv[2];
-const browser = await chromium.launch();
-try {
-  const page = await browser.newPage();
-  const errors = [];
+function watchErrors(page, errors) {
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => {
     if (message.type() === 'error') errors.push(message.text());
   });
+}
+
+async function checkDesktop(browser, errors) {
+  const page = await browser.newPage();
+  watchErrors(page, errors);
   for (const [query, expected] of [['', '403 years'], ['?doubling=20&efficiency=30&thickness=200', '826 years']]) {
     await page.goto(address + query);
     await page.waitForFunction(value => document.querySelector('#result')?.textContent === value, expected);
@@ -17,10 +19,19 @@ try {
     await page.locator('tbody tr').first().waitFor({state:'visible'});
     assert.ok(await page.locator('tbody tr').count() > 1);
   }
+  await page.locator('#efficiency').focus();
+  await page.locator('#efficiency').press('Home');
+  assert.equal(await page.locator('#result').textContent(), 'Unreachable');
+  await page.reload();
+  assert.equal(await page.locator('#efficiency').inputValue(), '0');
+  assert.equal(await page.locator('#result').textContent(), 'Unreachable');
+}
+
+async function checkPhone(browser, errors) {
   const phone = await browser.newPage({
     viewport: { width: 320, height: 640 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true
   });
-  phone.on('pageerror', error => errors.push(error.message));
+  watchErrors(phone, errors);
   await phone.goto(address);
   async function fitsViewport(width) {
     const actual = await phone.evaluate(() => ({
@@ -56,7 +67,17 @@ try {
   assert.equal(await phone.locator('#result').textContent(), '826 years');
   assert.equal(await phone.getByLabel('Inspect year').inputValue(), '400');
   assert.equal(await phone.locator('#year-values').textContent(), readout);
-  assert.deepEqual(errors, []);
-} finally {
-  await browser.close();
+}
+
+for (const engine of [chromium, firefox]) {
+  const browser = await engine.launch();
+  try {
+    const errors = [];
+    await checkDesktop(browser, errors);
+    if (engine === chromium) await checkPhone(browser, errors);
+    assert.deepEqual(errors, []);
+    console.log(engine.name(), 'release checks passed');
+  } finally {
+    await browser.close();
+  }
 }

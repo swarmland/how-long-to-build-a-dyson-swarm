@@ -15,4 +15,4 @@ Run `npm test` for numerical outputs and conservation assertions. After building
 
 ## Release candidate
 
-From a clean checkout, run `npm ci`, `npm run build`, and `python3 scripts/package-release.py`. CI verifies that two builds of the archive match, checks every extracted payload hash and opens the extracted site under a nested path in Chromium. The commit-specific artifact contains the ZIP. The [release guide](docs/release.md) describes local use and the proposed public-release milestone.
+From a clean checkout, run `npm ci`, `npm run build`, and `python3 scripts/package-release.py`. CI verifies that two builds of the archive match, checks every extracted payload hash and opens the extracted site under a nested path in Chromium and Firefox. Chromium also checks the phone layout. The commit-specific artifact contains the ZIP. The [release guide](docs/release.md) describes local use and the proposed public-release milestone.
