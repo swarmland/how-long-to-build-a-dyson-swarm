@@ -122,3 +122,5 @@ Open **Ore refining and slag** inside **Yearly mass and energy flows** to adjust
 ## Orbital radius and solar irradiance
 
 The default radius is Mercury's 57.909 million km semimajor axis. The spherical target area is 4πr² with r in metres. Incident solar irradiance is the nominal luminosity divided by that area, in watts per square metre. The IAU adopted 3.828 × 10²⁶ W as the nominal solar luminosity. Doubling the radius quadruples target area and reduces incident irradiance to one quarter. [NASA Mercury Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html) · [IAU 2015 Resolution B3](https://www.iau.org/static/resolutions/IAU2015_English.pdf#page=7)
+
+Open the Scenario A physical assumptions to see the target shell area and incident solar irradiance change with the existing orbital-radius slider. The equation audit and Markdown export include both substituted calculations.

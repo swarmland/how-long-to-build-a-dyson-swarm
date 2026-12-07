@@ -155,3 +155,6 @@
 #process-flows [data-node="refined"],#process-flows [data-flow="refined"] {--flow-color:#b4e0ef}
 #process-flows [data-node="slag"],#process-flows [data-flow="slag"] {--flow-color:#c7b2ef}
 #usable-ore-percent {max-width:100%}
+.orbital-readout {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.5rem 1rem;margin:.75rem 0 .25rem}
+.orbital-readout dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.orbital-source {margin:.3rem 0 .7rem}

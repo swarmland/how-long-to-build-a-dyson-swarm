@@ -1,4 +1,4 @@
-import { assumptionDefaults, auditAtYear, defaults, mercuryMass } from './model.js';
+import { assumptionDefaults, auditAtYear, defaults, mercuryMass, nominalSolarLuminosity, solarLuminositySource } from './model.js';
 
 export const equationLabels = {
   growth: 'Factory growth rate',
@@ -9,6 +9,7 @@ export const equationLabels = {
   film: 'Film mass per area',
   area: 'Collector area',
   target: 'Target sphere area',
+  irradiance: 'Incident solar irradiance',
   coverage: 'Target coverage'
 };
 
@@ -16,7 +17,7 @@ export function equationAudit(settings, year) {
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model, sample, potential, coverageFraction } = auditAtYear(scenario, year);
   const { doubling, growth, initialRate, massLimit, usableMass, deliveryFraction,
-    density, thickness, filmMassPerArea, orbitalRadiusMeters, areaTarget } = model;
+    density, thickness, filmMassPerArea, orbitalRadiusMeters, areaTarget, incidentIrradiance } = model;
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -26,6 +27,7 @@ export function equationAudit(settings, year) {
     film: [`${density} kg/m³ × ${thickness} μm × 1e−6 m/μm`, `${filmMassPerArea} kg/m²`],
     area: [`${sample.launched} kg ÷ ${filmMassPerArea} kg/m²`, `${sample.area} m²`],
     target: [`4 × π × (${orbitalRadiusMeters} m)²`, `${areaTarget} m²`],
+    irradiance: [`${nominalSolarLuminosity} W ÷ ${areaTarget} m²`, `${incidentIrradiance} W/m²`],
     coverage: [`(${sample.area} m² ÷ ${areaTarget} m²) in percent`, `${coverageFraction * 100}%`]
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
@@ -68,6 +70,7 @@ export function auditMarkdown({ scenario, year, equations, cap }) {
     'Harvest grows exponentially until the usable material limit. Delivered mass becomes collector film. The target area is a sphere at the selected radius. The model uses an ideal shell and illustrative engineering assumptions.',
     '',
     '- [NASA Mercury Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html) for Mercury’s mass and default orbital radius.',
+    `- [IAU 2015 Resolution B3](${solarLuminositySource}) for nominal solar luminosity.`,
     '- [Royal Society of Chemistry aluminium reference](https://periodic-table.rsc.org/element/13/Aluminium) for the default film density.',
     '- [Model equations and assumptions](https://github.com/swarmland/how-long-to-build-a-dyson-swarm/blob/main/docs/model.md).',
     ''

@@ -22,7 +22,7 @@ export async function checkEquationAudit(page, address) {
     for (const [key, expected] of Object.entries({
       growth: model.growth, potential, limit: model.massLimit, harvested: sample.harvested,
       delivered: sample.launched, film: model.filmMassPerArea, area: sample.area,
-      target: model.areaTarget, coverage: coverageFraction * 100
+      target: model.areaTarget, irradiance: model.incidentIrradiance, coverage: coverageFraction * 100
     })) close(await numeric(key), expected);
     assert.match(await result('area').textContent(), / m²$/);
     assert.match(await result('film').textContent(), / kg\/m²$/);
@@ -39,6 +39,7 @@ export async function checkEquationAudit(page, address) {
     for (const input of inputs) assert.ok(report.includes(input));
     assert.ok(report.includes(await cap.textContent()));
     assert.match(report, /NASA Mercury Fact Sheet/);
+    assert.match(report, /IAU 2015 Resolution B3/);
     assert.match(report, /Royal Society of Chemistry aluminium reference/);
   };
 
@@ -52,11 +53,29 @@ export async function checkEquationAudit(page, address) {
     '| Usable Mercury | 100 | % |', '| Collector density | 2700 | kg/m³ |',
     '| Collector orbital radius | 57909 | thousand km |']);
 
+  await page.getByText('Physical assumptions', { exact: true }).click();
+  const area = page.locator('#orbital-shell-area');
+  const flux = page.locator('#orbital-incident-irradiance');
+  const area0 = Number((await area.textContent()).split(' ')[0]);
+  const flux0 = Number((await flux.textContent()).split(' ')[0]);
+  close(area0, 4.214072420061414e22);
+  close(flux0, 9083.849584018806);
+  assert.match(await area.textContent(), / m²$/);
+  assert.match(await flux.textContent(), / W\/m²$/);
+  assert.match(await page.getByRole('link', { name: 'NASA Mercury semimajor axis' }).getAttribute('href'), /mercuryfact/);
+  assert.match(await page.getByRole('link', { name: 'IAU nominal solar luminosity' }).getAttribute('href'), /iau\.org/);
+  await page.locator('#radius').fill('115818');
+  close(Number((await area.textContent()).split(' ')[0]), area0 * 4);
+  close(Number((await flux.textContent()).split(' ')[0]), flux0 / 4);
+  await checkYear({ radius: 115818 }, 444);
+  assert.match(await result('irradiance').locator('..').textContent(), /3\.828e\+26 W ÷ .* m²/);
+  await checkReport(444, ['| Collector orbital radius | 115818 | thousand km |']);
+  await page.locator('#radius').fill('57909');
+
   await scrubber.press('Home');
   await checkYear({}, 0);
   assert.match(await cap.textContent(), /below the usable Mercury limit/);
   await exact.fill('350');
-  await page.getByText('Physical assumptions', { exact: true }).click();
   await page.locator('#usableMass').fill('50');
   await page.locator('#radius').fill('50000');
   await page.locator('#thickness').fill('200');
