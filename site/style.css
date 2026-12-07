@@ -53,5 +53,15 @@
 #mc-bounds-fields fieldset {min-width:0;margin:0;border:1px solid #485761;display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 #mc-bounds-fields label {margin:0;font-size:.85rem}
 #mc-bounds-fields input {display:block;width:100%;padding:.3rem;color:inherit;background:#14222b;border:1px solid #81919b;border-radius:.25rem;font:inherit}
-#mc-bounds-apply,#mc-download {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}
+#mc-bounds-apply,#mc-download,#mc-download-histogram,#mc-download-drivers {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}
 #mc-bounds-error:empty {display:none}
+
+.mc-diagnostic-list {margin:.4rem 0;padding:0;list-style:none}
+.mc-diagnostic-list li {display:grid;grid-template-columns:minmax(0, 12rem) minmax(2rem,1fr) 5.5rem;align-items:center;gap:.5rem;padding:.28rem 0;font-size:.875rem}
+.mc-diagnostic-value {text-align:right;font-variant-numeric:tabular-nums}
+.mc-diagnostic-track {position:relative;height:.6rem;background:#21343e}
+.mc-diagnostic-track span {position:absolute;inset-block:0;background:#98e4d0}
+.mc-unreachable .mc-diagnostic-track span {background:#fbcd8d}
+#mc-drivers .mc-diagnostic-track::after {content:"";position:absolute;left:50%;inset-block:0;border-left:1px solid #a6b3b8}
+#mc-drivers .mc-diagnostic-track span {background:#c7b2ef}
+@media(max-width:520px){.mc-diagnostic-list li{grid-template-columns:minmax(0,1fr) minmax(2rem,1fr) 5rem;gap:.35rem}}

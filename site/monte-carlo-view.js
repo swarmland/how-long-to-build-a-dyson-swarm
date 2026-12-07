@@ -17,21 +17,77 @@ const boundUnits = {
   radius: 'orbital_radius_thousand_km'
 };
 
-function exportMonteCarlo(result, state, downloadCsv) {
+function provenance(result, state) {
   const bounds = Object.entries(result.bounds);
-  const columns = [
+  return {
+    columns: ['seed', 'uncertainty_spread_percent', 'sample_count', 'reachable_count',
+      ...bounds.flatMap(([key]) => [boundUnits[key] + '_min', boundUnits[key] + '_max'])],
+    values: [state.seed, state.uncertaintyPercent, result.sampleCount, result.completedCount,
+      ...bounds.flatMap(([, interval]) => interval)]
+  };
+}
+
+function exportMonteCarlo(result, state, downloadCsv) {
+  const { columns, values } = provenance(result, state);
+  const completion = traces.map(([key]) => result.completion[key] ?? 'unreachable');
+  const rows = result.years.map(({ year, p10, p50, p90 }) => [year, p10, p50, p90, ...completion, ...values]);
+  downloadCsv('mercury-swarm-monte-carlo.csv', [
     'year', 'coverage_p10_percent', 'coverage_p50_percent', 'coverage_p90_percent',
-    'completion_p10_year', 'completion_p50_year', 'completion_p90_year',
-    'seed', 'uncertainty_spread_percent', 'sample_count', 'reachable_count',
-    ...bounds.flatMap(([key]) => [boundUnits[key] + '_min', boundUnits[key] + '_max'])
-  ];
-  const metadata = [
-    ...traces.map(([key]) => result.completion[key] ?? 'unreachable'),
-    state.seed, state.uncertaintyPercent, result.sampleCount, result.completedCount,
-    ...bounds.flatMap(([, interval]) => interval)
-  ];
-  const rows = result.years.map(({ year, p10, p50, p90 }) => [year, p10, p50, p90, ...metadata]);
-  downloadCsv('mercury-swarm-monte-carlo.csv', columns, rows);
+    'completion_p10_year', 'completion_p50_year', 'completion_p90_year', ...columns
+  ], rows);
+}
+
+function exportHistogram(result, state, downloadCsv) {
+  const { columns, values } = provenance(result, state);
+  const rows = result.histogram.bins.map(bin => ['reached', bin.startYear, bin.endYear, bin.count, ...values]);
+  rows.push(['unreachable', '', '', result.histogram.unreachableCount, ...values]);
+  downloadCsv('mercury-swarm-completion-histogram.csv', ['outcome', 'start_year', 'end_year', 'count', ...columns], rows);
+}
+
+function exportDrivers(result, state, downloadCsv) {
+  const { columns, values } = provenance(result, state);
+  const rows = result.drivers.map(({ key, rho }, i) => [key, i + 1, rho ?? 'unavailable', ...values]);
+  downloadCsv('mercury-swarm-completion-drivers.csv', ['input', 'display_order', 'spearman_rho', ...columns], rows);
+}
+
+function diagnosticRow(label, value, width, left = 0) {
+  const item = document.createElement('li');
+  const title = document.createElement('span');
+  title.textContent = label;
+  const track = document.createElement('span');
+  track.className = 'mc-diagnostic-track';
+  track.setAttribute('aria-hidden', 'true');
+  if (width !== null) {
+    const bar = document.createElement('span');
+    bar.style.width = width + '%';
+    bar.style.left = left + '%';
+    track.append(bar);
+  }
+  const number = document.createElement('span');
+  number.className = 'mc-diagnostic-value';
+  number.textContent = value;
+  item.append(title, track, number);
+  return item;
+}
+
+function renderDiagnostics(panel, result, fields) {
+  const histogram = panel.querySelector('#mc-histogram');
+  const bins = result.histogram.bins.map(({ startYear, endYear, count }) => {
+    const label = startYear === endYear ? 'Year ' + startYear : 'Years ' + startYear + '–' + endYear;
+    return diagnosticRow(label, count, 100 * count / result.sampleCount);
+  });
+  const unreachableCount = result.histogram.unreachableCount;
+  const unreachable = diagnosticRow('Unreachable', unreachableCount, 100 * unreachableCount / result.sampleCount);
+  unreachable.className = 'mc-unreachable';
+  histogram.replaceChildren(...bins, unreachable);
+
+  const drivers = panel.querySelector('#mc-drivers');
+  const coefficient = new Intl.NumberFormat('en-US', { signDisplay: 'exceptZero', minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  drivers.replaceChildren(...result.drivers.map(({ key, rho }) => {
+    const [, title] = fields.find(([field]) => field === key);
+    const width = rho === null ? null : Math.abs(rho) * 50;
+    return diagnosticRow(title, rho === null ? 'Unavailable' : coefficient.format(rho), width, rho < 0 ? 50 - width : 50);
+  }));
 }
 
 function drawCoverage(canvas, years, inspected) {
@@ -187,6 +243,7 @@ export function monteCarloPanel(panel, query, getSettings, changed, fields, down
     completion.textContent = result.completedCount + ' of ' + result.sampleCount + ' runs reach the target. Completion year · ' +
       traces.map(([key]) => key.toUpperCase() + ' ' + (result.completion[key] ?? 'unreachable')).join(' · ');
     showYear();
+    renderDiagnostics(panel, result, fields);
   }
 
   for (const [input, name, max] of [
@@ -225,11 +282,15 @@ export function monteCarloPanel(panel, query, getSettings, changed, fields, down
     render();
   });
   new ResizeObserver(draw).observe(chart);
-  panel.querySelector('#mc-download').addEventListener('click', () => {
-    if (!panel.open) return;
-    render();
-    exportMonteCarlo(result, state, downloadCsv);
-  });
+  for (const [id, download] of [
+    ['mc-download', exportMonteCarlo], ['mc-download-histogram', exportHistogram], ['mc-download-drivers', exportDrivers]
+  ]) {
+    panel.querySelector('#' + id).addEventListener('click', () => {
+      if (!panel.open) return;
+      render();
+      download(result, state, downloadCsv);
+    });
+  }
 
   function shareParameters() {
     const parameters = { mc: Number(panel.open), 'mc-spread': state.uncertaintyPercent, 'mc-seed': state.seed };
