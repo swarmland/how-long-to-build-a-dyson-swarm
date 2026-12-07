@@ -136,6 +136,21 @@
 <div><dt data-node="delivery">Delivery</dt><dd data-flow-value="delivery"></dd></div>
 </dl>
 </section>
+<details id="ore-refining"><summary>Ore refining and slag</summary>
+<label>Usable ore fraction <input id="usable-ore-percent" type="range" min="0" max="100" step="0.1" aria-describedby="usable-ore-value"></label>
+<output id="usable-ore-value" for="usable-ore-percent"></output>
+<p>The illustrative default uses the estimated surface aluminium abundance as a feedstock proxy. <a id="usable-ore-source">MESSENGER surface composition, Table 4</a></p>
+<p id="ore-status" role="status"></p>
+<p id="ore-coverage"></p>
+<svg viewBox="0 0 462 166" role="img" aria-label="Selected-year ore refining and delivery mass flows"></svg>
+<dl class="flow-values">
+<div><dt data-node="harvested">Raw harvested ore</dt><dd data-flow-value="harvested"></dd></div>
+<div><dt data-node="refined">Refined material</dt><dd data-flow-value="refined"></dd></div>
+<div><dt data-node="slag">Refining slag</dt><dd data-flow-value="slag"></dd></div>
+<div><dt data-node="delivered">Delivered film</dt><dd data-flow-value="delivered"></dd></div>
+<div><dt data-node="undelivered">Delivery losses</dt><dd data-flow-value="undelivered"></dd></div>
+</dl>
+</details>
 <details id="energy-return"><summary>Cumulative energy return and payback</summary>
 <div class="flow-controls">
 <label>Useful output (W/m²) <input id="energy-output-density" type="number" min="0" step="any"></label>

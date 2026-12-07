@@ -1,3 +1,4 @@
+import { checkOreRefining } from './ore-refining-check.js';
 import { checkCollectorReplacement } from './collector-replacement-check.js';
 import { checkEnergyReturn } from './energy-return-check.js';
 import { checkGoalSeek } from './goal-seek-check.js';
@@ -218,6 +219,7 @@ async function checkLocalFile(browser, errors) {
   await checkGoalSeek(page, file);
   await checkEnergyReturn(page, file);
   await checkCollectorReplacement(page, file);
+  await checkOreRefining(page, file);
 }
 
 async function checkSharedPresets(page, browser, file) {

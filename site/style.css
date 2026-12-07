@@ -152,3 +152,6 @@
   .replacement-audit {display:block}
   .replacement-audit dd {margin:.15rem 0 .65rem}
 }
+#process-flows [data-node="refined"],#process-flows [data-flow="refined"] {--flow-color:#b4e0ef}
+#process-flows [data-node="slag"],#process-flows [data-flow="slag"] {--flow-color:#c7b2ef}
+#usable-ore-percent {max-width:100%}
