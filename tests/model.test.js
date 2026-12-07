@@ -1,3 +1,4 @@
+import { flowAtYear } from '../site/process-flows.js';
 import { materialBottlenecks } from '../site/material-bottlenecks.js';
 import { completionGrid, gridPointRange } from '../site/parameter-grid.js';
 import { completionHistogram, spearmanCorrelation } from '../site/completion-diagnostics.js';
@@ -374,4 +375,48 @@ test('coverage milestones use first whole-year crossings and preserve unreachabl
       }
     }
   }
+});
+
+test('yearly flow reports both mass-node balances through depletion', () => {
+  for (const settings of [{}, { efficiency: 0 }, { usableMass: 1 }, { efficiency: 100 }]) {
+    const { annual, depletionYear } = materialBottlenecks(settings);
+    for (const row of annual) {
+      const { mass, energy } = flowAtYear(annual, row.year);
+      assert.deepEqual(mass, row);
+      assert.equal(energy, null);
+      assert.ok(Math.abs(mass.potential - mass.harvested - mass.curtailed) <= mass.potential * 1e-14);
+      assert.ok(Math.abs(mass.harvested - mass.delivered - mass.undelivered) <= mass.harvested * 1e-14);
+    }
+    const final = flowAtYear(annual, depletionYear).mass;
+    assert.ok(final.curtailed > 0);
+    if (settings.efficiency === 0) assert.equal(final.delivered, 0);
+    if (settings.efficiency === 100) assert.equal(final.undelivered, 0);
+  }
+});
+
+test('process energy uses independent J/kg inputs and distinguishes missing inputs from zero', () => {
+  const { annual, depletionYear } = materialBottlenecks();
+  const row = { year: 0, potential: 100, curtailed: 20, harvested: 80, delivered: 48, undelivered: 32 };
+  const intensities = { miningJoulesPerKg: 12, deliveryJoulesPerKg: 25 };
+  assert.deepEqual(flowAtYear([row], 0, intensities).energy, { mining: 960, delivery: 1200, total: 2160 });
+  assert.deepEqual(flowAtYear(annual, 0, intensities).energy, { mining: 0, delivery: 0, total: 0 });
+  assert.equal(flowAtYear(annual, depletionYear, { miningJoulesPerKg: 0 }).energy, null);
+  assert.equal(flowAtYear(annual, depletionYear, { deliveryJoulesPerKg: 25 }).energy, null);
+  const final = flowAtYear(annual, depletionYear, { ...intensities, miningJoulesPerKg: 0 });
+  assert.equal(final.energy.mining, 0);
+  assert.equal(final.energy.total, final.mass.delivered * 25);
+  assert.deepEqual(flowAtYear(annual, depletionYear, { miningJoulesPerKg: 0, deliveryJoulesPerKg: 0 }).energy,
+    { mining: 0, delivery: 0, total: 0 });
+  const { annual: stranded } = materialBottlenecks({ efficiency: 0 });
+  const strandedFinal = flowAtYear(stranded, depletionYear, intensities);
+  assert.ok(strandedFinal.energy.mining > 0);
+  assert.equal(strandedFinal.energy.total, strandedFinal.energy.mining);
+  assert.equal(strandedFinal.energy.delivery, 0);
+  assert.throws(() => flowAtYear(annual, depletionYear + 1, intensities), RangeError);
+  assert.throws(() => flowAtYear(annual, -1, intensities), RangeError);
+  assert.throws(() => flowAtYear(annual, 0.5, intensities), RangeError);
+  for (const invalid of [-1, '12', '', Infinity, NaN]) {
+    assert.throws(() => flowAtYear(annual, 0, { miningJoulesPerKg: invalid }), RangeError);
+  }
+  assert.throws(() => flowAtYear(annual, depletionYear, { ...intensities, miningJoulesPerKg: Number.MAX_VALUE }), RangeError);
 });

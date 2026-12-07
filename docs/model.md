@@ -58,3 +58,9 @@ Each year after zero accounts for the interval since the preceding sample. Poten
 Coverage milestones report the first whole year at or above 1%, 10%, 50%, and 100% of the target area. A threshold beyond the final coverage is unreachable. Depletion is always reported.
 
 Open **Yearly material bottlenecks** to see the annual mass components and the coverage and depletion milestones for Scenario A. Use the year input to inspect any stacked point, or download the annual masses and all seven Scenario A inputs as CSV.
+
+## Yearly process energy
+
+For the selected year, the mass flow remains the annual breakdown in kilograms. Mining energy equals annual harvested mass times the entered mining intensity in J/kg. Delivery energy equals annual delivered mass times the entered delivery intensity in J/kg. Their sum is the annual process energy in joules. Enter both intensities to calculate energy. Zero is a valid intensity.
+
+These intensities are scenario inputs. The energy calculation measures the process demands implied by those inputs and leaves the original exponential growth and depletion model in place. It includes no power supply, orbital dynamics or energy feedback. Mass and energy use separate units and flow scales.
