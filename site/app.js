@@ -1,3 +1,4 @@
+import { circularReleaseBeta, radiationPressure, radiationPressureSource } from './radiation-pressure.js';
 import { nasaThermalBalanceSource, photovoltaicThermal, photovoltaicThermalDefaults,
   pvwattsTemperatureSource, stefanBoltzmannSource, validPvTemperatureCoefficient } from './photovoltaic-thermal.js';
 import { hohmannEquationSource, hohmannTransfer } from './hohmann-transfer.js';
@@ -6,7 +7,7 @@ import { goalSeekPanel } from './goal-seek-view.js';
 import { snapshotTools } from './snapshot-view.js';
 import { processFlowPanel } from './process-flow-view.js';
 import { bottleneckPanel } from './bottleneck-view.js';
-import { simulate, defaults, assumptionDefaults, scenarioRanges, orbitalEnvironment, solarLuminositySource } from './model.js';
+import { simulate, defaults, assumptionDefaults, scenarioRanges, collectorFilmMassPerArea, orbitalEnvironment, solarLuminositySource } from './model.js';
 import { sensitivityPercent, sweepCompletion } from './sensitivity.js';
 import { monteCarloDefaults } from './monte-carlo.js';
 import { monteCarloPanel } from './monte-carlo-view.js';
@@ -20,6 +21,14 @@ const orbitalArea = document.querySelector('#orbital-shell-area');
 const orbitalIrradiance = document.querySelector('#orbital-incident-irradiance');
 const transferDeltaV = document.querySelector('#orbital-transfer-delta-v');
 const transferEnergy = document.querySelector('#orbital-transfer-energy');
+const orbitalRadiationBeta = document.querySelector('#orbital-radiation-beta');
+const orbitalReleaseStatus = document.querySelector('#orbital-release-status');
+document.querySelector('#radiation-pressure-source').href = radiationPressureSource;
+const releaseMessages = {
+  bound: 'Bound in this release model',
+  marginal: 'Marginal escape at the blow-out threshold',
+  unbound: 'Blow-out warning. Release is unbound in this model.'
+};
 document.querySelector('#hohmann-equation-source').href = hohmannEquationSource;
 document.querySelector('#solar-luminosity-source').href = solarLuminositySource;
 const secondarySettings = { ...scenarioDefaults };
@@ -458,6 +467,12 @@ function render() {
   const transfer = hohmannTransfer(settings.radius);
   transferDeltaV.textContent = transfer.totalDeltaV + ' m/s';
   transferEnergy.textContent = transfer.specificEnergyChange + ' J/kg';
+  const arealMass = collectorFilmMassPerArea(settings.density, settings.thickness);
+  const pressure = radiationPressure(settings.radius, arealMass);
+  orbitalRadiationBeta.textContent = pressure.beta.toPrecision(5);
+  const relation = pressure.releaseStatus === 'bound' ? '<' : pressure.releaseStatus === 'marginal' ? '=' : '>';
+  orbitalReleaseStatus.textContent = 'β ' + relation + ' ' + circularReleaseBeta + '. ' +
+    releaseMessages[pressure.releaseStatus];
   reference = simulate(secondarySettings);
   const last = current.years.at(-1);
   document.querySelector('#result').textContent = current.completionYear === null ? 'Unreachable' : current.completionYear + ' years';

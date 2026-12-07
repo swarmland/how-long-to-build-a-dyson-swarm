@@ -11,8 +11,11 @@
 <div><dt>Signed orbital energy change</dt><dd id="orbital-transfer-energy"></dd></div>
 <div><dt>Collector equilibrium temperature</dt><dd id="orbital-pv-temperature"></dd></div>
 <div><dt>PV output relative to 25 °C</dt><dd id="orbital-pv-multiplier"></dd></div>
+<div><dt>Solar radiation-pressure ratio β</dt><dd id="orbital-radiation-beta"></dd></div>
+<div><dt>Release at circular speed</dt><dd id="orbital-release-status" aria-live="polite"></dd></div>
 </dl><p class="orbital-source"><a id="solar-luminosity-source">IAU nominal solar constants</a> · <a id="hohmann-equation-source">JPL Hohmann transfer equations</a></p>
-<p class="orbital-source">The two-burn transfer starts in a circular orbit around the Sun at Mercury's orbital radius.</p></details><details id="compare-controls"><summary>Edit Scenario B</summary><div id="secondary-preset-controls"></div><div id="secondary-controls"></div><details><summary>Scenario B physical assumptions</summary><div id="secondary-physical-controls"></div></details></details></form><article><h2>Time to target area</h2><strong id="result" aria-live="polite"></strong><p id="comparison" aria-live="polite"></p><p id="summary"></p>
+<p class="orbital-source">The two-burn transfer starts in a circular orbit around the Sun at Mercury's orbital radius.</p>
+<p class="orbital-source">The blow-out estimate assumes a Sun-facing absorbing sheet suddenly exposed to steady sunlight at the gravity-only circular speed. <a id="radiation-pressure-source">Burns, Lamy and Soter on solar radiation forces</a></p></details><details id="compare-controls"><summary>Edit Scenario B</summary><div id="secondary-preset-controls"></div><div id="secondary-controls"></div><details><summary>Scenario B physical assumptions</summary><div id="secondary-physical-controls"></div></details></details></form><article><h2>Time to target area</h2><strong id="result" aria-live="polite"></strong><p id="comparison" aria-live="polite"></p><p id="summary"></p>
 <h3>Collector area as a percentage of each scenario’s target</h3><label class="axis-choice">Vertical scale <select id="vertical-scale"><option value="log">Logarithmic · log(1 + percent)</option><option value="linear">Linear · percent</option></select></label><div class="legend"><span id="current-legend">Current scenario</span><span id="reference-legend">Default scenario</span></div><canvas id="swarm-chart" aria-label="Annual collector area as a percentage of each scenario’s target. Annual numerical values follow below." role="img"></canvas><p class="axis">Elapsed years</p>
 <label class="inspect" for="inspect-year">Inspect year <input id="inspect-year" type="number" min="0" step="1" value="0"></label>
 <button type="button" id="inspect-outcome"></button>
@@ -90,6 +93,7 @@
 <p>Scenario A, year <strong id="equation-year"></strong></p>
 <p id="equation-cap"></p>
 <p>PV temperature uses a two-sided radiating sheet with illustrative optical properties. The relative DC power factor uses the same irradiance at the calculated temperature and at 25 °C. <a id="pv-thermal-nasa">NASA spacecraft thermal balance</a> · <a id="pv-thermal-pvwatts">PVWatts temperature correction</a> · <a id="pv-thermal-codata">CODATA Stefan–Boltzmann constant</a></p>
+<p>A gravity-only circular-speed release is marginal at β = 0.5. <a href="https://ntrs.nasa.gov/citations/19790070469">Burns, Lamy and Soter on radiative forces</a> · <a href="https://ntrs.nasa.gov/api/citations/20190002468/downloads/20190002468.pdf#page=3">NASA solar-sail momentum model</a></p>
 <dl aria-label="Substituted simulator equations"></dl>
 <p><code>expm1(x)</code> means <code>exp(x) − 1</code>.</p>
 <button id="download-equation-audit" type="button">Download Markdown audit report</button>

@@ -44,6 +44,8 @@ export async function checkEquationAudit(page, address) {
     assert.match(report, /NASA spacecraft thermal balance/);
     assert.match(report, /PVWatts temperature correction/);
     assert.match(report, /CODATA Stefan–Boltzmann constant/);
+    assert.match(report, /Burns, Lamy and Soter on radiative forces/);
+    assert.match(report, /NASA solar-sail momentum model/);
     assert.match(report, /Royal Society of Chemistry aluminium reference/);
   };
 
@@ -74,6 +76,17 @@ export async function checkEquationAudit(page, address) {
   assert.equal(await transferEnergy.textContent(), '0 J/kg');
   assert.equal(await numeric('deliveredTransferEnergy'), 0);
   assert.match(await page.getByRole('link', { name: 'JPL Hohmann transfer equations' }).getAttribute('href'), /jpl\.nasa\.gov/);
+  const beta = page.locator('#orbital-radiation-beta');
+  const release = page.locator('#orbital-release-status');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  assert.equal(await beta.textContent(), '0.0028357');
+  assert.match(await release.textContent(), /Bound in this release model/);
+  assert.equal(await result('releaseStatus').textContent(), 'bound');
+  close(await numeric('radiationBeta'), 0.002835737092554717);
+  close(await numeric('releaseEnergy'), -1139371814.592698);
+  assert.match(await result('radiationPressure').textContent(), / N\/m²$/);
+  assert.match(await result('solarGravity').textContent(), / m\/s²$/);
+  assert.match(await audit.getByRole('link', { name: 'Burns, Lamy and Soter on radiative forces' }).getAttribute('href'), /nasa\.gov/);
   const temperature = page.locator('#orbital-pv-temperature');
   const multiplier = page.locator('#orbital-pv-multiplier');
   const coefficient = page.getByRole('slider', { name: 'PV temperature coefficient' });
@@ -116,6 +129,26 @@ export async function checkEquationAudit(page, address) {
   close(await numeric('specificTransferEnergy'), -1066003409.9362794);
   assert.equal(await multiplier.textContent(), '0.00%');
   await page.locator('#radius').fill('57909');
+  await page.locator('#density').fill('500');
+  await page.locator('#thickness').fill('4');
+  close(await numeric('radiationBeta'), 0.3828245074948867);
+  assert.equal(await result('releaseStatus').textContent(), 'bound');
+  await page.locator('#thickness').fill('3');
+  close(await numeric('radiationBeta'), 0.510432676659849);
+  assert.equal(await result('releaseStatus').textContent(), 'unbound');
+  assert.match(await release.textContent(), /Blow-out warning/);
+  close(await numeric('releaseEnergy'), 23908994.72033045);
+  const pressure = await numeric('radiationPressure');
+  const gravity = await numeric('solarGravity');
+  await page.locator('#radius').fill('115818');
+  close(await numeric('radiationBeta'), 0.510432676659849);
+  close(await numeric('radiationPressure'), pressure / 4);
+  close(await numeric('solarGravity'), gravity / 4);
+  assert.match(await release.textContent(), /Blow-out warning/);
+  await checkReport(444, ['| Collector density | 500 | kg/m³ |', '| Collector thickness | 3 | μm |']);
+  await page.locator('#radius').fill('57909');
+  await page.locator('#density').fill('2700');
+  await page.locator('#thickness').fill('100');
 
   await scrubber.press('Home');
   await checkYear({}, 0);
