@@ -160,6 +160,7 @@
 .orbital-source {margin:.3rem 0 .7rem}
 #process-flows [data-node="propellant"],#process-flows [data-flow="propellant"] {--flow-color:#efad86}
 #process-flows [data-node="residualSlag"],#process-flows [data-flow="residualSlag"] {--flow-color:#b1a3db}
+#process-flows [data-node="replacement"],#process-flows [data-flow="replacement"] {--flow-color:#e9a5ad}
 #process-flows [data-node="launcher"],#process-flows [data-flow="launcher"] {--flow-color:#e9c980}
 #process-flows [data-node="plant"],#process-flows [data-flow="plant"] {--flow-color:#d6a6e6}
 #process-flows [data-node="capital"],#process-flows [data-flow="capital"] {--flow-color:#e3b9a6}

@@ -123,6 +123,7 @@
 <p>Ideal launch work uses the kinetic energy at the start-of-year Mercury escape speed. <a id="launch-work-source">Kinetic-energy equation</a></p>
 <p>Refining energy applies to the annual aluminium-equivalent output. <a id="refining-audit-source">U.S. DOE terrestrial process-energy proxy</a></p>
 <p>Propellant production uses the selected year’s allocated consumed mass. <a id="propellant-production-audit-source">U.S. DOE hydrogen system-status proxy</a></p>
+<p>The replacement budget groups capital equipment by commissioning year and funds retirements from remaining refined material. <a id="capital-lifetime-audit-source">NASA conceptual equipment lifetime</a></p>
 <p>Launcher equipment is funded after factory equipment and surface power plants. <a id="launcher-capital-audit-source">NASA conceptual launcher capital mass</a></p>
 <p>Surface plant mass uses average annual process power and the refined material left after factory equipment. <a id="surface-plant-audit-source">NASA surface plant mass proxy</a></p>
 <p>Factory capital reserves come from this year’s refined output and add to previously installed equipment. <a id="factory-capital-audit-source">NASA factory capital proxy</a></p>
@@ -308,7 +309,19 @@
 <div><dt>Unfunded launcher mass</dt><dd id="launcher-capital-gap"></dd></div>
 </dl>
 </section>
-<svg viewBox="0 0 462 206" role="img" aria-label="Selected-year refining and equipment mass flows"></svg>
+<section id="capital-lifetime" aria-labelledby="capital-lifetime-title">
+<h4 id="capital-lifetime-title">Capital equipment replacement</h4>
+<label>Capital equipment lifetime <input id="capital-lifetime-years" type="range" step="1" aria-describedby="capital-lifetime-value capital-lifetime-method"></label>
+<output id="capital-lifetime-value" for="capital-lifetime-years"></output>
+<p id="capital-lifetime-method">Equipment retires when it reaches the selected age. Refined material left after new factory, power and launcher equipment pays for replacement. Zero disables scheduled retirement. <a id="capital-lifetime-source">NASA ten-year surface power concept</a></p>
+<dl class="orbital-readout">
+<div><dt>Equipment retired this year</dt><dd id="capital-lifetime-retired"></dd></div>
+<div><dt>Replacement funded this year</dt><dd id="capital-lifetime-funded"></dd></div>
+<div><dt>Unfunded replacement</dt><dd id="capital-lifetime-backlog"></dd></div>
+<div><dt>Active equipment mass</dt><dd id="capital-lifetime-active"></dd></div>
+</dl>
+</section>
+<svg viewBox="0 0 462 216" role="img" aria-label="Selected-year refining and equipment mass flows"></svg>
 <dl class="flow-values">
 <div><dt data-node="harvested">Raw harvested ore</dt><dd data-plant-mass="harvested"></dd></div>
 <div><dt data-node="refined">Refined material</dt><dd data-plant-mass="refined"></dd></div>
@@ -316,6 +329,7 @@
 <div><dt data-node="capital">New factory equipment</dt><dd data-plant-mass="capital"></dd></div>
 <div><dt data-node="plant">New surface power plant</dt><dd data-plant-mass="plant"></dd></div>
 <div><dt data-node="launcher">New mass-driver equipment</dt><dd data-plant-mass="launcher"></dd></div>
+<div><dt data-node="replacement">Replacement equipment</dt><dd data-plant-mass="replacement"></dd></div>
 <div><dt data-node="delivered">Delivered film</dt><dd data-plant-mass="delivered"></dd></div>
 <div><dt data-node="undelivered">Undelivered refined material</dt><dd data-plant-mass="undelivered"></dd></div>
 </dl>
