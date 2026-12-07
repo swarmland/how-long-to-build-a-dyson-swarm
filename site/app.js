@@ -1,10 +1,12 @@
 import { simulate, defaults, assumptionDefaults, scenarioRanges } from './model.js';
 import { sensitivityPercent, sweepCompletion } from './sensitivity.js';
+import { monteCarloDefaults } from './monte-carlo.js';
+import { monteCarloPanel } from './monte-carlo-view.js';
 
 const scenarioDefaults = { ...defaults, ...assumptionDefaults };
 const settings = { ...scenarioDefaults };
 const controls = document.querySelector('#controls');
-const canvas = document.querySelector('canvas');
+const canvas = document.querySelector('#swarm-chart');
 const secondarySettings = { ...scenarioDefaults };
 const compareControls = document.querySelector('#compare-controls');
 const pair = document.querySelector('#scenario-pair');
@@ -27,8 +29,9 @@ let inspectedYear = /^\d+$/.test(yearParam ?? '') && Number.isSafeInteger(yearNu
 function syncAddress() {
   const url = new URL(location.href);
   const params = fromDisk ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
-  const parameters = { ...settings, year: inspectedYear, scale: scaleChoice.value };
-  const omitted = { ...scenarioDefaults, year: 0, scale: 'log', compare: 0 };
+  const parameters = { ...settings, ...monteCarlo.shareParameters(), year: inspectedYear, scale: scaleChoice.value };
+  const omitted = { ...scenarioDefaults, year: 0, scale: 'log', compare: 0, mc: 0,
+    'mc-spread': monteCarloDefaults.uncertaintyPercent, 'mc-seed': monteCarloDefaults.seed };
   parameters.compare = Number(comparing);
   for (const [name, value] of Object.entries(secondarySettings)) {
     parameters['b-' + name] = value;
@@ -435,7 +438,9 @@ function render() {
   updateInspection();
   if (annualResults.open) renderAnnualTable();
   if (sensitivity.open) renderSensitivity();
+  monteCarlo.render();
   chart();
 }
+const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress);
 new ResizeObserver(chart).observe(canvas);
 render();

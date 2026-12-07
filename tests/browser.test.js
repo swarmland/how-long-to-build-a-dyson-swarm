@@ -6,7 +6,7 @@ import { simulate, defaults } from '../site/model.js';
 import { chromium } from 'playwright';
 
 test('built chart responds to each input', async () => {
-  const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/sensitivity.js':'sensitivity.js','/style.css':'style.css'};
+  const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/sensitivity.js':'sensitivity.js','/monte-carlo.js':'monte-carlo.js','/monte-carlo-view.js':'monte-carlo-view.js','/style.css':'style.css'};
   const types = { html:'text/html', js:'text/javascript', css:'text/css' };
   const server = createServer(async (req, res) => {
     const file = assets[new URL(req.url, 'http://localhost').pathname];
@@ -66,7 +66,7 @@ test('built chart responds to each input', async () => {
     for (const [id,value,expected] of [['doubling',20,'786 years'],['efficiency',30,'413 years'],['thickness',200,'413 years'],['thickness',1,'337 years'],['efficiency',0,'Unreachable']]) {
       await page.goto(root);
       await page.waitForFunction(() => document.querySelector('#result').textContent === '403 years');
-      const chart = page.locator('canvas');
+      const chart = page.locator('#swarm-chart');
       if (recording) await page.waitForTimeout(900);
       const before = await chart.evaluate(c => c.toDataURL());
       await page.locator('#'+id).fill(String(value));
@@ -96,7 +96,7 @@ test('built chart responds to each input', async () => {
     await disclosure.click();
     await page.locator('tbody tr').first().waitFor({state:'visible'});
     await checkYear(0);
-    const getChart = () => page.locator('canvas').evaluate(c => c.toDataURL());
+    const getChart = () => page.locator('#swarm-chart').evaluate(c => c.toDataURL());
     const initialChart = await getChart();
     await inspector.fill('399');
     await inspector.press('ArrowUp');
@@ -123,7 +123,7 @@ test('built chart responds to each input', async () => {
         assert.equal(await fresh.locator('#' + id).inputValue(), String(value));
       }
       assert.equal(await fresh.locator('#result').textContent(), '826 years');
-      assert.equal(await fresh.locator('canvas').evaluate(c => c.toDataURL()), editedChart);
+      assert.equal(await fresh.locator('#swarm-chart').evaluate(c => c.toDataURL()), editedChart);
       await fresh.goto(root + '/?doubling=&efficiency=0&thickness=5001');
       assert.equal(await fresh.locator('#result').textContent(), 'Unreachable');
       assert.equal(await fresh.locator('#doubling').inputValue(), '10');
@@ -400,6 +400,34 @@ test('built chart responds to each input', async () => {
     await page.locator('#efficiency').fill('0');
     assert.match(await page.locator('#sensitivity-axis').textContent(), /all tested endpoints are unreachable/);
     assert.equal(await sensitivity.locator('.sensitivity-bar').count(), 0);
+    await page.goto(root);
+    const panel = page.locator('#monte-carlo');
+    await panel.getByText('Monte Carlo uncertainty', { exact: true }).click();
+    const spread = panel.getByLabel('Uncertainty spread (%)');
+    const seed = panel.getByLabel('Random seed');
+    async function editNumber(control, value) {
+      await control.fill(String(value));
+      await control.press('Tab');
+    }
+    await editNumber(spread, 0);
+    assert.match(await panel.locator('#mc-completion').textContent(), /256 of 256.*P10 403 · P50 403 · P90 403/);
+    assert.match(await panel.locator('#mc-readout').textContent(), /P10 1,741% · P50 1,741% · P90 1,741%/);
+    await editNumber(spread, 20);
+    const monteCanvas = panel.locator('#mc-chart');
+    const beforeSeed = await monteCanvas.evaluate(canvas => canvas.toDataURL());
+    await editNumber(seed, 42);
+    assert.match(await panel.locator('#mc-completion').textContent(), /P10 328 · P50 405 · P90 481/);
+    assert.notEqual(await monteCanvas.evaluate(canvas => canvas.toDataURL()), beforeSeed);
+    await page.locator('#thickness').fill('1740');
+    assert.match(await panel.locator('#mc-completion').textContent(), /95 of 256.*P10 396 · P50 unreachable · P90 unreachable/);
+    await panel.getByLabel('Inspect coverage year').fill('533');
+    assert.match(await panel.locator('#mc-readout').textContent(), /Year 533 coverage · P10 59.27% · P50 89.55% · P90 138%/);
+    const share = new URL(page.url());
+    assert.equal(share.searchParams.get('mc'), '1');
+    assert.equal(share.searchParams.get('mc-seed'), '42');
+    await page.reload();
+    assert.equal(await seed.inputValue(), '42');
+    assert.match(await panel.locator('#mc-completion').textContent(), /95 of 256.*P10 396 · P50 unreachable · P90 unreachable/);
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

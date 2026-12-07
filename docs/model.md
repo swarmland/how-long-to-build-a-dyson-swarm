@@ -30,8 +30,8 @@ For a reachable baseline, inputs with an unreachable endpoint come first. Within
 
 ## Monte Carlo uncertainty
 
-The Monte Carlo sweep draws each input independently and uniformly over whole control units around Scenario A. It rounds the chosen percentage spread to the nearest step, uses at least one step for a positive spread, and clips each interval to that control's bounds before sampling. A spread of 0% holds every input at the selected value. The simulator uses 256 draws by default. Reusing the same seed and inputs reproduces the same samples. The spread is an illustrative input distribution.
+Open **Monte Carlo uncertainty** and set a spread and a random seed. The shareable address preserves both options. The Monte Carlo sweep draws each input independently and uniformly over whole control units around Scenario A. It rounds the chosen percentage spread to the nearest step, uses at least one step for a positive spread, and clips each interval to that control's bounds before sampling. A spread of 0% holds every input at the selected value. The simulator uses 256 draws by default. Reusing the same seed and inputs reproduces the same samples. The spread is an illustrative input distribution.
 
-For each year, the sweep sorts coverage as a percentage of each sample's own target. A sample keeps its final coverage after its material runs out. P10, P50, and P90 use the smallest ranks covering 10%, 50%, and 90% of the samples. The year range ends at the last depletion in the sweep.
+For each year, the sweep sorts coverage as a percentage of each sample's own target. A sample keeps its final coverage after its material runs out. P10, P50, and P90 use the smallest ranks covering 10%, 50%, and 90% of the samples. Each curve is calculated year by year across all samples. The year range ends at the last depletion in the sweep.
 
 Completion-year percentiles include every sample. Runs that never reach their target rank after every finite completion year. A percentile in that part of the distribution is unreachable. The fraction that reaches the target is reported separately.

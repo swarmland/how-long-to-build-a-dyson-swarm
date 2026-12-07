@@ -38,3 +38,12 @@
 .sensitivity-bar {position:absolute;inset-block:0;background:#98e4d0}
 .sensitivity-endpoint + .sensitivity-endpoint .sensitivity-bar {background:#fbcd8d}
 @media(max-width:520px){.sensitivity-endpoint{grid-template-columns:minmax(0,1fr) minmax(2rem,1fr) 4.75rem;gap:.35rem}}
+
+.mc-options {display:flex;gap:.85rem;flex-wrap:wrap}
+.mc-options label {margin:.25rem 0}
+.mc-options input {display:block;margin-top:.2rem;width:9rem}
+.mc-options input,#mc-year {padding:.35rem;color:inherit;background:#14222b;border:1px solid #81919b;border-radius:.25rem;font:inherit}
+.mc-legend {display:flex;gap:1rem;font-size:.85rem}
+.mc-legend span::before {content:"";display:inline-block;width:1.5rem;margin-right:.4rem;vertical-align:middle;border-top:2px dashed #fbcd8d}
+.mc-legend span:nth-child(2)::before {border-top:3px solid #98e4d0}
+.mc-legend span:nth-child(3)::before {border-top:2px dotted #c7b2ef}

@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Mercury swarm simulator</title><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
 <body><main><header><span>Mercury · Orbital engineering</span><h1>How long to build<br>a Dyson swarm?</h1><p>Turn Mercury’s mass into orbiting collectors. Change the assumptions to explore the timeline.</p></header>
 <section class="grid"><form><h2 id="primary-heading">Build assumptions</h2><div id="preset-controls"></div><div id="controls"></div><details><summary>Physical assumptions</summary><div id="physical-controls"></div></details><details id="compare-controls"><summary>Edit Scenario B</summary><div id="secondary-preset-controls"></div><div id="secondary-controls"></div><details><summary>Scenario B physical assumptions</summary><div id="secondary-physical-controls"></div></details></details></form><article><h2>Time to target area</h2><strong id="result" aria-live="polite"></strong><p id="comparison" aria-live="polite"></p><p id="summary"></p>
-<h3>Collector area as a percentage of each scenario’s target</h3><label class="axis-choice">Vertical scale <select id="vertical-scale"><option value="log">Logarithmic · log(1 + percent)</option><option value="linear">Linear · percent</option></select></label><div class="legend"><span id="current-legend">Current scenario</span><span id="reference-legend">Default scenario</span></div><canvas aria-label="Annual collector area as a percentage of each scenario’s target. Annual numerical values follow below." role="img"></canvas><p class="axis">Elapsed years</p>
+<h3>Collector area as a percentage of each scenario’s target</h3><label class="axis-choice">Vertical scale <select id="vertical-scale"><option value="log">Logarithmic · log(1 + percent)</option><option value="linear">Linear · percent</option></select></label><div class="legend"><span id="current-legend">Current scenario</span><span id="reference-legend">Default scenario</span></div><canvas id="swarm-chart" aria-label="Annual collector area as a percentage of each scenario’s target. Annual numerical values follow below." role="img"></canvas><p class="axis">Elapsed years</p>
 <label class="inspect" for="inspect-year">Inspect year <input id="inspect-year" type="number" min="0" step="1" value="0"></label>
 <button type="button" id="inspect-outcome"></button>
 <output id="year-values" for="inspect-year"></output>
@@ -14,5 +14,16 @@
 <details id="sensitivity"><summary>Completion-year sensitivity</summary>
 <p id="sensitivity-method"></p><p id="sensitivity-axis"></p>
 <ol id="sensitivity-rows"></ol></details>
+<details id="monte-carlo"><summary>Monte Carlo uncertainty</summary>
+<p>Varies the seven Scenario A inputs independently using the selected spread and seed.</p>
+<div class="mc-options"><label>Uncertainty spread (%) <input id="mc-spread" type="number" min="0" step="1" required></label>
+<label>Random seed <input id="mc-seed" type="number" min="0" step="1" required></label></div>
+<p id="mc-completion" aria-live="polite"></p>
+<h3>Collector coverage (% of target, logarithmic scale)</h3>
+<div class="mc-legend"><span>P10</span><span>P50</span><span>P90</span></div>
+<canvas id="mc-chart" role="img" aria-label="P10, P50 and P90 annual collector coverage" aria-describedby="mc-readout"></canvas>
+<p class="axis">Elapsed years</p>
+<label class="inspect" for="mc-year">Inspect coverage year <input id="mc-year" type="number" min="0" step="1" required></label>
+<output id="mc-readout" for="mc-year"></output></details>
 <details open><summary>Model and sources</summary><p>The target is the area of a sphere at the selected collector radius (4πr²). The default radius is Mercury’s orbital semimajor axis. It assumes ideal Sun-facing collectors with no overlap. Area alone does not establish a stable orbit or predict power delivered.</p><p>By default, harvesting starts at a hypothetical billion kilograms per year and grows exponentially until Mercury is exhausted. Launch efficiency is the fraction of harvested mass delivered as collector film. Default film density is 2,700 kg/m³. Support structures, energy budgets, fabrication delays and material composition are outside this model.</p><p>Mass and orbital distance come from the <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html">NASA Mercury Fact Sheet</a>. Film density uses the <a href="https://periodic-table.rsc.org/element/13/Aluminium">Royal Society of Chemistry value for aluminium</a>.</p></details>
 </main></body></html>
