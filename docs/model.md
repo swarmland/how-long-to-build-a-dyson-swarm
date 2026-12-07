@@ -41,6 +41,6 @@ Completion-year percentiles include every sample. Runs that never reach their ta
 
 ### Completion histogram and rank correlation
 
-Finite completion years are grouped into up to twelve contiguous, inclusive year intervals. Bins include both the first and last observed finite completion year. Unreachable runs are counted separately.
+Open **Completion histogram and driver ranking** in the Monte Carlo panel. Separate CSV downloads record the bins and driver coefficients together with the seed and effective sampling intervals. Finite completion years are grouped into up to twelve contiguous, inclusive year intervals. Bins include both the first and last observed finite completion year. Unreachable runs are counted separately.
 
 The driver ranking uses [Spearman's rank-order correlation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.spearmanr.html) on the points in the same seeded run. Equal values receive their average rank. Unreachable outcomes share a rank after all finite completion years. A positive coefficient means larger settings tend to go with later or unreachable completion. A negative coefficient indicates the reverse. Fixed inputs and identical outcomes yield an unavailable coefficient. Drivers are ordered by absolute coefficient, with ties in control order.

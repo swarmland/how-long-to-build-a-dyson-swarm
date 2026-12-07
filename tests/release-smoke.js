@@ -181,6 +181,22 @@ async function checkLocalFile(browser, errors) {
     assert.equal(exported.seed, '42');
     assert.equal(exported.delivery_percent_min, '0');
     assert.equal(exported.delivery_percent_max, '0');
+    const diagnostics = fresh.locator('#mc-diagnostics');
+    await diagnostics.getByText('Completion histogram and driver ranking', { exact: true }).click();
+    assert.equal(await diagnostics.locator('#mc-histogram li').count(), 1);
+    assert.match(await diagnostics.locator('#mc-histogram li').textContent(), /Unreachable.*256/);
+    assert.equal(await diagnostics.locator('#mc-drivers li').filter({ hasText: 'Unavailable' }).count(), 7);
+    for (const [button, filename, prefix] of [
+      ['Download completion histogram (CSV)', 'mercury-swarm-completion-histogram.csv', 'unreachable,,,256,42,'],
+      ['Download driver ranking (CSV)', 'mercury-swarm-completion-drivers.csv', 'doubling,1,unavailable,42,']
+    ]) {
+      const watch = fresh.waitForEvent('download');
+      await diagnostics.getByRole('button', { name: button }).click();
+      const report = await watch;
+      assert.equal(report.suggestedFilename(), filename);
+      const [, row] = (await readFile(await report.path(), 'utf8')).split(/\r?\n/);
+      assert.ok(row.startsWith(prefix));
+    }
   } finally {
     await fresh.close();
   }

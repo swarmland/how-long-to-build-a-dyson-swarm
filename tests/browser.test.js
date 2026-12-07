@@ -475,6 +475,33 @@ test('built chart responds to each input', async () => {
           bounds: { doubling: [10, 10], efficiency: [60, 60], thickness: [1740, 1741] } });
       });
       assert.equal(csvRows.length, expected.years.length);
+      const diagnostics = restoredBounds.locator('#mc-diagnostics');
+      await diagnostics.getByText('Completion histogram and driver ranking', { exact: true }).click();
+      const bins = diagnostics.locator('#mc-histogram li');
+      assert.equal(await bins.count(), 2);
+      assert.equal(await bins.first().locator('.mc-diagnostic-value').textContent(), '120');
+      assert.equal(await bins.last().locator('.mc-diagnostic-value').textContent(), '136');
+      const drivers = diagnostics.locator('#mc-drivers li');
+      assert.equal(await drivers.count(), 7);
+      assert.match(await drivers.first().textContent(), /Collector thickness.*\+1.000/);
+      assert.equal(await drivers.filter({ hasText: 'Unavailable' }).count(), 6);
+
+      for (const [button, filename, expectedRows] of [
+        ['Download completion histogram (CSV)', 'mercury-swarm-completion-histogram.csv', [
+          ...expected.histogram.bins.map(bin => ['reached', bin.startYear, bin.endYear, bin.count]),
+          ['unreachable', '', '', expected.histogram.unreachableCount]
+        ]],
+        ['Download driver ranking (CSV)', 'mercury-swarm-completion-drivers.csv',
+          expected.drivers.map((driver, index) => [driver.key, index + 1, driver.rho ?? 'unavailable'])]
+      ]) {
+        const event = restoredBounds.waitForEvent('download');
+        await diagnostics.getByRole('button', { name: button }).click();
+        const file = await event;
+        assert.equal(file.suggestedFilename(), filename);
+        const [, ...rows] = (await readFile(await file.path(), 'utf8')).trimEnd().split(/\r?\n/);
+        const provenance = [42, 0, 256, 120, ...Object.values(expected.bounds).flat()];
+        assert.deepEqual(rows, expectedRows.map(row => [...row, ...provenance].join(',')));
+      }
       for (const [index, row] of expected.years.entries()) {
         const cells = csvRows[index].split(',');
         assert.deepEqual(cells.slice(0, 4).map(Number), [row.year, row.p10, row.p50, row.p90]);
