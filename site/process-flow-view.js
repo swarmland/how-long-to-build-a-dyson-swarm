@@ -1,3 +1,4 @@
+import { energyReturnPanel } from './energy-return-view.js';
 import { equationAuditPanel } from './equation-audit-view.js';
 import { shellGeometryPanel } from './shell-geometry-view.js';
 import { materialBottlenecks } from './material-bottlenecks.js';
@@ -69,7 +70,7 @@ function showQuantities(group, quantities, unit) {
   }
 }
 
-export function processFlowPanel(panel, query, settings, outcome, downloadFile, changed) {
+export function processFlowPanel(panel, query, settings, outcome, downloadFile, changed, downloadCsv) {
   const auditDisclosure = panel.querySelector('#equation-audit');
   const equationAudit = equationAuditPanel(auditDisclosure, downloadFile);
   const geometry = shellGeometryPanel(panel.querySelector('#shell-geometry'));
@@ -86,6 +87,10 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   const savedYear = query.get('flow-year');
   let selected = /^\d+$/.test(savedYear ?? '') && Number.isSafeInteger(Number(savedYear)) ? Number(savedYear) : undefined;
   let fingerprint;
+  const readIntensity = input => input.validity.valid && input.value !== '' ? input.valueAsNumber : null;
+  const energyReturns = energyReturnPanel(panel.querySelector('#energy-return'), settings, () => ({
+    miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
+  }), downloadCsv);
 
   function showYear() {
     if (!model) return;
@@ -115,6 +120,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       energyGroup.hidden = true;
       status.textContent = error.message;
     }
+    energyReturns.render();
   }
 
   function render() {
@@ -160,13 +166,12 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     changed();
   });
 
-  const intensity = input => input.validity.valid && input.value !== '' ? input.valueAsNumber : null;
   function snapshot() {
     const end = outcome().years.at(-1).year;
     const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
     return {
       open: panel.open, auditOpen: auditDisclosure.open, year,
-      miningJoulesPerKg: intensity(mining), deliveryJoulesPerKg: intensity(delivery)
+      miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
     };
   }
   function shareParameters() {
@@ -174,8 +179,8 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,
-      'flow-mining': intensity(mining) ?? undefined,
-      'flow-delivery': intensity(delivery) ?? undefined
+      'flow-mining': readIntensity(mining) ?? undefined,
+      'flow-delivery': readIntensity(delivery) ?? undefined
     };
   }
   return { render, shareParameters, snapshot };
