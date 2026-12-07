@@ -226,3 +226,5 @@ The selected year’s planned delivered film defines a dry-equivalent shipment. 
 For a shipment share f moved by a mass driver, the ideal lower bound on electrical work is **f × m_handoff × vₑₛ꜀²/2**, from the [kinetic-energy relation](https://openstax.org/books/university-physics-volume-1/pages/7-2-kinetic-energy). Average power divides work by the modeled year. This is an energy accounting limit before losses. It does not specify the launch system.
 
 The unassisted share uses the [NASA Glenn ideal rocket equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ideal-rocket-equation/) with the selected specific impulse, giving **(1−f) × m_handoff × expm1(vₑₛ꜀/(g₀ Isp))** kg of local propellant. Compare it with the all-rocket local case to determine propellant saved. The separate heliocentric requirement stays the same for both paths. The calculation leaves the material trajectory and separately specified process demand independent.
+
+The offline flow panel accepts whole percentages for the assisted launch share and saves nondefault values in shares and optional version 1 snapshot state. Older inputs use zero assisted launch.

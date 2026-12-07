@@ -36,6 +36,7 @@ function restoreParameters(state) {
     'beamed-power': flow.beamedPowerPW,
     'swarm-share': flow.swarmShare,
     'swarm-efficiency': flow.swarmEfficiency,
+    'assisted-launch': flow.assistedLaunchPercent,
     'flow-mining': flow.miningJoulesPerKg,
     'flow-delivery': flow.deliveryJoulesPerKg
   };

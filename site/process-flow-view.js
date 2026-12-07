@@ -1,3 +1,4 @@
+import { defaultAssistedLaunchPercent, mercuryLaunchAssistance } from './mercury-launch-assistance.js';
 import { swarmPowerTransfer, swarmTransferDefaults, swarmTransferSource } from './swarm-power-transfer.js';
 import { beamedPowerRange, mercuryProcessPower, petawatt } from './mercury-power.js';
 import { solarLuminositySource } from './model.js';
@@ -42,6 +43,10 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   Object.assign(shellCountInput, { min: minShells, max: maxShells, value: shellCount });
   panel.querySelector('#shell-shading-source').href = opaqueShellSource;
   panel.querySelector('#shell-luminosity-source').href = solarLuminositySource;
+  const launchShare = panel.querySelector('#mass-driver-share');
+  const launchShareValue = panel.querySelector('#mass-driver-share-value');
+  const launchValues = Object.fromEntries(['local', 'saved', 'downstream', 'work', 'power']
+    .map(key => [key, panel.querySelector('#launch-assistance-' + key)]));
   const swarmShare = panel.querySelector('#swarm-power-share');
   const swarmEfficiency = panel.querySelector('#swarm-power-efficiency');
   const swarmShareValue = panel.querySelector('#swarm-power-share-value');
@@ -53,6 +58,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const value = Number(raw);
     return raw !== null && Number.isInteger(value) && value >= 0 && value <= 100 ? value : fallback;
   }
+  launchShare.value = savedPercent('assisted-launch', defaultAssistedLaunchPercent);
   swarmShare.value = savedPercent('swarm-share', swarmTransferDefaults.allocationPercent);
   swarmEfficiency.value = savedPercent('swarm-efficiency', swarmTransferDefaults.efficiencyPercent);
   panel.querySelector('#swarm-power-source').href = swarmTransferSource;
@@ -100,6 +106,16 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     }
   }
 
+  function showLaunchAssistance(launch, share) {
+    launchShareValue.textContent = share + '%';
+    launchShare.setAttribute('aria-valuetext', share + ' percent');
+    launchValues.local.textContent = launch.localRocketPropellant.toExponential(4) + ' kg';
+    launchValues.saved.textContent = launch.propellantSaved.toExponential(4) + ' kg';
+    launchValues.downstream.textContent = launch.downstreamPropellant.toExponential(4) + ' kg';
+    launchValues.work.textContent = launch.idealWorkJ.toExponential(4) + ' J';
+    launchValues.power.textContent = launch.averagePowerW.toExponential(4) + ' W';
+  }
+
   function showYear() {
     if (!model) return;
     range.value = selected;
@@ -115,6 +131,13 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     shellValues.multiplier.textContent = shellPercent.format(sunlight.shadingMultiplier);
     ore.render(selected);
     const { mass } = flowAtYear(model.annual, selected);
+    const diagnostics = optionalAuditInputs();
+    const assistedPercent = launchShare.valueAsNumber;
+    const launch = mercuryLaunchAssistance(simulation.years, selected, {
+      annualFilmMass: mass.delivered, radius: scenario.radius, planeAngle: diagnostics.planeAngle,
+      specificImpulse: diagnostics.specificImpulse, assistedPercent
+    });
+    showLaunchAssistance(launch, assistedPercent);
     renderSankey(massDiagram, mass, massLayers, massLinks);
     showQuantities(massGroup, mass, 'kg');
 
@@ -145,7 +168,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, demandJ, swarm.receivedWatts);
     showPower(power, swarm);
     equationAudit.render(selected, scenario, {
-      ...optionalAuditInputs(), shellCount, slagBudget: ore.budget,
+      ...diagnostics, shellCount, slagBudget: ore.budget, launchAssistance: { ...launch, assistedPercent },
       powerBudget: { ...power, swarm, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
     });
     energyReturns.render();
@@ -183,7 +206,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     changed();
   });
   shellCountInput.addEventListener('blur', () => { shellCountInput.value = shellCount; });
-  for (const input of [beam, swarmShare, swarmEfficiency]) {
+  for (const input of [beam, swarmShare, swarmEfficiency, launchShare]) {
     input.addEventListener('input', () => {
       receivedPowerPW = beam.valueAsNumber;
       showYear();
@@ -218,6 +241,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       ...(receivedPowerPW === defaultBeam ? {} : { beamedPowerPW: receivedPowerPW }),
       ...(swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? {} : { swarmShare: swarmShare.valueAsNumber }),
       ...(swarmEfficiency.valueAsNumber === swarmTransferDefaults.efficiencyPercent ? {} : { swarmEfficiency: swarmEfficiency.valueAsNumber }),
+      ...(launchShare.valueAsNumber === defaultAssistedLaunchPercent ? {} : { assistedLaunchPercent: launchShare.valueAsNumber }),
       miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
     };
   }
@@ -233,6 +257,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'beamed-power': receivedPowerPW === defaultBeam ? undefined : receivedPowerPW,
       'swarm-share': swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? undefined : swarmShare.valueAsNumber,
       'swarm-efficiency': swarmEfficiency.valueAsNumber === swarmTransferDefaults.efficiencyPercent ? undefined : swarmEfficiency.valueAsNumber,
+      'assisted-launch': launchShare.valueAsNumber === defaultAssistedLaunchPercent ? undefined : launchShare.valueAsNumber,
       'flow-mining': readIntensity(mining) ?? undefined,
       'flow-delivery': readIntensity(delivery) ?? undefined
     };

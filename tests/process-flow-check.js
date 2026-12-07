@@ -141,4 +141,41 @@ export async function checkProcessFlows(page, address) {
   for (const key of ['swarmStartArea', 'swarmReceivedPower', 'swarmTransferLosses', 'mercuryAvailableEnergy']) {
     assert.ok(swarmReport.includes(await result(key).locator('..').textContent()));
   }
+
+  const launch = panel.getByRole('slider', { name: 'Mass-driver launch fraction' });
+  assert.equal(await launch.inputValue(), '0');
+  await exactYear.fill('1');
+  assert.equal(await result('launchIdealWork').textContent(), '0 J');
+  const film = await quantity(mass, 'delivered', 'kg');
+  const localRocket = film * Math.expm1(4249.838325648991 / (350 * 9.80665));
+  close(parseFloat(await result('launchLocalPropellant').textContent()), localRocket);
+  await launch.fill('40');
+  assert.equal(await launch.getAttribute('aria-valuetext'), '40 percent');
+  close(parseFloat(await result('launchPropellantSaved').textContent()), 0.4 * localRocket);
+  close(parseFloat(await result('launchLocalPropellant').textContent()), 0.6 * localRocket);
+  const idealWork = 0.4 * film * 9030562.897077508;
+  close(parseFloat(await result('launchIdealWork').textContent()), idealWork);
+  close(parseFloat(await result('launchAveragePower').textContent()), idealWork / 31536000);
+  await launch.press('End');
+  assert.equal(await result('launchLocalPropellant').textContent(), '0 kg');
+  close(parseFloat(await result('launchPropellantSaved').textContent()), localRocket);
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+
+  await page.getByText('Physical assumptions', { exact: true }).click();
+  await page.getByRole('slider', { name: 'Orbital plane-change angle' }).fill('30');
+  const downstream = parseFloat(await result('launchDownstreamPropellant').textContent());
+  assert.ok(downstream > 0);
+  await launch.fill('40');
+  close(parseFloat(await result('launchDownstreamPropellant').textContent()), downstream);
+  const launchEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const launchReport = await readFile(await (await launchEvent).path(), 'utf8');
+  assert.match(launchReport, /Mass-driver launch fraction \| 40 \| %/);
+  assert.match(launchReport, /Kinetic-energy equation/);
+  for (const key of ['launchStackMass','launchDownstreamPropellant','launchIdealWork','launchAveragePower']) {
+    assert.ok(launchReport.includes(await result(key).locator('..').textContent()));
+  }
+  await scrubber.press('Home');
+  assert.equal(await result('launchAveragePower').textContent(), '0 W');
+  assert.equal(await result('launchLocalPropellant').textContent(), '0 kg');
 }
