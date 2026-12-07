@@ -125,3 +125,4 @@
 #equation-audit dl div {padding:.5rem 0;border-bottom:1px solid #485761}
 #equation-audit dt {color:#94d4c6;font-weight:600}
 #equation-audit dd {margin:.2rem 0 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#download-equation-audit {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}

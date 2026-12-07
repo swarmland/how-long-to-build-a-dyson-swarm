@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { auditAtYear, defaults } from '../site/model.js';
 
@@ -27,11 +28,29 @@ export async function checkEquationAudit(page, address) {
     assert.match(await result('film').textContent(), / kg\/m²$/);
   };
 
+  const checkReport = async (year, inputs) => {
+    const event = page.waitForEvent('download');
+    await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+    const download = await event;
+    assert.equal(download.suggestedFilename(), 'mercury-swarm-audit-year-' + year + '.md');
+    const report = await readFile(await download.path(), 'utf8');
+    assert.ok(report.includes('Scenario A, elapsed year ' + year + '.'));
+    for (const value of await audit.locator('dl dd').allTextContents()) assert.ok(report.includes(value));
+    for (const input of inputs) assert.ok(report.includes(input));
+    assert.ok(report.includes(await cap.textContent()));
+    assert.match(report, /NASA Mercury Fact Sheet/);
+    assert.match(report, /Royal Society of Chemistry aluminium reference/);
+  };
+
   await audit.getByText('444', { exact: true }).waitFor({ state: 'visible' });
   await checkYear({}, 444);
   assert.match(await cap.textContent(), /at the usable Mercury limit/);
   assert.match(await result('potential').locator('..').textContent(), /expm1\(.*444 yr/);
   assert.match(await result('harvested').locator('..').textContent(), /min\(/);
+  await checkReport(444, ['| Factory doubling time | 10 | years |', '| Launch efficiency | 60 | % |',
+    '| Collector thickness | 100 | μm |', '| Initial harvest rate | 1000 | million kg/year |',
+    '| Usable Mercury | 100 | % |', '| Collector density | 2700 | kg/m³ |',
+    '| Collector orbital radius | 57909 | thousand km |']);
 
   await scrubber.press('Home');
   await checkYear({}, 0);
@@ -45,6 +64,8 @@ export async function checkEquationAudit(page, address) {
   assert.match(await result('limit').locator('..').textContent(), /× 50%/);
   assert.match(await result('target').locator('..').textContent(), /50000000000 m/);
   assert.match(await result('film').locator('..').textContent(), /200 μm/);
+  await checkReport(350, ['| Collector thickness | 200 | μm |', '| Usable Mercury | 50 | % |',
+    '| Collector orbital radius | 50000 | thousand km |']);
   await page.locator('#efficiency').fill('0');
   const zeroDelivery = { usableMass: 50, radius: 50000, thickness: 200, efficiency: 0 };
   await checkYear(zeroDelivery, 350);

@@ -69,8 +69,8 @@ function showQuantities(group, quantities, unit) {
   }
 }
 
-export function processFlowPanel(panel, settings, outcome) {
-  const equationAudit = equationAuditPanel(panel.querySelector('#equation-audit'));
+export function processFlowPanel(panel, settings, outcome, downloadFile) {
+  const equationAudit = equationAuditPanel(panel.querySelector('#equation-audit'), downloadFile);
   const geometry = shellGeometryPanel(panel.querySelector('#shell-geometry'));
   const range = panel.querySelector('#flow-year');
   const number = panel.querySelector('#flow-year-number');
