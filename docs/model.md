@@ -78,3 +78,5 @@ The **Yearly mass and energy flows** year control also drives the remnant and sh
 ## Selected-year equation audit
 
 The equation audit reports the terms used by the simulator's chosen annual sample in SI units. It shows the computed harvest potential before the usable Mercury limit, the applied limit, the resulting harvest, delivered mass and collector area. Film mass per area uses film density and thickness. The audit divides collector area by the same target sphere area used to determine completion.
+
+Open **Yearly mass and energy flows**, choose a year, then open **Model equation audit**. The substitutions follow the shared year and Scenario A settings.
