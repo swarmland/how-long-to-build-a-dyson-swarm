@@ -124,3 +124,9 @@ Open **Ore refining and slag** inside **Yearly mass and energy flows** to adjust
 The default radius is Mercury's 57.909 million km semimajor axis. The spherical target area is 4πr² with r in metres. Incident solar irradiance is the nominal luminosity divided by that area, in watts per square metre. The IAU adopted 3.828 × 10²⁶ W as the nominal solar luminosity. Doubling the radius quadruples target area and reduces incident irradiance to one quarter. [NASA Mercury Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html) · [IAU 2015 Resolution B3](https://www.iau.org/static/resolutions/IAU2015_English.pdf#page=7)
 
 Open the Scenario A physical assumptions to see the target shell area and incident solar irradiance change with the existing orbital-radius slider. The equation audit and Markdown export include both substituted calculations.
+
+## Ideal heliocentric transfer energy
+
+The ideal Hohmann transfer starts in a circular orbit at Mercury's semimajor axis and ends in a coplanar circular orbit at the chosen swarm radius. For radii r₁ and r₂, the transfer ellipse has semimajor axis a = (r₁ + r₂) ÷ 2. At either endpoint, circular speed is √(μ/r) and transfer speed is √[μ(2/r − 1/a)]. The two tangential changes convert the departure circle to the ellipse, then the ellipse to the destination circle. Total delta-v is the sum of their absolute magnitudes.
+
+The signed change in specific orbital mechanical energy is μ(r₂ − r₁) ÷ (2r₁r₂), in J/kg. Outward transfers add orbital energy, inward transfers remove it and equal radii give zero change. The illustration starts with material already orbiting the Sun and uses instantaneous burns and two-body motion. [JPL Fundamentals of Orbital Mechanics, §§7.2 and 7.5.2](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf#page=41) · [IAU 2015 Resolution B3](https://www.iau.org/static/resolutions/IAU2015_English.pdf#page=7)
