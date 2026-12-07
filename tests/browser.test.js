@@ -6,7 +6,7 @@ import { simulate, defaults } from '../site/model.js';
 import { chromium } from 'playwright';
 
 test('built chart responds to each input', async () => {
-  const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/sensitivity.js':'sensitivity.js','/monte-carlo.js':'monte-carlo.js','/monte-carlo-view.js':'monte-carlo-view.js','/style.css':'style.css'};
+  const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/sensitivity.js':'sensitivity.js','/monte-carlo.js':'monte-carlo.js','/completion-diagnostics.js':'completion-diagnostics.js','/monte-carlo-view.js':'monte-carlo-view.js','/style.css':'style.css'};
   const types = { html:'text/html', js:'text/javascript', css:'text/css' };
   const server = createServer(async (req, res) => {
     const file = assets[new URL(req.url, 'http://localhost').pathname];
