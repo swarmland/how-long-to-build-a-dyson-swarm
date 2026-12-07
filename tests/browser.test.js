@@ -132,6 +132,26 @@ test('built chart responds to each input', async () => {
     await page.reload();
     assert.equal(await scaleChoice.inputValue(), 'linear');
     assert.equal(await page.locator('#result').textContent(), 'Unreachable');
+    await page.goto(root);
+    const exact = page.getByRole('spinbutton', {name:'Collector thickness in μm'});
+    for (const [value, result] of [['1740', '444 years'], ['1741', 'Unreachable']]) {
+      await exact.fill(value);
+      assert.equal(await page.locator('#thickness').inputValue(), value);
+      assert.equal(new URL(page.url()).searchParams.get('thickness'), value);
+      assert.equal(await page.locator('#result').textContent(), result);
+    }
+    for (const invalid of ['', '5001', '1.5']) {
+      await exact.fill(invalid);
+      await exact.press('Tab');
+      assert.equal(await exact.inputValue(), '1741');
+      assert.equal(await page.locator('#result').textContent(), 'Unreachable');
+    }
+    await page.locator('#thickness').fill('100');
+    assert.equal(await exact.inputValue(), '100');
+    await page.getByRole('spinbutton', {name:'Launch efficiency in %'}).fill('0');
+    assert.equal(await page.locator('#efficiency').inputValue(), '0');
+    await page.getByRole('spinbutton', {name:'Factory doubling time in years'}).fill('20');
+    assert.equal(await page.locator('#doubling').inputValue(), '20');
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
