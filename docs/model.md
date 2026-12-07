@@ -258,3 +258,11 @@ Treat seed capital equal to κ times the initial refined annual throughput as al
 The remaining refined output is subject to the existing delivery fraction. Slag, new capital, delivered film and undelivered refined material sum to capped raw harvest. A zero ratio reproduces the unbudgeted refining timeline. This is a material budget for the prescribed throughput, and the underlying harvest trajectory does not depend on whether the capital target is funded.
 
 The offline Ore refining and slag panel compares the annual capital allocation and the installed stock against the required mass. The ratio can be changed in 0.01 increments from zero to 100 and persists in share links and optional version 1 snapshot state.
+
+## Surface power plant capital
+
+For a known annual processing demand E, divide E by the modeled year to obtain average watts, then divide by 1000 to obtain average kW. The estimated installed plant mass is **average kW × specific mass (kg/kW)**. Year zero has no elapsed demand, and if a necessary process intensity is missing the required plant mass is unavailable.
+
+The illustrative default is **150 kg/kW**, obtained by dividing the [NASA lunar surface power concept](https://www.nasa.gov/centers-and-facilities/glenn/nasas-fission-surface-power-project-energizes-lunar-exploration/) 6,000 kg mass limit by 40 kW of rated electrical output. This is a mass scale proxy. It does not specify a Mercury plant, technology, availability or fuel.
+
+Pay any new plant requirement from refined output left after factory equipment investment. Carry installed plant stock forward from an initial stock of zero. An unavailable demand adds no plant mass; with a known demand and insufficient remaining refined kilograms, report the unmet requirement. The remaining refined material follows the existing delivery fraction. Slag, new factory equipment, new plant mass, delivered film and undelivered refined material partition annual and cumulative capped harvest. This reserve is separate from the direct-light power ceiling and does not change the prescribed mining trajectory.
