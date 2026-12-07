@@ -123,6 +123,7 @@
 <p>Ideal launch work uses the kinetic energy at the start-of-year Mercury escape speed. <a id="launch-work-source">Kinetic-energy equation</a></p>
 <p>Refining energy applies to the annual aluminium-equivalent output. <a id="refining-audit-source">U.S. DOE terrestrial process-energy proxy</a></p>
 <p>Propellant production uses the selected year’s allocated consumed mass. <a id="propellant-production-audit-source">U.S. DOE hydrogen system-status proxy</a></p>
+<p>The receiver stock depends on the combined prescribed electrical power received at Mercury. <a id="rectenna-audit-source">NASA thin-film receiver mass proxy</a></p>
 <p>Capital recycling demand adds an energy-equivalent cost per recovered kilogram. <a id="capital-recycling-energy-audit-source">European Commission secondary aluminium energy inventory</a></p>
 <p>Recovered equipment funds replacement first. The mined-material partition counts the remaining virgin replacement. <a id="capital-recovery-audit-source">European Commission scrap yield proposal</a></p>
 <p>The replacement budget groups capital equipment by commissioning year and funds retirements from remaining refined material. <a id="capital-lifetime-audit-source">NASA conceptual equipment lifetime</a></p>
@@ -353,7 +354,19 @@
 </dl>
 </div>
 </section>
-<svg viewBox="0 0 462 216" role="img" aria-label="Selected-year refining and equipment mass flows"></svg>
+<section id="rectenna-capital" aria-labelledby="rectenna-title">
+<h4 id="rectenna-title">Beamed-power receiver budget</h4>
+<label>Rectenna specific mass <input id="rectenna-specific-mass" type="range" step="0.001" aria-describedby="rectenna-specific-mass-value rectenna-method"></label>
+<output id="rectenna-specific-mass-value" for="rectenna-specific-mass"></output>
+<p id="rectenna-method">The budget uses the combined electrical power prescribed at Mercury. Remaining refined material funds new receiver capacity. <a id="rectenna-source">NASA thin-film receiver mass proxy</a></p>
+<dl class="orbital-readout">
+<div><dt>Received electrical power</dt><dd id="rectenna-received"></dd></div>
+<div><dt>Required receiver mass</dt><dd id="rectenna-required"></dd></div>
+<div><dt>Installed receiver mass</dt><dd id="rectenna-installed"></dd></div>
+<div><dt>Unfunded receiver mass</dt><dd id="rectenna-gap"></dd></div>
+</dl>
+</section>
+<svg viewBox="0 0 462 230" role="img" aria-label="Selected-year refining and equipment mass flows"></svg>
 <dl class="flow-values">
 <div><dt data-node="harvested">Raw harvested ore</dt><dd data-plant-mass="harvested"></dd></div>
 <div><dt data-node="refined">Refined material</dt><dd data-plant-mass="refined"></dd></div>
@@ -362,6 +375,7 @@
 <div><dt data-node="plant">New surface power plant</dt><dd data-plant-mass="plant"></dd></div>
 <div><dt data-node="launcher">New mass-driver equipment</dt><dd data-plant-mass="launcher"></dd></div>
 <div><dt data-node="replacement">Virgin equipment replacement</dt><dd data-plant-mass="replacement"></dd></div>
+<div><dt data-node="receiver">New beamed-power receiver</dt><dd data-plant-mass="receiver"></dd></div>
 <div><dt data-node="delivered">Delivered film</dt><dd data-plant-mass="delivered"></dd></div>
 <div><dt data-node="undelivered">Undelivered refined material</dt><dd data-plant-mass="undelivered"></dd></div>
 </dl>

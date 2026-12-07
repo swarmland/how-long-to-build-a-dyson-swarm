@@ -358,4 +358,51 @@ export async function checkOreRefining(page, address) {
     assert.ok(energyReport.includes(await result(key).locator('..').textContent()));
   }
 
+  const receiver = plant.locator('#rectenna-capital');
+  const specificMass = receiver.getByRole('slider', { name: 'Rectenna specific mass' });
+  const receiverField = async key => parseFloat(await receiver.locator('#rectenna-' + key).textContent());
+  assert.equal(await specificMass.inputValue(), '1');
+  assert.match(await receiver.getByRole('link').getAttribute('href'), /19940006885/);
+  assert.equal(await receiverField('installed'), 0);
+  assert.equal(await plantValue('receiver'), 0);
+  await mining.fill('100000');
+  await page.locator('#flow-year-number').fill('2');
+  await specificMass.fill('0.001');
+  await page.locator('#swarm-power-share').fill('1');
+  const receivedKW = parseFloat(await result('swarmReceivedPower').textContent()) / 1000;
+  assert.ok(receivedKW > 0);
+  close(await receiverField('received'), receivedKW);
+  close(await receiverField('installed'), receivedKW * 0.001);
+  close(await plantValue('receiver'), receivedKW * 0.001);
+  assert.equal(await receiverField('gap'), 0);
+  assert.equal(await plantGraph.locator('path[data-flow="receiver"]').count(), 1);
+  const fundedFilm = await plantValue('delivered');
+  await specificMass.press('Home');
+  assert.equal(await plantValue('receiver'), 0);
+  assert.equal(await receiverField('installed'), 0);
+  assert.equal(await plantGraph.locator('path[data-flow="receiver"]').count(), 0);
+  close(await plantValue('delivered'), fundedFilm + receivedKW * 0.001 * 0.60);
+
+  await specificMass.fill('1');
+  await page.locator('#beamed-power').fill('1');
+  close(await receiverField('received'), 1e12 + receivedKW);
+  assert.ok(await receiverField('gap') > 0);
+  assert.equal(await plantValue('delivered'), 0);
+  const otherReserves = await plantValue('capital') + await plantValue('plant') +
+    await plantValue('launcher') + await plantValue('replacement');
+  close(await plantValue('receiver') + otherReserves, await plantValue('refined'));
+  close(await plantValue('slag') + otherReserves + await plantValue('receiver'), await plantValue('harvested'));
+  close(parseFloat(await result('receiverReserved').textContent()), await plantValue('receiver'));
+  assert.equal(await page.locator('#flow-year-number').inputValue(), '2');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const receiverEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const receiverReport = await readFile(await (await receiverEvent).path(), 'utf8');
+  assert.ok(receiverReport.includes('Rectenna specific mass | 1 | kg/kW'));
+  assert.match(receiverReport, /NASA thin-film receiver mass proxy/);
+  for (const key of ['receiverPower', 'receiverRequired', 'receiverReserved', 'receiverInstalled', 'receiverGap',
+    'receiverPartition', 'receiverCumulative']) {
+    assert.ok(receiverReport.includes(await result(key).locator('..').textContent()));
+  }
+
 }

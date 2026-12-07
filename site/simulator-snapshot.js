@@ -1,3 +1,4 @@
+import { rectennaCapitalRange } from './rectenna-capital.js';
 import { capitalRecyclingEnergyRange } from './capital-recycling-energy.js';
 import { capitalLifetimeRange, capitalRecoveryRange } from './capital-lifetime.js';
 import { launcherCapitalRange } from './launcher-capital.js';
@@ -131,6 +132,7 @@ function canonicalState(value) {
   const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
   const hasRefiningIntensity = Object.hasOwn(rawFlow, 'refiningIntensity');
   const hasPropellantProductionIntensity = Object.hasOwn(rawFlow, 'propellantProductionIntensity');
+  const hasRectennaMass = Object.hasOwn(rawFlow, 'rectennaMass');
   const hasCapitalRecyclingIntensity = Object.hasOwn(rawFlow, 'capitalRecyclingIntensity');
   const hasCapitalRecovery = Object.hasOwn(rawFlow, 'capitalRecovery');
   const hasCapitalLifetime = Object.hasOwn(rawFlow, 'capitalLifetime');
@@ -152,7 +154,13 @@ function canonicalState(value) {
     ...(hasLauncherCapitalMass ? ['launcherCapitalMass'] : []),
     ...(hasCapitalLifetime ? ['capitalLifetime'] : []),
     ...(hasCapitalRecovery ? ['capitalRecovery'] : []),
-    ...(hasCapitalRecyclingIntensity ? ['capitalRecyclingIntensity'] : [])], 'Flow settings');
+    ...(hasCapitalRecyclingIntensity ? ['capitalRecyclingIntensity'] : []),
+    ...(hasRectennaMass ? ['rectennaMass'] : [])], 'Flow settings');
+  if (hasRectennaMass && (!Number.isFinite(flow.rectennaMass) ||
+      flow.rectennaMass < rectennaCapitalRange.min || flow.rectennaMass > rectennaCapitalRange.max ||
+      Number(flow.rectennaMass.toFixed(3)) !== flow.rectennaMass)) {
+    throw new RangeError('Unsupported rectenna specific mass.');
+  }
   if (hasCapitalRecyclingIntensity && (!Number.isFinite(flow.capitalRecyclingIntensity) ||
       flow.capitalRecyclingIntensity < capitalRecyclingEnergyRange.min || flow.capitalRecyclingIntensity > capitalRecyclingEnergyRange.max ||
       Number(flow.capitalRecyclingIntensity.toFixed(3)) !== flow.capitalRecyclingIntensity)) {
@@ -214,6 +222,7 @@ function canonicalState(value) {
       ...(hasPropellantProductionIntensity ? { propellantProductionIntensity: integer(flow.propellantProductionIntensity,
         propellantProductionRange.min, propellantProductionRange.max, 'Propellant production intensity') } : {}),
       ...(hasCapitalRatio ? { capitalRatio: flow.capitalRatio } : {}),
+      ...(hasRectennaMass ? { rectennaMass: flow.rectennaMass } : {}),
       ...(hasCapitalRecyclingIntensity ? { capitalRecyclingIntensity: flow.capitalRecyclingIntensity } : {}),
       ...(hasCapitalRecovery ? { capitalRecovery: integer(flow.capitalRecovery,
         capitalRecoveryRange.min, capitalRecoveryRange.max, 'Capital recovery yield') } : {}),

@@ -39,6 +39,7 @@ function restoreParameters(state) {
     'capital-lifetime': flow.capitalLifetime,
     'capital-recovery': flow.capitalRecovery,
     'capital-recycling-intensity': flow.capitalRecyclingIntensity,
+    'rectenna-specific-mass': flow.rectennaMass,
     'beamed-power': flow.beamedPowerPW,
     'swarm-share': flow.swarmShare,
     'swarm-efficiency': flow.swarmEfficiency,

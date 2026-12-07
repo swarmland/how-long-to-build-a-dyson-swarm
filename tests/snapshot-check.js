@@ -69,6 +69,7 @@ export async function checkSnapshots(page, address) {
   await page.locator('#capital-lifetime-years').fill('0');
   await page.locator('#capital-recovery-percent').fill('0');
   await page.locator('#capital-recycling-intensity').fill('3.125');
+  await page.locator('#rectenna-specific-mass').fill('0.8');
   await page.locator('#flow-mining').fill('0');
   await open(page, '#equation-audit');
   await page.locator('#equation-audit').getByText('350', { exact: true }).waitFor({ state: 'visible' });
@@ -88,7 +89,7 @@ export async function checkSnapshots(page, address) {
   assert.equal(expected.monteCarlo.year, 300);
   assert.deepEqual(expected.grid.horizontal, { key: 'thickness', min: 1740, max: 1741 });
   assert.deepEqual(expected.flow, {
-    open: true, auditOpen: true, year: 350, shellCount: 3, oreFraction: 50, slagRecovery: 25, beamedPowerPW: 200, swarmShare: 2, swarmEfficiency: 50, assistedLaunchPercent: 40, refiningIntensity: 20.75, propellantProductionIntensity: 60, capitalRatio: 1.23, surfacePlantMass: 500, launcherCapitalMass: 500000, capitalLifetime: 0, capitalRecovery: 0, capitalRecyclingIntensity: 3.125, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
+    open: true, auditOpen: true, year: 350, shellCount: 3, oreFraction: 50, slagRecovery: 25, beamedPowerPW: 200, swarmShare: 2, swarmEfficiency: 50, assistedLaunchPercent: 40, refiningIntensity: 20.75, propellantProductionIntensity: 60, capitalRatio: 1.23, surfacePlantMass: 500, launcherCapitalMass: 500000, capitalLifetime: 0, capitalRecovery: 0, capitalRecyclingIntensity: 3.125, rectennaMass: 0.8, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
   });
 
   const fresh = await page.context().browser().newPage({ offline: address.startsWith('file:') });
@@ -140,6 +141,7 @@ export async function checkSnapshots(page, address) {
     assert.equal(await fresh.locator('#capital-lifetime-years').inputValue(), '0');
     assert.equal(await fresh.locator('#capital-recovery-percent').inputValue(), '0');
     assert.equal(await fresh.locator('#capital-recycling-intensity').inputValue(), '3.125');
+    assert.equal(await fresh.locator('#rectenna-specific-mass').inputValue(), '0.8');
     assert.equal(await fresh.locator('#flow-delivery').inputValue(), '');
     assert.equal(await fresh.locator('#annual-results').getAttribute('open'), '');
     assert.equal(await fresh.locator('#sensitivity').getAttribute('open'), '');
@@ -158,6 +160,7 @@ export async function checkSnapshots(page, address) {
     delete legacy.state.flow.capitalLifetime;
     delete legacy.state.flow.capitalRecovery;
     delete legacy.state.flow.capitalRecyclingIntensity;
+    delete legacy.state.flow.rectennaMass;
     delete legacy.state.flow.beamedPowerPW;
     delete legacy.state.flow.swarmShare;
     delete legacy.state.flow.swarmEfficiency;
@@ -186,6 +189,7 @@ export async function checkSnapshots(page, address) {
     assert.equal(await fresh.locator('#capital-lifetime-years').inputValue(), '10');
     assert.equal(await fresh.locator('#capital-recovery-percent').inputValue(), '90');
     assert.equal(await fresh.locator('#capital-recycling-intensity').inputValue(), '1.202');
+    assert.equal(await fresh.locator('#rectenna-specific-mass').inputValue(), '1');
     assert.deepEqual(errors, []);
   } finally {
     await fresh.close();

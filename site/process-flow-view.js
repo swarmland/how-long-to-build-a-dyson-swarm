@@ -230,7 +230,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const plantBudget = surfacePlant.render(selected, ore.capitalBudget(), model.annual, slagBudget, {
       miningJoulesPerKg: miningIntensity, deliveryJoulesPerKg: deliveryIntensity,
       refiningIntensity: intensityKWhPerKg, propellantProductionIntensity: productionIntensity
-    }, assistedPercent);
+    }, assistedPercent, { years: simulation.years, radius: scenario.radius, shellCount, ...transferOptions, beamedPowerPW: receivedPowerPW });
     const recoveredMass = plantBudget.replacementBudget.row.recovery.recovered;
     const recycling = recyclingEnergy.render(recoveredMass, production.totalDemandJ);
     const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, recycling.totalDemandJ, swarm.receivedWatts);
@@ -307,6 +307,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const capitalLifetime = surfacePlant.capitalLifetime();
     const capitalRecovery = surfacePlant.capitalRecovery();
     const capitalRecyclingIntensity = recyclingEnergy.snapshot();
+    const rectennaMass = surfacePlant.rectennaMass();
     const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
     return {
       open: panel.open, auditOpen: auditDisclosure.open, year,
@@ -316,6 +317,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       ...(capitalLifetime === undefined ? {} : { capitalLifetime }),
       ...(capitalRecovery === undefined ? {} : { capitalRecovery }),
       ...(capitalRecyclingIntensity === undefined ? {} : { capitalRecyclingIntensity }),
+      ...(rectennaMass === undefined ? {} : { rectennaMass }),
       ...(shellCount === defaultShells ? {} : { shellCount }),
       ...(receivedPowerPW === defaultBeam ? {} : { beamedPowerPW: receivedPowerPW }),
       ...(swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? {} : { swarmShare: swarmShare.valueAsNumber }),
@@ -337,6 +339,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'capital-lifetime': surfacePlant.capitalLifetime(),
       'capital-recovery': surfacePlant.capitalRecovery(),
       'capital-recycling-intensity': recyclingEnergy.snapshot(),
+      'rectenna-specific-mass': surfacePlant.rectennaMass(),
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,
