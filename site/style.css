@@ -130,3 +130,10 @@
 #snapshot-tools input {display:block;max-width:100%;font:inherit}
 #snapshot-error {color:#fbcd8d}
 #snapshot-error:empty {display:none}
+
+#goal-seek form {display:flex;gap:.65rem;flex-wrap:wrap;align-items:end}
+#goal-seek label {display:grid;gap:.25rem}
+#goal-seek input {width:11rem;max-width:100%;font:inherit}
+#goal-seek button {font:inherit;padding:.35rem .7rem;cursor:pointer}
+#goal-seek button:disabled {cursor:default}
+#goal-seek-result:empty {display:none}

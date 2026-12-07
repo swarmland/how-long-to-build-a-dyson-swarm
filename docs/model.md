@@ -92,3 +92,5 @@ Open **Simulator snapshots** to download a JSON snapshot or load a previously sa
 ## Target completion year
 
 Goal-seek holds six Scenario A inputs constant and searches the selected control's whole-unit range. If the requested year is unattainable, it finds the nearest year at which the model reaches the collector target. For equally good outcomes it prefers the value closest to the current setting, then the lower value. If every setting leaves the collector target out of reach, the search reports an unreachable range.
+
+Open **Find a setting for a completion year** to run the search and apply a result to Scenario A. The ordinary chart then displays the resulting scenario.

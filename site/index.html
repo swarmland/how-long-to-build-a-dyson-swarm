@@ -137,6 +137,16 @@
 </dl>
 </section>
 </details>
+<details id="goal-seek"><summary>Find a setting for a completion year</summary>
+<p>Search one Scenario A input while holding the others fixed.</p>
+<form>
+<label>Scenario A input <select id="goal-seek-input"></select></label>
+<label>Target completion year <input id="goal-seek-year" type="number" min="0" max="9007199254740991" step="1" required></label>
+<button type="submit">Find value</button>
+<button id="goal-seek-apply" type="button" disabled>Apply to Scenario A</button>
+</form>
+<p id="goal-seek-result" role="status"></p>
+</details>
 <details id="snapshot-tools"><summary>Simulator snapshots</summary>
 <button id="download-snapshot" type="button">Download JSON snapshot</button>
 <label for="import-snapshot">Import JSON snapshot</label>
