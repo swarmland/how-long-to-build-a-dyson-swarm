@@ -1,0 +1,48 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+test('built chart responds to each input', async () => {
+  const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/style.css':'style.css'};
+  const types = { html:'text/html', js:'text/javascript', css:'text/css' };
+  const server = createServer(async (req, res) => {
+    const file = assets[req.url];
+    if (!file) { res.writeHead(404).end(); return; }
+    try {
+      const bytes = await readFile(new URL('../dist/' + file, import.meta.url));
+      res.writeHead(200, {'Content-Type':types[file.split('.').at(-1)]}).end(bytes);
+    } catch { res.writeHead(500).end(); }
+  });
+  await new Promise((resolve,reject) => server.once('error',reject).listen(0,'127.0.0.1',resolve));
+  let browser;
+  try {
+    browser = await chromium.launch({channel:process.env.CHROME_CHANNEL || undefined, executablePath:process.env.CHROME_BIN || undefined});
+    const recording = process.env.RECORD_DEMO === '1';
+    const size = { width: 1200, height: 960 };
+    const context = await browser.newContext({
+      viewport: size,
+      recordVideo: recording ? { dir: 'test-results', size } : undefined
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', msg => { if (msg.type() === 'error') errors.push(msg.text()); });
+    await page.goto('http://127.0.0.1:' + server.address().port);
+    for (const [id,value,expected] of [['doubling',20,'786 years'],['efficiency',30,'413 years'],['thickness',200,'413 years'],['efficiency',0,'Unreachable']]) {
+      await page.reload();
+      await page.waitForFunction(() => document.querySelector('#result').textContent === '403 years');
+      const chart = page.locator('canvas');
+      if (recording) await page.waitForTimeout(900);
+      const before = await chart.evaluate(c => c.toDataURL());
+      await page.locator('#'+id).fill(String(value));
+      assert.equal(await page.locator('#result').textContent(), expected);
+      assert.notEqual(await chart.evaluate(c => c.toDataURL()), before);
+      if (recording) await page.waitForTimeout(1600);
+      console.log(id, value, '403 years ->', expected);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+  } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
+});

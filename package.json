@@ -1,0 +1,1 @@
+{"name":"mercury-swarm","private":true,"type":"module","scripts":{"build":"node -e \"require('fs').cpSync('site','dist',{recursive:true})\"","test":"node --test tests/model.test.js","check:browser":"node --test tests/browser.test.js"},"devDependencies":{"playwright":"1.65.2"}}
