@@ -1,3 +1,4 @@
+import { mercuryProcessPower } from '../site/mercury-power.js';
 import { allocateSlagPropellant, slagPropellantTimeline } from '../site/slag-propellant.js';
 import { heliocentricPropellant, idealPropellant, standardGravity } from '../site/ideal-propellant.js';
 import { planeChange } from '../site/plane-change.js';
@@ -987,4 +988,38 @@ test('slag-limited propellant and collector film partition the existing capped M
   assert.equal(limited.years.at(-1).cumulative.harvested, mercuryMass / 2);
   assert.throws(() => slagPropellantTimeline({}, { recoveryPercent: -1 }), RangeError);
   assert.throws(() => slagPropellantTimeline({}, { recoveryPercent: 101 }), RangeError);
+});
+
+test('local Mercury sunlight and received power bound the selected-year process demand', () => {
+  const { years } = simulate();
+  const { annual } = materialBottlenecks();
+  const zero = mercuryProcessPower(years, 0, 100, 0);
+  assert.equal(zero.intervalSeconds, 0);
+  assert.equal(zero.availableJ, 0);
+  assert.equal(zero.supportedFraction, 1);
+  const first = mercuryProcessPower(years, 1);
+  assert.equal(first.priorRadius, 2439700);
+  assert.ok(Math.abs(first.solarCeilingW / 1.6986060217416883e17 - 1) < 1e-15);
+  assert.ok(Math.abs(first.availableJ / 5.356723950164589e24 - 1) < 1e-15);
+  assert.equal(first.shortfallJ, null);
+  assert.equal(first.supportedFraction, null);
+
+  const halfRemnant = [{ harvested: mercuryMass / 2 }, { harvested: mercuryMass }];
+  const last = mercuryProcessPower(halfRemnant, 1);
+  assert.ok(Math.abs(last.solarCeilingW / 1.0700547411352709e17 - 1) < 1e-15);
+  assert.ok(last.solarCeilingW > 0);
+
+  const energy = flowAtYear(annual, 1, { miningJoulesPerKg: 1e16, deliveryJoulesPerKg: 0 }).energy;
+  const limited = mercuryProcessPower(years, 1, 0, energy.total);
+  assert.ok(limited.shortfallJ > 0);
+  assert.ok(limited.supportedFraction > 0 && limited.supportedFraction < 1);
+  assert.equal(limited.shortfallJ + limited.availableJ, energy.total);
+  const supplied = mercuryProcessPower(years, 1, 200, energy.total);
+  assert.equal(supplied.beamedPowerW, 2e17);
+  assert.equal(supplied.solarCeilingW, limited.solarCeilingW);
+  assert.equal(supplied.shortfallJ, 0);
+  assert.equal(supplied.supportedFraction, 1);
+  assert.throws(() => mercuryProcessPower(years, -1), RangeError);
+  assert.throws(() => mercuryProcessPower(years, 1, 1001), RangeError);
+  assert.throws(() => mercuryProcessPower(years, 1, 0, Infinity), RangeError);
 });
