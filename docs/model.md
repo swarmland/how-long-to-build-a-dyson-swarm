@@ -27,3 +27,11 @@ To compare that budget with this simulatorâ€™s aluminium film, divide 3.92 kg/mÂ
 Open **Completion-year sensitivity** to see the ranked bars and both endpoint values. The sweep changes one input at a time around Scenario A. It tests 20% below and above the current value, rounds the step to the nearest whole control unit with a minimum of one unit, and clips each endpoint to the control's bounds. At a bound, one endpoint may equal the starting value.
 
 For a reachable baseline, inputs with an unreachable endpoint come first. Within each group the largest absolute completion-year change ranks first. For an unreachable baseline, inputs that reach the target at an endpoint come first, ordered by their earliest reachable year. Ties use control order. Unreachable endpoints have no completion year or year difference. If the baseline is unreachable, bars represent absolute completion years for the reachable endpoints.
+
+## Monte Carlo uncertainty
+
+The Monte Carlo sweep draws each input independently and uniformly over whole control units around Scenario A. It rounds the chosen percentage spread to the nearest step, uses at least one step for a positive spread, and clips each interval to that control's bounds before sampling. A spread of 0% holds every input at the selected value. The simulator uses 256 draws by default. Reusing the same seed and inputs reproduces the same samples. The spread is an illustrative input distribution.
+
+For each year, the sweep sorts coverage as a percentage of each sample's own target. A sample keeps its final coverage after its material runs out. P10, P50, and P90 use the smallest ranks covering 10%, 50%, and 90% of the samples. The year range ends at the last depletion in the sweep.
+
+Completion-year percentiles include every sample. Runs that never reach their target rank after every finite completion year. A percentile in that part of the distribution is unreachable. The fraction that reaches the target is reported separately.
