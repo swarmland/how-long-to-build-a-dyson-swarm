@@ -1,3 +1,4 @@
+import { materialBottlenecks } from '../site/material-bottlenecks.js';
 import { completionGrid, gridPointRange } from '../site/parameter-grid.js';
 import { completionHistogram, spearmanCorrelation } from '../site/completion-diagnostics.js';
 import test from 'node:test';
@@ -309,4 +310,68 @@ test('two-input grid keeps narrow intervals unique and reports unreachable cells
   assert.throws(() => completionGrid({}, { ...axes, points: gridPointRange.max + 1 }), RangeError);
   assert.throws(() => completionGrid({}, { ...axes, horizontal: { key: 'thickness', min: 0 } }), RangeError);
   assert.throws(() => completionGrid({ usableMass: 101 }, axes), RangeError);
+});
+
+test('annual bottlenecks reconcile growth opportunity, Mercury harvest and delivery', () => {
+  const fixtures = [
+    [{}, 444, 2.242679664414828e22, 1.7633583421492942e22],
+    [{ usableMass: 1 }, 378, 2.3119012175975455e20, 7.989133965335829e19],
+    [{ efficiency: 0 }, 444, 2.242679664414828e22, 1.7633583421492942e22],
+    [{ efficiency: 100, doubling: 1 }, 48]
+  ];
+  const close = (actual, expected) => assert.ok(
+    Math.abs(actual - expected) <= Math.abs(expected) * 3e-13, [actual, expected].join(' differs from ')
+  );
+  for (const [settings, finalYear, finalPotential, finalHarvest] of fixtures) {
+    const { annual, depletionYear } = materialBottlenecks(settings);
+    const direct = simulate({ ...defaults, ...settings }).years;
+    const cap = mercuryMass * ((settings.usableMass ?? 100) / 100);
+    let mined = 0;
+    let launched = 0;
+    assert.equal(depletionYear, finalYear);
+    assert.equal(annual.length, finalYear + 1);
+    assert.deepEqual(annual[0], { year: 0, potential: 0, harvested: 0, curtailed: 0, undelivered: 0, delivered: 0 });
+    for (const [index, row] of annual.entries()) {
+      assert.equal(row.year, index);
+      close(row.potential, row.delivered + row.undelivered + row.curtailed);
+      close(row.harvested, row.delivered + row.undelivered);
+      assert.ok(row.delivered >= 0 && row.undelivered >= 0 && row.curtailed >= 0);
+      if (index < finalYear) assert.equal(row.curtailed, 0);
+      mined += row.harvested;
+      launched += row.delivered;
+      close(mined, direct[index].harvested);
+      close(launched, direct[index].launched);
+      assert.ok(direct[index].harvested <= cap);
+    }
+    close(mined, cap);
+    assert.ok(annual.at(-1).curtailed > 0);
+    if (finalPotential !== undefined) {
+      close(annual.at(-1).potential, finalPotential);
+      close(annual.at(-1).harvested, finalHarvest);
+    }
+  }
+});
+
+test('coverage milestones use first whole-year crossings and preserve unreachable outcomes', () => {
+  for (const [settings, expected] of [
+    [{}, [337, 370, 393, 403]],
+    [{ efficiency: 0 }, [null, null, null, null]],
+    [{ usableMass: 1 }, [337, 370, null, null]],
+    [{ thickness: 1740 }, [378, 411, 434, 444]],
+    [{ thickness: 1741 }, [378, 411, 434, null]]
+  ]) {
+    const { coverage, depletionYear } = materialBottlenecks(settings);
+    const { years, areaTarget, completionYear } = simulate({ ...defaults, ...settings });
+    assert.deepEqual(coverage.map(milestone => milestone.year), expected);
+    assert.equal(coverage.at(-1).year, completionYear);
+    assert.equal(depletionYear, years.at(-1).year);
+    for (const { percent, year } of coverage) {
+      const threshold = areaTarget * (percent / 100);
+      if (year === null) assert.ok(years.at(-1).area < threshold);
+      else {
+        assert.ok(years[year].area >= threshold);
+        assert.ok(years[year - 1].area < threshold);
+      }
+    }
+  }
 });
