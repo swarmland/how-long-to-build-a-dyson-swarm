@@ -1,3 +1,4 @@
+import { launcherCapitalSource, launcherCapitalTimeline } from './launcher-capital.js';
 import { modeledYearSeconds } from './energy-return.js';
 import { materialBottlenecks } from './material-bottlenecks.js';
 import { surfacePlantSource, surfacePowerPlantTimeline } from './surface-power-plant.js';
@@ -54,6 +55,12 @@ export const equationLabels = {
   slagBudgetPartition: 'Annual mined mass partition with propellant',
   slagCumulativeDelivered: 'Cumulative constrained film delivery',
   slagCumulativePartition: 'Cumulative mined mass partition with propellant',
+  launcherCapitalTarget: 'Activated launcher capital target',
+  launcherCapitalReserved: 'Annual refined mass reserved for launcher equipment',
+  launcherCapitalInstalled: 'Installed launcher equipment mass',
+  launcherCapitalGap: 'Unfunded launcher equipment mass',
+  launcherCapitalPartition: 'Annual mined mass partition with all equipment reserves',
+  launcherCapitalCumulative: 'Cumulative mined mass partition with all equipment reserves',
   surfacePlantPower: 'Annual average process power for surface plant sizing',
   surfacePlantRequired: 'Required surface power plant mass',
   surfacePlantReserved: 'Annual refined mass reserved for surface power',
@@ -156,14 +163,23 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   const factory = capitalBudget ?? factoryCapitalTimeline(scenario, oreFraction);
   const stock = factory.years[year];
   let surfacePlant = plantBudget;
-  if (!surfacePlant) {
-    const estimate = surfacePowerPlantTimeline(factory, materialBottlenecks(scenario).annual, slagBudget, {
+  let launcherBudget = plantBudget?.launcherBudget;
+  if (!surfacePlant || !launcherBudget) {
+    const { annual } = materialBottlenecks(scenario);
+    const estimate = surfacePowerPlantTimeline(factory, annual, slagBudget, {
       miningJoulesPerKg: powerBudget?.miningIntensity, deliveryJoulesPerKg: powerBudget?.deliveryIntensity,
       refiningIntensity: refining.intensityKWhPerKg, propellantProductionIntensity: production.intensityKWhPerKg
     });
-    surfacePlant = { row: estimate.years[year], specificMass: estimate.specificMass };
+    surfacePlant ??= { row: estimate.years[year], specificMass: estimate.specificMass };
+    const launcher = launcherCapitalTimeline(estimate, annual, { assistedPercent: launch.assistedPercent });
+    launcherBudget = { row: launcher.years[year], capitalMass: launcher.capitalMass };
   }
   const { row: plant, specificMass: plantSpecificMass } = surfacePlant;
+  const { row: launcher, capitalMass: launcherMass } = launcherBudget;
+  const launcherPartition = ({ harvested, slag, capital, plant, launcher, delivered, undelivered }) => [
+    `${slag} kg slag + ${capital} kg factory capital + ${plant} kg surface plant + ${launcher} kg launcher + ${delivered} kg delivered + ${undelivered} kg undelivered`,
+    `${harvested} kg`
+  ];
   const unavailable = ['Requires valid annual process energy', 'Unavailable'];
   const plantPartition = ({ harvested, slag, capital, plant, delivered, undelivered }) => [
     `${slag} kg slag + ${capital} kg factory capital + ${plant} kg surface plant + ${delivered} kg delivered + ${undelivered} kg undelivered`,
@@ -287,6 +303,22 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       launch.seconds === 0 ? 'No elapsed interval' : `${launch.idealWorkJ} J ÷ ${launch.seconds} s`,
       `${launch.averagePowerW} W`
     ],
+    launcherCapitalTarget: [
+      launcher.target === 0 ? 'Capital target before activation or with zero capital cost' : `One-time capital target of ${launcherMass} kg`,
+      `${launcher.target} kg`
+    ],
+    launcherCapitalReserved: [
+      `min(max(0, ${launcher.annual.refined} kg − ${launcher.annual.capital} kg − ${launcher.annual.plant} kg), max(0, ${launcher.target} kg − ${launcher.installedAtStart} kg))`,
+      `${launcher.annual.launcher} kg`
+    ],
+    launcherCapitalInstalled: [
+      `${launcher.installedAtStart} kg + ${launcher.annual.launcher} kg`, `${launcher.installedMass} kg`
+    ],
+    launcherCapitalGap: [
+      `max(0, ${launcher.target} kg − ${launcher.installedMass} kg)`, `${launcher.unmetMass} kg`
+    ],
+    launcherCapitalPartition: launcherPartition(launcher.annual),
+    launcherCapitalCumulative: launcherPartition(launcher.cumulative),
     surfacePlantPower: plant.averageKW === null ? unavailable : [
       `${plant.demandJ} J ÷ (${modeledYearSeconds} s × 1000 W/kW)`, `${plant.averageKW} kW`
     ],
@@ -372,10 +404,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio: factory.capitalRatio, plantSpecificMass };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio: factory.capitalRatio, plantSpecificMass, launcherMass };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio, plantSpecificMass }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio, plantSpecificMass, launcherMass }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -398,7 +430,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['Refining and smelting intensity', refining.intensityKWhPerKg, 'kWh/kg refined'],
     ['Propellant production intensity', production.intensityKWhPerKg, 'kWh/kg propellant'],
     ['Factory capital per annual throughput', capitalRatio, 'kg/(kg/yr)'],
-    ['Surface power plant specific mass', plantSpecificMass, 'kg/kW']
+    ['Surface power plant specific mass', plantSpecificMass, 'kg/kW'],
+    ['Mass-driver capital mass', launcherMass, 'kg']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -430,6 +463,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA projected solar input](${projectedSolarAreaSource}) for irradiance times the remnant disk area normal to sunlight.`,
     `- [MESSENGER feedstock proxy](${usableOreSource}) for the illustrative ore fraction. Slag recovery is a hypothetical scenario input.`,
     `- [U.S. DOE hydrogen system-status proxy](${propellantProductionSource}) for the illustrative propellant production energy scale.`,
+    `- [NASA launcher capital mass proxy](${launcherCapitalSource}) for the conceptual 250-tonne launcher line item in Table 3.`,
     `- [NASA surface plant mass proxy](${surfacePlantSource}) for the 6,000 kg and 40 kW conceptual requirements.`,
     `- [NASA factory capital proxy](${factoryCapitalSource}) for the illustrative equipment mass per annual output.`,
     `- [U.S. DOE terrestrial process-energy proxy](${refiningEnergySource}) for the refining and smelting terms per kilogram of aluminium output.`,

@@ -225,7 +225,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const plantBudget = surfacePlant.render(selected, ore.capitalBudget(), model.annual, slagBudget, {
       miningJoulesPerKg: miningIntensity, deliveryJoulesPerKg: deliveryIntensity,
       refiningIntensity: intensityKWhPerKg, propellantProductionIntensity: productionIntensity
-    });
+    }, assistedPercent);
     equationAudit.render(selected, scenario, {
       plantBudget,
       ...diagnostics, shellCount, slagBudget: () => slagBudget, capitalBudget: ore.capitalBudget, launchAssistance: { ...launch, assistedPercent },
@@ -294,11 +294,13 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   function snapshot() {
     const end = outcome().years.at(-1).year;
     const surfacePlantMass = surfacePlant.specificMass();
+    const launcherCapitalMass = surfacePlant.launcherMass();
     const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
     return {
       open: panel.open, auditOpen: auditDisclosure.open, year,
       ...ore.snapshot(),
       ...(surfacePlantMass === undefined ? {} : { surfacePlantMass }),
+      ...(launcherCapitalMass === undefined ? {} : { launcherCapitalMass }),
       ...(shellCount === defaultShells ? {} : { shellCount }),
       ...(receivedPowerPW === defaultBeam ? {} : { beamedPowerPW: receivedPowerPW }),
       ...(swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? {} : { swarmShare: swarmShare.valueAsNumber }),
@@ -316,6 +318,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'slag-recovery': slagRecovery,
       'capital-ratio': capitalRatio,
       'surface-plant-mass': surfacePlant.specificMass(),
+      'launcher-capital-mass': surfacePlant.launcherMass(),
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,
