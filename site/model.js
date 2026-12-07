@@ -33,6 +33,10 @@ export const scenarioRanges = {
   ...physicalAssumptions
 };
 
+export function collectorFilmMassPerArea(density, thickness) {
+  return density * thickness * 1e-6;
+}
+
 function prepareScenario({
   doubling, efficiency, thickness,
   seedRate = assumptionDefaults.seedRate,
@@ -59,7 +63,7 @@ function prepareScenario({
   const growth = Math.LN2 / doubling;
   const depletionYear = Math.ceil(Math.log1p(massLimit * growth / initialRate) / growth);
   const deliveryFraction = efficiency / 100;
-  const filmMassPerArea = density * thickness * 1e-6;
+  const filmMassPerArea = collectorFilmMassPerArea(density, thickness);
   return {
     doubling, density, thickness, usableMass, massLimit, initialRate, ...orbit,
     growth, depletionYear, deliveryFraction, filmMassPerArea
