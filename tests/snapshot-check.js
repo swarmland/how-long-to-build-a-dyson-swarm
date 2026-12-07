@@ -18,6 +18,7 @@ export async function checkSnapshots(page, address) {
   await page.locator('#efficiency').fill('0');
   await page.getByText('Physical assumptions', { exact: true }).click();
   await page.getByRole('slider', { name: 'PV temperature coefficient' }).press('End');
+  await page.getByRole('slider', { name: 'Orbital plane-change angle' }).fill('60');
   await open(page, '#compare-controls');
   await page.getByLabel('Scenario B preset').selectOption('slow');
   await page.getByLabel('Inspect year', { exact: true }).fill('550');
@@ -61,6 +62,7 @@ export async function checkSnapshots(page, address) {
   const expected = decodeSnapshot(text);
   assert.equal(expected.scenarioA.efficiency, 0);
   assert.equal(expected.pvCoefficient, 0);
+  assert.equal(expected.planeAngle, 60);
   assert.equal(expected.scenarioB.doubling, 20);
   assert.equal(expected.year, 550);
   assert.equal(expected.scale, 'linear');
@@ -99,6 +101,7 @@ export async function checkSnapshots(page, address) {
     await fresh.locator('#equation-audit').getByText('350', { exact: true }).waitFor({ state: 'visible' });
     assert.equal(await fresh.locator('#result').textContent(), 'Unreachable');
     assert.equal(await fresh.locator('#pv-temperature-coefficient').inputValue(), '0');
+    assert.equal(await fresh.locator('#plane-change-angle').inputValue(), '60');
     assert.equal(await fresh.getByLabel('Scenario B preset').inputValue(), 'slow');
     assert.equal(await fresh.getByLabel('Inspect year', { exact: true }).inputValue(), '550');
     assert.equal(await fresh.locator('#mc-year').inputValue(), '300');
@@ -112,12 +115,14 @@ export async function checkSnapshots(page, address) {
     assert.equal(await downloadSnapshot(fresh), text);
     const legacy = JSON.parse(text);
     delete legacy.state.pvCoefficient;
+    delete legacy.state.planeAngle;
     delete legacy.state.flow.shellCount;
     await file.setInputFiles({
       name: 'legacy-snapshot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy))
     });
     await fresh.waitForFunction(() => document.querySelector('#pv-temperature-coefficient').value === '-0.4');
     assert.equal(await fresh.locator('#orbital-pv-multiplier').textContent(), '16.54%');
+    assert.equal(await fresh.locator('#plane-change-angle').inputValue(), '0');
     assert.equal(await fresh.getByRole('spinbutton', { name: 'Collector shells' }).inputValue(), '1');
     assert.deepEqual(errors, []);
   } finally {

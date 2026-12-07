@@ -176,3 +176,5 @@ Use two circular heliocentric orbits at the same selected radius r. Their direct
 Zero degrees requires no burn. At 60° the impulse magnitude equals the local circular speed. At 180° the direction of travel reverses in the same geometric plane and the impulse is twice the circular speed. A fixed angle requires less delta-v at larger radius, proportional to 1/√r.
 
 The modeled speed and heliocentric energy are equal before and after the burn. The result is a diagnostic for a chosen orbit pair, separate from the coplanar Hohmann calculation, optimization of combined maneuvers and the material timeline.
+
+Under Physical assumptions, the offline simulator accepts a whole angle in degrees. The angle follows shared URLs and is optional in version 1 snapshots. Without an angle, the estimate uses 0°.
