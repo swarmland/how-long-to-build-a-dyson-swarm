@@ -156,6 +156,10 @@ test('built chart responds to each input', async () => {
     const summary = page.locator('#summary');
     await page.locator('#thickness').fill('1741');
     assert.match(await summary.textContent(), /up to 1740 μm/);
+    await page.locator('#thickness').fill('1740');
+    assert.equal(await page.locator('#result').textContent(), '444 years');
+    assert.doesNotMatch(await summary.textContent(), /up to/);
+    await page.locator('#thickness').fill('1741');
     await page.locator('#doubling').fill('20');
     assert.match(await summary.textContent(), /up to 1740 μm/);
     await page.locator('#efficiency').fill('30');
@@ -166,6 +170,14 @@ test('built chart responds to each input', async () => {
     await page.locator('#efficiency').fill('0');
     assert.match(await summary.textContent(), /no collector material reaches orbit/);
     assert.doesNotMatch(await summary.textContent(), /up to/);
+    for (const [efficiency, thickness, coverage, result] of [
+      [74, 2147, 'just under 100%', 'Unreachable'],
+      [1, 29, 'just over 100%', '444 years']
+    ]) {
+      await page.goto(root + '/?efficiency=' + efficiency + '&thickness=' + thickness);
+      assert.equal(await page.locator('#result').textContent(), result);
+      assert.ok((await summary.textContent()).includes(coverage));
+    }
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

@@ -161,7 +161,12 @@ function render() {
       Math.abs(delta) + ' years ' + (delta < 0 ? 'earlier' : 'later') + ' than the default (' + reference.completionYear + ' years).';
   }
   document.querySelector('#comparison').textContent = comparison;
-  document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + (100 * last.area / targetArea).toLocaleString('en-US', {maximumFractionDigits:2}) + '% of the target.';
+  const roundedCoverage = (100 * last.area / targetArea).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  let coverage = roundedCoverage + '%';
+  if (roundedCoverage === '100' && last.area !== targetArea) {
+    coverage = last.area < targetArea ? 'just under 100%' : 'just over 100%';
+  }
+  document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + coverage + ' of the target.';
   if (current.completionYear === null) {
     const explanation = settings.efficiency === 0
       ? 'At 0% launch efficiency, no collector material reaches orbit.'
