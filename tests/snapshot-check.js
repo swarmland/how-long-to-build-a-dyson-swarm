@@ -68,7 +68,7 @@ export async function checkSnapshots(page, address) {
     open: true, auditOpen: true, year: 350, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
   });
 
-  const fresh = await page.context().newPage();
+  const fresh = await page.context().browser().newPage({ offline: address.startsWith('file:') });
   const errors = [];
   fresh.on('pageerror', error => errors.push(error.message));
   if (address.startsWith('file:')) {
