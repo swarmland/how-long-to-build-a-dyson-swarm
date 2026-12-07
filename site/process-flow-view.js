@@ -296,6 +296,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const surfacePlantMass = surfacePlant.specificMass();
     const launcherCapitalMass = surfacePlant.launcherMass();
     const capitalLifetime = surfacePlant.capitalLifetime();
+    const capitalRecovery = surfacePlant.capitalRecovery();
     const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
     return {
       open: panel.open, auditOpen: auditDisclosure.open, year,
@@ -303,6 +304,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       ...(surfacePlantMass === undefined ? {} : { surfacePlantMass }),
       ...(launcherCapitalMass === undefined ? {} : { launcherCapitalMass }),
       ...(capitalLifetime === undefined ? {} : { capitalLifetime }),
+      ...(capitalRecovery === undefined ? {} : { capitalRecovery }),
       ...(shellCount === defaultShells ? {} : { shellCount }),
       ...(receivedPowerPW === defaultBeam ? {} : { beamedPowerPW: receivedPowerPW }),
       ...(swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? {} : { swarmShare: swarmShare.valueAsNumber }),
@@ -322,6 +324,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'surface-plant-mass': surfacePlant.specificMass(),
       'launcher-capital-mass': surfacePlant.launcherMass(),
       'capital-lifetime': surfacePlant.capitalLifetime(),
+      'capital-recovery': surfacePlant.capitalRecovery(),
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,

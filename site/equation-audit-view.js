@@ -1,4 +1,4 @@
-import { capitalLifetimeSource } from './capital-lifetime.js';
+import { capitalLifetimeSource, capitalRecoverySource } from './capital-lifetime.js';
 import { launcherCapitalSource } from './launcher-capital.js';
 import { surfacePlantSource } from './surface-power-plant.js';
 import { factoryCapitalSource } from './factory-capital.js';
@@ -24,6 +24,7 @@ export function equationAuditPanel(panel, downloadFile) {
   panel.querySelector('#launch-work-source').href = launchWorkSource;
   panel.querySelector('#refining-audit-source').href = refiningEnergySource;
   panel.querySelector('#propellant-production-audit-source').href = propellantProductionSource;
+  panel.querySelector('#capital-recovery-audit-source').href = capitalRecoverySource;
   panel.querySelector('#capital-lifetime-audit-source').href = capitalLifetimeSource;
   panel.querySelector('#launcher-capital-audit-source').href = launcherCapitalSource;
   panel.querySelector('#surface-plant-audit-source').href = surfacePlantSource;

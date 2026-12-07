@@ -232,6 +232,13 @@ export async function checkOreRefining(page, address) {
   await rate.fill('50');
   const initialEquipment = (await plantValue('capital')) + (await plantValue('plant')) + (await plantValue('launcher'));
   const seedMass = 0.84 * 1e9 * 0.50;
+  const recycling = plant.locator('#capital-recycling');
+  const recyclingYield = recycling.getByRole('slider', { name: 'Capital equipment recovery yield' });
+  const recoveryGraph = recycling.getByRole('img', { name: 'Selected-year retired equipment and recovery mass flows' });
+  const recycledMass = async key => parseFloat(await recycling.locator('[data-flow-value="' + key + '"]').textContent());
+  assert.equal(await recyclingYield.inputValue(), '90');
+  assert.match(await recycling.getByRole('link').getAttribute('href'), /jrc58527/);
+  await recyclingYield.press('Home');
   await lifetime.press('Home');
   assert.equal(await lifetime.inputValue(), '0');
   assert.equal(await equipmentMass('retired'), 0);
@@ -261,6 +268,50 @@ export async function checkOreRefining(page, address) {
   for (const key of ['equipmentRetired', 'equipmentReplacement', 'equipmentBacklog',
     'equipmentCommissioned', 'equipmentActive', 'equipmentPartition', 'equipmentCumulative']) {
     assert.ok(equipmentReport.includes(await result(key).locator('..').textContent()));
+  }
+
+  assert.equal(await recyclingYield.inputValue(), '0');
+  assert.equal(await recycledMass('recovered'), 0);
+  close(await recycledMass('residue'), seedMass);
+  await recyclingYield.fill('90');
+  close(await recycledMass('recovered'), seedMass * 0.9);
+  close(await recycledMass('residue'), seedMass * 0.1);
+  close(await equipmentMass('funded'), seedMass * 0.9);
+  close(await equipmentMass('backlog'), seedMass * 0.1);
+  assert.equal(await equipmentMass('virgin'), 0);
+  assert.equal(await recoveryGraph.locator('path').count(), 2);
+  assert.equal(await plantGraph.locator('path[data-flow="replacement"]').count(), 0);
+
+  await recyclingYield.press('End');
+  assert.equal(await recyclingYield.inputValue(), '100');
+  close(await recycledMass('recovered'), seedMass);
+  close(await equipmentMass('funded'), seedMass);
+  assert.equal(await recycledMass('residue'), 0);
+  assert.equal(await equipmentMass('backlog'), 0);
+  assert.equal(await recoveryGraph.locator('path').count(), 1);
+  assert.equal(await plantValue('delivered'), 0);
+
+  await recyclingYield.fill('50');
+  await mining.fill('100000');
+  close(await recycledMass('retired'), seedMass);
+  close(await recycledMass('recovered') + await recycledMass('residue'), seedMass);
+  close(await equipmentMass('virgin'), seedMass * 0.5);
+  close(await plantValue('replacement'), seedMass * 0.5);
+  close(await equipmentMass('funded'), seedMass);
+  close(await plantValue('delivered'), filmBeforeReplacement - seedMass * 0.5 * 0.60);
+  const harvestedSplit = await plantValue('slag') + await plantValue('capital') + await plantValue('plant') +
+    await plantValue('launcher') + await plantValue('replacement') + await plantValue('delivered') + await plantValue('undelivered');
+  close(harvestedSplit, await plantValue('harvested'));
+  assert.equal(await page.locator('#flow-year-number').inputValue(), '1');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const recyclingEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const recyclingReport = await readFile(await (await recyclingEvent).path(), 'utf8');
+  assert.ok(recyclingReport.includes('Capital equipment recovery yield | 50 | %'));
+  assert.match(recyclingReport, /European Commission JRC scrap yield proposal/);
+  for (const key of ['equipmentRecovered', 'equipmentResidue', 'equipmentRecoveryCumulative', 'equipmentReplacement',
+    'equipmentTotalReplacement', 'equipmentBacklog', 'equipmentPartition', 'equipmentCumulative']) {
+    assert.ok(recyclingReport.includes(await result(key).locator('..').textContent()));
   }
 
 }

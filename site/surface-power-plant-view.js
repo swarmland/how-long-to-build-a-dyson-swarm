@@ -1,6 +1,6 @@
-import { capitalLifetimeRange, capitalLifetimeSource, capitalLifetimeTimeline } from './capital-lifetime.js';
+import { capitalLifetimeRange, capitalLifetimeSource, capitalLifetimeTimeline, capitalRecoveryRange, capitalRecoverySource } from './capital-lifetime.js';
 import { launcherCapitalRange, launcherCapitalSource, launcherCapitalTimeline } from './launcher-capital.js';
-import { renderSankey } from './sankey.js';
+import { renderSankey, showQuantities } from './sankey.js';
 import { surfacePlantMassRange, surfacePlantSource, surfacePowerPlantTimeline } from './surface-power-plant.js';
 
 const layers = [['harvested'], ['refined', 'slag'], ['capital', 'plant', 'launcher', 'replacement', 'delivered', 'undelivered']];
@@ -13,7 +13,19 @@ export function surfacePowerPlantPanel(panel, query, changed) {
   const slider = panel.querySelector('#surface-plant-specific-mass');
   const label = panel.querySelector('#surface-plant-value');
   const status = panel.querySelector('#surface-plant-status');
-  const diagram = panel.querySelector('svg');
+  const diagram = panel.querySelector(':scope > svg');
+  const recoveryPanel = panel.querySelector('#capital-recycling');
+  const recoveryDiagram = recoveryPanel.querySelector('svg');
+  const recoverySlider = recoveryPanel.querySelector('#capital-recovery-percent');
+  const recoveryLabel = recoveryPanel.querySelector('#capital-recovery-value');
+  const recoveryRange = capitalRecoveryRange;
+  const rawRecovery = query.get('capital-recovery');
+  const savedRecovery = Number(rawRecovery);
+  const recoveryValue = rawRecovery?.trim() && Number.isInteger(savedRecovery) &&
+    savedRecovery >= recoveryRange.min && savedRecovery <= recoveryRange.max ? savedRecovery : recoveryRange.value;
+  Object.assign(recoverySlider, { min: recoveryRange.min, max: recoveryRange.max, value: recoveryValue });
+  recoveryPanel.querySelector('#capital-recovery-source').href = capitalRecoverySource;
+  recoverySlider.addEventListener('input', changed);
   const massFields = [...panel.querySelectorAll('[data-plant-mass]')];
   const fieldSelectors = {
     averageKW: '#surface-plant-demand', requiredMass: '#surface-plant-required',
@@ -50,6 +62,7 @@ export function surfacePowerPlantPanel(panel, query, changed) {
   const lifetimeFields = {
     retired: panel.querySelector('#capital-lifetime-retired'),
     funded: panel.querySelector('#capital-lifetime-funded'),
+    virgin: panel.querySelector('#capital-lifetime-virgin'),
     backlog: panel.querySelector('#capital-lifetime-backlog'),
     active: panel.querySelector('#capital-lifetime-active')
   };
@@ -73,6 +86,7 @@ export function surfacePowerPlantPanel(panel, query, changed) {
   let launcherTimeline;
   let previousLauncherTimeline;
   let previousLifetime;
+  let previousRecovery;
   let equipmentTimeline;
 
   function render(year, factory, annual, slag, demandOptions, assistedPercent) {
@@ -119,23 +133,31 @@ export function surfacePowerPlantPanel(panel, query, changed) {
     }
 
     const lifetime = lifetimeSlider.valueAsNumber;
-    if (previousLauncherTimeline !== launcherTimeline || previousLifetime !== lifetime) {
-      equipmentTimeline = capitalLifetimeTimeline(launcherTimeline, factory.seedCapital, lifetime);
+    const recoveryPercent = recoverySlider.valueAsNumber;
+    if (previousLauncherTimeline !== launcherTimeline || previousLifetime !== lifetime || previousRecovery !== recoveryPercent) {
+      equipmentTimeline = capitalLifetimeTimeline(launcherTimeline, factory.seedCapital, lifetime, recoveryPercent);
       previousLauncherTimeline = launcherTimeline;
       previousLifetime = lifetime;
+      previousRecovery = recoveryPercent;
     }
     const equipment = equipmentTimeline.years[year];
     const lifetimeText = lifetime === 0 ? 'No scheduled retirement' : lifetime + (lifetime === 1 ? ' year' : ' years');
     lifetimeLabel.textContent = lifetimeText;
     lifetimeSlider.setAttribute('aria-valuetext', lifetimeText);
     lifetimeFields.retired.textContent = equipment.retired.toExponential() + ' kg';
-    lifetimeFields.funded.textContent = equipment.annual.replacement.toExponential() + ' kg';
+    lifetimeFields.funded.textContent = equipment.installedReplacement.toExponential() + ' kg';
+    lifetimeFields.virgin.textContent = equipment.annual.replacement.toExponential() + ' kg';
     lifetimeFields.backlog.textContent = equipment.backlog.toExponential() + ' kg';
     lifetimeFields.active.textContent = equipment.activeMass.toExponential() + ' kg';
+    recoveryLabel.textContent = recoveryPercent + '%';
+    recoverySlider.setAttribute('aria-valuetext', recoveryPercent + ' percent');
+    renderSankey(recoveryDiagram, equipment.recovery, [['retired'], ['recovered', 'residue']],
+      [['retired', 'recovered'], ['retired', 'residue']]);
+    showQuantities(recoveryPanel, equipment.recovery, 'kg');
     renderSankey(diagram, equipment.annual, layers, links);
     for (const element of massFields) element.textContent = equipment.annual[element.dataset.plantMass].toExponential() + ' kg';
     return { row, specificMass, launcherBudget: { row: launcher, capitalMass },
-      replacementBudget: { row: equipment, lifetime, seedMass: factory.seedCapital } };
+      replacementBudget: { row: equipment, lifetime, seedMass: factory.seedCapital, recoveryPercent } };
   }
 
   function specificMass() {
@@ -150,5 +172,9 @@ export function surfacePowerPlantPanel(panel, query, changed) {
     return lifetimeSlider.valueAsNumber === lifetimeRange.value ? undefined : lifetimeSlider.valueAsNumber;
   }
 
-  return { render, specificMass, launcherMass, capitalLifetime };
+  function capitalRecovery() {
+    return recoverySlider.valueAsNumber === recoveryRange.value ? undefined : recoverySlider.valueAsNumber;
+  }
+
+  return { render, specificMass, launcherMass, capitalLifetime, capitalRecovery };
 }
