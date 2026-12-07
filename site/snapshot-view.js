@@ -37,6 +37,7 @@ function restoreParameters(state) {
     'surface-plant-mass': flow.surfacePlantMass,
     'launcher-capital-mass': flow.launcherCapitalMass,
     'capital-lifetime': flow.capitalLifetime,
+    'capital-recovery': flow.capitalRecovery,
     'beamed-power': flow.beamedPowerPW,
     'swarm-share': flow.swarmShare,
     'swarm-efficiency': flow.swarmEfficiency,

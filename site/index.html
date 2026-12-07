@@ -123,6 +123,7 @@
 <p>Ideal launch work uses the kinetic energy at the start-of-year Mercury escape speed. <a id="launch-work-source">Kinetic-energy equation</a></p>
 <p>Refining energy applies to the annual aluminium-equivalent output. <a id="refining-audit-source">U.S. DOE terrestrial process-energy proxy</a></p>
 <p>Propellant production uses the selected year’s allocated consumed mass. <a id="propellant-production-audit-source">U.S. DOE hydrogen system-status proxy</a></p>
+<p>Recovered equipment funds replacement first. The mined-material partition counts the remaining virgin replacement. <a id="capital-recovery-audit-source">European Commission scrap yield proposal</a></p>
 <p>The replacement budget groups capital equipment by commissioning year and funds retirements from remaining refined material. <a id="capital-lifetime-audit-source">NASA conceptual equipment lifetime</a></p>
 <p>Launcher equipment is funded after factory equipment and surface power plants. <a id="launcher-capital-audit-source">NASA conceptual launcher capital mass</a></p>
 <p>Surface plant mass uses average annual process power and the refined material left after factory equipment. <a id="surface-plant-audit-source">NASA surface plant mass proxy</a></p>
@@ -317,8 +318,21 @@
 <dl class="orbital-readout">
 <div><dt>Equipment retired this year</dt><dd id="capital-lifetime-retired"></dd></div>
 <div><dt>Replacement funded this year</dt><dd id="capital-lifetime-funded"></dd></div>
+<div><dt>Virgin replacement this year</dt><dd id="capital-lifetime-virgin"></dd></div>
 <div><dt>Unfunded replacement</dt><dd id="capital-lifetime-backlog"></dd></div>
 <div><dt>Active equipment mass</dt><dd id="capital-lifetime-active"></dd></div>
+</dl>
+</section>
+<section id="capital-recycling" aria-labelledby="capital-recycling-title">
+<h4 id="capital-recycling-title">Capital equipment recycling</h4>
+<label>Capital equipment recovery yield <input id="capital-recovery-percent" type="range" step="1" aria-describedby="capital-recovery-value capital-recovery-method"></label>
+<output id="capital-recovery-value" for="capital-recovery-percent"></output>
+<p id="capital-recovery-method">Recovered equipment goes to replacement before any new refined material is used. The starting yield uses sorted aluminium scrap as a proxy. <a id="capital-recovery-source">European Commission scrap yield proposal</a></p>
+<svg viewBox="0 0 462 166" role="img" aria-label="Selected-year retired equipment and recovery mass flows"></svg>
+<dl class="flow-values">
+<div><dt data-node="retired">Retired equipment</dt><dd data-flow-value="retired"></dd></div>
+<div><dt data-node="recovered">Recovered into replacement</dt><dd data-flow-value="recovered"></dd></div>
+<div><dt data-node="residue">Unrecovered residue</dt><dd data-flow-value="residue"></dd></div>
 </dl>
 </section>
 <svg viewBox="0 0 462 216" role="img" aria-label="Selected-year refining and equipment mass flows"></svg>
@@ -329,7 +343,7 @@
 <div><dt data-node="capital">New factory equipment</dt><dd data-plant-mass="capital"></dd></div>
 <div><dt data-node="plant">New surface power plant</dt><dd data-plant-mass="plant"></dd></div>
 <div><dt data-node="launcher">New mass-driver equipment</dt><dd data-plant-mass="launcher"></dd></div>
-<div><dt data-node="replacement">Replacement equipment</dt><dd data-plant-mass="replacement"></dd></div>
+<div><dt data-node="replacement">Virgin equipment replacement</dt><dd data-plant-mass="replacement"></dd></div>
 <div><dt data-node="delivered">Delivered film</dt><dd data-plant-mass="delivered"></dd></div>
 <div><dt data-node="undelivered">Undelivered refined material</dt><dd data-plant-mass="undelivered"></dd></div>
 </dl>
