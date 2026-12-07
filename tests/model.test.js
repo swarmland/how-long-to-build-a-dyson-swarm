@@ -1,3 +1,4 @@
+import { hohmannTransfer, nominalSolarMassParameter, hohmannEquationSource } from '../site/hohmann-transfer.js';
 import { nominalSolarLuminosity, orbitalEnvironment, solarLuminositySource } from '../site/model.js';
 import { defaultUsableOrePercent, oreRefiningTimeline, usableOreSource } from '../site/ore-refining.js';
 import { replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
@@ -708,4 +709,37 @@ test('orbital environment shares the shell radius with incident solar irradiance
   for (const invalid of [9999, 200001, 57909.5, '57909', NaN]) {
     assert.throws(() => orbitalEnvironment(invalid), RangeError);
   }
+});
+
+test('ideal Hohmann transfer agrees with independent inward and outward orbital fixtures', () => {
+  assert.equal(nominalSolarMassParameter, 1.3271244e20);
+  assert.match(hohmannEquationSource, /jpl\.nasa\.gov/);
+  const stationary = hohmannTransfer(57909);
+  for (const key of ['departureDeltaV', 'arrivalDeltaV', 'totalDeltaV',
+    'departureEnergyChange', 'arrivalEnergyChange', 'specificEnergyChange']) assert.equal(stationary[key], 0);
+  assert.equal(stationary.semimajorAxis, stationary.departureRadius);
+  assert.deepEqual(hohmannTransfer(), stationary);
+
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 1e-12);
+  for (const [radius, axis, departure, arrival, total, energy] of [
+    [30000, 43954500000, -8322.566055509029, -9831.268121882022, 18153.83417739105, -1066003409.9362794],
+    [115818, 86863500000, 7405.844848895649, 6211.721084171444, 13617.565933067093, 572935295.0318604]
+  ]) {
+    const row = hohmannTransfer(radius);
+    assert.equal(row.departureRadius, 57909000000);
+    assert.equal(row.arrivalRadius, radius * 1e6);
+    assert.equal(row.semimajorAxis, axis);
+    close(row.departureDeltaV, departure);
+    close(row.arrivalDeltaV, arrival);
+    close(row.totalDeltaV, total);
+    close(row.specificEnergyChange, energy);
+    close(row.departureEnergyChange + row.arrivalEnergyChange, energy);
+  }
+  for (const radius of [10000, 57908, 57910, 200000]) {
+    const row = hohmannTransfer(radius);
+    assert.ok(row.totalDeltaV > 0);
+    assert.equal(Math.sign(row.specificEnergyChange), Math.sign(radius - 57909));
+  }
+  assert.throws(() => hohmannTransfer(200001), RangeError);
+  assert.throws(() => hohmannTransfer(NaN), RangeError);
 });
