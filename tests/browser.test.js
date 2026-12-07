@@ -342,6 +342,42 @@ test('built chart responds to each input', async () => {
     } finally {
       await exportPage.close();
     }
+    await page.goto(root + '/?seedRate=3500&usableMass=45&density=9999&radius=150000&b-doubling=3&b-efficiency=0');
+    const fields = ['doubling', 'efficiency', 'thickness', 'seedRate', 'usableMass', 'density', 'radius'];
+    const presetCases = [
+      ['baseline', [10, 60, 100, 1000, 100, 2700, 57909], '403 years'],
+      ['slow', [20, 30, 200, 1000, 100, 2700, 57909], '826 years'],
+      ['budget', [10, 50, 1452, 1000, 100, 2700, 57909], 'Unreachable']
+    ];
+    const presetA = page.getByLabel('Scenario A preset');
+    const presetB = page.getByLabel('Scenario B preset');
+    assert.equal(await presetA.inputValue(), '');
+    for (const [name, values, outcome] of presetCases) {
+      await presetA.selectOption(name);
+      assert.deepEqual(await Promise.all(fields.map(id => page.locator('#' + id).inputValue())), values.map(String));
+      assert.equal(await page.locator('#result').textContent(), outcome);
+      assert.equal(await page.locator('#b-doubling').inputValue(), '3');
+      assert.equal(await page.locator('#b-efficiency').inputValue(), '0');
+      const note = page.locator('#preset-controls .preset-source');
+      assert.match(await note.textContent(), /illustrative/i);
+      const link = await note.getByRole('link').getAttribute('href');
+      assert.equal(link, name === 'budget' ? 'https://doi.org/10.1016/j.actaastro.2013.04.002' :
+        'https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html');
+    }
+    assert.match(await page.locator('#summary').textContent(), /yielding 99\.9%/);
+    const budget = simulate({ ...defaults, efficiency: 50, thickness: 1452 });
+    assert.ok(Math.abs(budget.years.at(-1).area / budget.areaTarget - 0.99904) < 0.000001);
+    for (const [name, values] of presetCases) {
+      await presetB.selectOption(name);
+      assert.deepEqual(await Promise.all(fields.map(id => page.locator('#b-' + id).inputValue())), values.map(String));
+      assert.equal(await presetA.inputValue(), 'budget');
+    }
+    await presetB.selectOption('slow');
+    await page.reload();
+    assert.equal(await presetA.inputValue(), 'budget');
+    assert.equal(await presetB.inputValue(), 'slow');
+    await page.locator('#b-doubling').fill('19');
+    assert.equal(await presetB.inputValue(), '');
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
