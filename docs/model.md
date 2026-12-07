@@ -88,3 +88,7 @@ Download the Markdown audit report from this disclosure to preserve the selected
 A version 1 snapshot is a JSON object with schema identifier `mercury-swarm-snapshot`, version `1`, and a `state` object. The state includes both complete scenarios, comparison and chart inspection, Monte Carlo bounds and settings, heatmap axes and resolution, and the flow inspector. The two optional process-energy intensities use `null` when absent. Zero remains a valid input. Snapshot values use the same units as their respective controls. Invalid input and unsupported versions are rejected before any state is returned.
 
 Open **Simulator snapshots** to download a JSON snapshot or load a previously saved file. A snapshot restores the applied scenario and analysis settings, including the selected inspection years. The file is read in the browser, including when running offline.
+
+## Target completion year
+
+Goal-seek holds six Scenario A inputs constant and searches the selected control's whole-unit range. If the requested year is unattainable, it finds the nearest year at which the model reaches the collector target. For equally good outcomes it prefers the value closest to the current setting, then the lower value. If every setting leaves the collector target out of reach, the search reports an unreachable range.

@@ -1,3 +1,4 @@
+import { seekCompletion } from '../site/goal-seek.js';
 import { shellGeometry } from '../site/shell-geometry.js';
 import { flowAtYear } from '../site/process-flows.js';
 import { materialBottlenecks } from '../site/material-bottlenecks.js';
@@ -499,4 +500,36 @@ test('equation audit terms reproduce the selected annual sample and units', () =
   }
   assert.throws(() => auditAtYear(undefined, -1), RangeError);
   assert.throws(() => auditAtYear(undefined, 1.5), RangeError);
+});
+
+test('goal seek agrees with exhaustive direct simulation over all seven controls', () => {
+  const scenario = { doubling: 12, efficiency: 58, thickness: 420,
+    seedRate: 1200, usableMass: 93, density: 3000, radius: 45000 };
+  for (const [key, { min, max }] of Object.entries(scenarioRanges)) {
+    const reachable = [];
+    for (let value = min; value <= max; value++) {
+      const { completionYear } = simulate({ ...scenario, [key]: value });
+      if (completionYear !== null) reachable.push({ value, completionYear });
+    }
+    for (const target of [0, 444, 500, 900, 2200, simulate(scenario).completionYear]) {
+      const sorted = [...reachable].sort((a, b) =>
+        Math.abs(a.completionYear - target) - Math.abs(b.completionYear - target) ||
+        Math.abs(a.value - scenario[key]) - Math.abs(b.value - scenario[key]) || a.value - b.value);
+      const expected = sorted[0];
+      assert.deepEqual(seekCompletion(scenario, key, target), expected
+        ? { ...expected, status: expected.completionYear === target ? 'exact' : 'closest' }
+        : { status: 'unreachable', value: null, completionYear: null }, key + ' at year ' + target);
+    }
+  }
+});
+
+test('goal seek handles skipped years, plateaus, caps and validation', () => {
+  assert.deepEqual(seekCompletion({}, 'doubling', 404), { status: 'closest', value: 10, completionYear: 403 });
+  assert.deepEqual(seekCompletion({}, 'radius', 403), { status: 'exact', value: 57909, completionYear: 403 });
+  assert.deepEqual(seekCompletion({}, 'thickness', 999), { status: 'closest', value: 1648, completionYear: 444 });
+  assert.deepEqual(seekCompletion({ efficiency: 0 }, 'thickness', 444),
+    { status: 'unreachable', value: null, completionYear: null });
+  assert.throws(() => seekCompletion({ thickness: NaN }, 'thickness', 444), RangeError);
+  assert.throws(() => seekCompletion({}, 'unknown', 444), RangeError);
+  assert.throws(() => seekCompletion({}, 'thickness', 444.5), RangeError);
 });
