@@ -1,3 +1,4 @@
+import { collectorEnergyRange, collectorRecyclingEnergy } from '../site/collector-recycling-energy.js';
 import { capitalRecyclingDemand, capitalRecyclingEnergyRange } from '../site/capital-recycling-energy.js';
 import { capitalRecoveryRange, capitalLifetimeRange, capitalLifetimeTimeline } from '../site/capital-lifetime.js';
 import { launcherCapitalRange, launcherCapitalTimeline } from '../site/launcher-capital.js';
@@ -1487,4 +1488,52 @@ test('collector recycling partitions retired and virgin film without adding to n
   assert.equal(full.years.at(-1).activeArea, original.years.at(-1).area);
   assert.equal(full.years.at(-1).unfundedKg, 0);
   assert.throws(() => replacementTimeline(settings, { recoveryPercent: 101 }), RangeError);
+});
+
+test('orbital recycling energy reserves the Mercury share and draws only remaining swarm energy', () => {
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 1e-12);
+  const radius = 57909;
+  const year = 1;
+  const row = { year, previousArea: 3, recoveredKg: 25 };
+  const open = collectorRecyclingEnergy(row, radius);
+  assert.equal(collectorEnergyRange.value, Math.round(113.55 / 908 * 1000) / 1000);
+  assert.equal(open.intervalSeconds, 31_536_000);
+  assert.equal(open.intensityJPerKg, 450_000);
+  assert.equal(open.demandJ, 11_250_000);
+  close(open.interceptedJ, 3 * orbitalEnvironment(radius).incidentIrradiance * modeledYearSeconds);
+  assert.equal(open.drawJ, 11_250_000);
+  assert.equal(open.shortfallJ, 0);
+
+  const limited = collectorRecyclingEnergy(row, radius, { allocationPercent: 99.999 });
+  assert.ok(limited.drawJ > 0 && limited.drawJ < limited.demandJ);
+  assert.ok(limited.shortfallJ > 0 && limited.remainingJ === 0);
+  const allToMercury = collectorRecyclingEnergy(row, radius, { allocationPercent: 100 });
+  assert.equal(allToMercury.drawJ, 0);
+  assert.equal(allToMercury.shortfallJ, 11_250_000);
+  const startup = collectorRecyclingEnergy({ year: 0, previousArea: 0, recoveredKg: 0 }, radius);
+  assert.equal(startup.intervalSeconds, 0);
+  assert.equal(startup.interceptedJ, 0);
+  assert.equal(startup.demandJ, 0);
+  const free = collectorRecyclingEnergy(row, radius, { intensityKWhPerKg: 0 });
+  const noRecovery = collectorRecyclingEnergy({ ...row, recoveredKg: 0 }, radius);
+  assert.equal(free.drawJ, 0);
+  assert.equal(noRecovery.drawJ, 0);
+  for (const sample of [open, limited, allToMercury, startup, free, noRecovery]) {
+    close(sample.mercuryJ + sample.drawJ + sample.remainingJ, sample.interceptedJ);
+    close(sample.drawJ + sample.shortfallJ, sample.demandJ);
+  }
+  assert.throws(() => collectorRecyclingEnergy(row, radius, { allocationPercent: 101 }), RangeError);
+});
+
+test('orbital recycling uses the opening active collectors, including after depletion', () => {
+  const settings = { ...defaults, usableMass: 1 };
+  const timeline = replacementTimeline(settings, { lossPercent: 25, recoveryPercent: 50, operatingYears: 1 });
+  const row = timeline.years.at(-1);
+  const first = collectorRecyclingEnergy(row, settings.radius, { allocationPercent: 20 });
+  const twoShells = collectorRecyclingEnergy(row, settings.radius, { allocationPercent: 20, shellCount: 2 });
+  assert.ok(row.year > timeline.depletionYear && row.deliveredKg === 0 && row.recoveredKg > 0);
+  assert.equal(first.interceptedWatts, shellShading(settings.radius, row.previousArea).interceptedWatts);
+  assert.ok(twoShells.interceptedWatts < first.interceptedWatts);
+  assert.equal(first.demandJ, row.recoveredKg * 450_000);
+  assert.equal(first.mercuryJ, first.interceptedJ * 0.20);
 });
