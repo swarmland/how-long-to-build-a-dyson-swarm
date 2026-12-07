@@ -1,3 +1,4 @@
+import { allocateSlagPropellant, slagPropellantTimeline } from '../site/slag-propellant.js';
 import { heliocentricPropellant, idealPropellant, standardGravity } from '../site/ideal-propellant.js';
 import { planeChange } from '../site/plane-change.js';
 import { mercurySurfaceEscape } from '../site/mercury-escape.js';
@@ -944,4 +945,46 @@ test('the ideal rocket equation estimates propellant for the sequential heliocen
   assert.throws(() => idealPropellant(1, 0, 1), RangeError);
   assert.throws(() => idealPropellant(1, 350, -1), RangeError);
   assert.throws(() => idealPropellant(Number.MAX_VALUE, 350, 1), RangeError);
+});
+
+test('slag-limited propellant and collector film partition the existing capped Mercury ore stream', () => {
+  const ore = { harvested: 100, refined: 40, slag: 60, delivered: 20, undelivered: 20 };
+  const fixture = allocateSlagPropellant(ore, 0.5, 3);
+  assert.deepEqual(fixture, {
+    harvested: 100, refined: 40, slag: 60, plannedDelivery: 20, availablePropellant: 30,
+    delivered: 10, propellant: 30, undelivered: 30, residualSlag: 30
+  });
+  const unbudgeted = oreRefiningTimeline({}, 50);
+  const zeroBurn = slagPropellantTimeline({}, { usableOrePercent: 50 });
+  assert.equal(zeroBurn.completionYear, unbudgeted.completionYear);
+  assert.deepEqual(zeroBurn.years.map(row => row.area), unbudgeted.years.map(row => row.area));
+
+  const blocked = slagPropellantTimeline({}, { usableOrePercent: 50, planeAngle: 12 });
+  assert.equal(blocked.completionYear, null);
+  assert.equal(blocked.years.at(-1).cumulative.delivered, 0);
+  assert.equal(blocked.years.at(-1).cumulative.propellant, 0);
+
+  const settings = { ...defaults, usableMass: 50, thickness: 10 };
+  const options = { usableOrePercent: 50, planeAngle: 12, specificImpulse: 2000 };
+  const limited = slagPropellantTimeline(settings, { ...options, recoveryPercent: 5 });
+  const supplied = slagPropellantTimeline(settings, { ...options, recoveryPercent: 100 });
+  assert.ok(limited.years.at(-1).cumulative.delivered > 0);
+  assert.ok(limited.years.at(-1).cumulative.delivered < limited.years.at(-1).cumulative.plannedDelivery);
+  assert.equal(supplied.years.at(-1).cumulative.delivered, supplied.years.at(-1).cumulative.plannedDelivery);
+  assert.ok(supplied.completionYear > 0);
+  assert.equal(supplied.completionYear, supplied.plannedCompletionYear);
+  assert.ok(limited.completionYear === null || limited.completionYear > supplied.completionYear);
+  for (const outcome of [zeroBurn, blocked, limited, supplied]) {
+    for (const { annual, cumulative } of outcome.years) {
+      for (const row of [annual, cumulative]) {
+        assert.ok(row.harvested <= mercuryMass);
+        assert.ok(row.delivered <= row.plannedDelivery && row.propellant <= row.availablePropellant);
+        const balanced = row.delivered + row.undelivered + row.propellant + row.residualSlag;
+        assert.ok(Math.abs(balanced - row.harvested) <= row.harvested * 1e-14);
+      }
+    }
+  }
+  assert.equal(limited.years.at(-1).cumulative.harvested, mercuryMass / 2);
+  assert.throws(() => slagPropellantTimeline({}, { recoveryPercent: -1 }), RangeError);
+  assert.throws(() => slagPropellantTimeline({}, { recoveryPercent: 101 }), RangeError);
 });
