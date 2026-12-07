@@ -1,3 +1,4 @@
+import { checkProcessFlows } from './process-flow-check.js';
 import { checkBottlenecks } from './bottleneck-check.js';
 import { checkHeatmap } from './heatmap-check.js';
 import { test } from 'node:test';
@@ -8,7 +9,7 @@ import { simulate, defaults } from '../site/model.js';
 import { chromium } from 'playwright';
 
 test('built chart responds to each input', async () => {
-  const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/sensitivity.js':'sensitivity.js','/monte-carlo.js':'monte-carlo.js','/completion-diagnostics.js':'completion-diagnostics.js','/monte-carlo-view.js':'monte-carlo-view.js','/parameter-grid.js':'parameter-grid.js','/parameter-grid-view.js':'parameter-grid-view.js','/material-bottlenecks.js':'material-bottlenecks.js','/bottleneck-view.js':'bottleneck-view.js','/style.css':'style.css'};
+  const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/sensitivity.js':'sensitivity.js','/monte-carlo.js':'monte-carlo.js','/completion-diagnostics.js':'completion-diagnostics.js','/monte-carlo-view.js':'monte-carlo-view.js','/parameter-grid.js':'parameter-grid.js','/parameter-grid-view.js':'parameter-grid-view.js','/material-bottlenecks.js':'material-bottlenecks.js','/bottleneck-view.js':'bottleneck-view.js','/process-flows.js':'process-flows.js','/process-flow-view.js':'process-flow-view.js','/style.css':'style.css'};
   const types = { html:'text/html', js:'text/javascript', css:'text/css' };
   const server = createServer(async (req, res) => {
     const file = assets[new URL(req.url, 'http://localhost').pathname];
@@ -522,6 +523,7 @@ test('built chart responds to each input', async () => {
     heatmap.on('pageerror', error => errors.push(error.message));
     await checkHeatmap(heatmap, root);
     await checkBottlenecks(heatmap, root);
+    await checkProcessFlows(heatmap, root);
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

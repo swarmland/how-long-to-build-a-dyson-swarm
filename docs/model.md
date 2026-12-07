@@ -64,3 +64,5 @@ Open **Yearly material bottlenecks** to see the annual mass components and the c
 For the selected year, the mass flow remains the annual breakdown in kilograms. Mining energy equals annual harvested mass times the entered mining intensity in J/kg. Delivery energy equals annual delivered mass times the entered delivery intensity in J/kg. Their sum is the annual process energy in joules. Enter both intensities to calculate energy. Zero is a valid intensity.
 
 These intensities are scenario inputs. The energy calculation measures the process demands implied by those inputs and leaves the original exponential growth and depletion model in place. It includes no power supply, orbital dynamics or energy feedback. Mass and energy use separate units and flow scales.
+
+Open **Yearly mass and energy flows** and move the year slider or enter a year. Each ribbon represents a share of that diagram's total. The labelled values report quantities even when a zero branch has no ribbon. The diagrams share the selected year.

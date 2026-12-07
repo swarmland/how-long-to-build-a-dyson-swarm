@@ -70,5 +70,37 @@
 <output id="bottleneck-readout" for="bottleneck-year"></output>
 <div class="scroll"><table><caption>Scenario A coverage and depletion milestones</caption><thead><tr><th scope="col">Milestone</th><th scope="col">Year</th></tr></thead><tbody></tbody></table></div>
 <button type="button">Download annual bottleneck data (CSV)</button></details>
+<details id="process-flows"><summary>Yearly mass and energy flows</summary>
+<div class="flow-controls">
+<label>Flow year <input id="flow-year" type="range" min="0" step="1"></label>
+<label class="inspect">Exact flow year <input id="flow-year-number" type="number" min="0" step="1" required></label>
+</div>
+<section id="flow-mass" aria-labelledby="flow-mass-heading">
+<h3 id="flow-mass-heading">Material flow (kg)</h3>
+<svg viewBox="0 0 462 166" role="img" aria-label="Sankey diagram for potential harvest, actual harvest, delivered film, delivery losses, and harvest curtailed"></svg>
+<dl class="flow-values">
+<div><dt data-node="potential">Potential harvest</dt><dd data-flow-value="potential"></dd></div>
+<div><dt data-node="harvested">Harvested</dt><dd data-flow-value="harvested"></dd></div>
+<div><dt data-node="curtailed">Harvest curtailed</dt><dd data-flow-value="curtailed"></dd></div>
+<div><dt data-node="delivered">Delivered film</dt><dd data-flow-value="delivered"></dd></div>
+<div><dt data-node="undelivered">Delivery losses</dt><dd data-flow-value="undelivered"></dd></div>
+</dl>
+</section>
+<div class="flow-controls">
+<label>Mining intensity (J/kg) <input id="flow-mining" type="number" min="0" step="any"></label>
+<label>Delivery intensity (J/kg) <input id="flow-delivery" type="number" min="0" step="any"></label>
+</div>
+<p>These inputs estimate energy demand for the selected year. They leave the material timeline unchanged.</p>
+<p id="flow-status" role="status"></p>
+<section id="flow-energy" aria-labelledby="flow-energy-heading" hidden>
+<h3 id="flow-energy-heading">Process energy demand (J)</h3>
+<svg viewBox="0 0 462 166" role="img" aria-label="Sankey diagram for total energy demand split into mining and delivery"></svg>
+<dl class="flow-values">
+<div><dt data-node="total">Total demand</dt><dd data-flow-value="total"></dd></div>
+<div><dt data-node="mining">Mining</dt><dd data-flow-value="mining"></dd></div>
+<div><dt data-node="delivery">Delivery</dt><dd data-flow-value="delivery"></dd></div>
+</dl>
+</section>
+</details>
 <details open><summary>Model and sources</summary><p>The target is the area of a sphere at the selected collector radius (4πr²). The default radius is Mercury’s orbital semimajor axis. It assumes ideal Sun-facing collectors with no overlap. Area alone does not establish a stable orbit or predict power delivered.</p><p>By default, harvesting starts at a hypothetical billion kilograms per year and grows exponentially until Mercury is exhausted. Launch efficiency is the fraction of harvested mass delivered as collector film. Default film density is 2,700 kg/m³. Support structures, energy budgets, fabrication delays and material composition are outside this model.</p><p>Mass and orbital distance come from the <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html">NASA Mercury Fact Sheet</a>. Film density uses the <a href="https://periodic-table.rsc.org/element/13/Aluminium">Royal Society of Chemistry value for aluminium</a>.</p></details>
 </main></body></html>
