@@ -1,3 +1,4 @@
+import { planeChange } from '../site/plane-change.js';
 import { mercurySurfaceEscape } from '../site/mercury-escape.js';
 import { shellShading } from '../site/shell-shading.js';
 import { circularReleaseBeta, criticalArealMass, radiationPressure } from '../site/radiation-pressure.js';
@@ -882,4 +883,28 @@ test('Mercury surface escape energy falls with whole-planet remnant mass', () =>
   assert.deepEqual(mercurySurfaceEscape(mercuryMass * 1.01), exhausted);
   assert.throws(() => mercurySurfaceEscape(-1), RangeError);
   assert.throws(() => mercurySurfaceEscape(NaN), RangeError);
+});
+
+test('ideal circular plane change matches independent velocity-vector differences', () => {
+  const radius = 57909;
+  const defaultChange = planeChange(radius);
+  assert.equal(defaultChange.deltaV, 0);
+  assert.equal(defaultChange.angleRadians, 0);
+  assert.equal(defaultChange.orbitalRadiusMeters, 57909e6);
+
+  for (const [degrees, expected] of [
+    [30, 24780.439836215497], [60, 47872.133649206],
+    [90, 67701.42066644454], [180, 95744.267298412]
+  ]) {
+    const change = planeChange(radius, degrees);
+    assert.ok(Math.abs(change.deltaV - expected) < 1e-8);
+    assert.equal(change.circularSpeed, defaultChange.circularSpeed);
+  }
+  assert.equal(planeChange(radius, 180).deltaV, 2 * defaultChange.circularSpeed);
+  assert.ok(Math.abs(planeChange(radius * 2, 60).deltaV * Math.SQRT2 - planeChange(radius, 60).deltaV) < 1e-8);
+  assert.ok(planeChange(radius, 0.1).deltaV > 0);
+  for (const invalid of [-0.1, 180.1, Infinity, NaN, '60']) {
+    assert.throws(() => planeChange(radius, invalid), RangeError);
+  }
+  assert.throws(() => planeChange(0, 60), RangeError);
 });
