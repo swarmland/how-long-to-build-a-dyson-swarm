@@ -106,4 +106,39 @@ export async function checkProcessFlows(page, address) {
   for (const key of ['mercuryProjectedDisk','mercuryBeamedPower','mercuryAvailableEnergy','mercuryDemand','mercuryEnergyShortfall']) {
     assert.ok(report.includes(await result(key).locator('..').textContent()));
   }
+
+  const swarmShare = panel.getByRole('slider', { name: 'Share of swarm power sent' });
+  const swarmEfficiency = panel.getByRole('slider', { name: 'End-to-end transfer efficiency' });
+  assert.equal(await swarmShare.inputValue(), '0');
+  assert.equal(await swarmEfficiency.inputValue(), '100');
+  await beam.fill('1');
+  await exactYear.fill('0');
+  await swarmShare.fill('2');
+  await swarmEfficiency.fill('50');
+  assert.equal(await result('swarmReceivedPower').textContent(), '0 W');
+  await exactYear.fill('403');
+  await mining.fill('100000000000');
+  await swarmEfficiency.fill('0');
+  assert.equal(await result('swarmReceivedPower').textContent(), '0 W');
+  assert.match(await powerStatus.textContent(), /Power-limited/);
+  await swarmEfficiency.fill('50');
+  close(parseFloat(await result('swarmInterceptedPower').textContent()), 3.6782207085709404e26);
+  close(parseFloat(await result('swarmReceivedPower').textContent()), 3.6782207085709405e24);
+  close(parseFloat(await result('swarmTransferLosses').textContent()), 3.6782207085709405e24);
+  assert.match(await powerStatus.textContent(), /Power-limited/);
+  await swarmEfficiency.fill('100');
+  assert.equal(await result('swarmTransferLosses').textContent(), '0 W');
+  close(parseFloat(await result('swarmReceivedPower').textContent()), 7.356441417141881e24);
+  assert.match(await powerStatus.textContent(), /within the ideal power ceiling/);
+  assert.equal(await beam.inputValue(), '1');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+
+  const swarmEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const swarmReport = await readFile(await (await swarmEvent).path(), 'utf8');
+  assert.match(swarmReport, /Share of swarm power sent \| 2 \| %/);
+  assert.match(swarmReport, /NASA space-based solar power study/);
+  for (const key of ['swarmStartArea', 'swarmReceivedPower', 'swarmTransferLosses', 'mercuryAvailableEnergy']) {
+    assert.ok(swarmReport.includes(await result(key).locator('..').textContent()));
+  }
 }
