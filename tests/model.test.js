@@ -1,3 +1,4 @@
+import { nominalSolarLuminosity, orbitalEnvironment, solarLuminositySource } from '../site/model.js';
 import { defaultUsableOrePercent, oreRefiningTimeline, usableOreSource } from '../site/ore-refining.js';
 import { replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
 import { energyReturn, modeledYearSeconds } from '../site/energy-return.js';
@@ -690,4 +691,21 @@ test('ore refining handles zero yield, full yield, and zero delivery with a sour
   assert.equal(final.refined, final.harvested * (7.1 / 100));
   assert.throws(() => oreRefiningTimeline({}, 101), RangeError);
   assert.throws(() => oreRefiningTimeline({}, NaN), RangeError);
+});
+
+test('orbital environment shares the shell radius with incident solar irradiance', () => {
+  const { orbitalRadiusMeters, areaTarget, incidentIrradiance } = orbitalEnvironment();
+  assert.equal(nominalSolarLuminosity, 3.828e26);
+  assert.match(solarLuminositySource, /iau\.org/);
+  assert.equal(orbitalRadiusMeters, 57_909_000_000);
+  assert.equal(areaTarget, 4.214072420061414e22);
+  assert.equal(areaTarget, simulate(defaults).areaTarget);
+  assert.equal(incidentIrradiance, 9083.849584018806);
+  const double = orbitalEnvironment(115818);
+  assert.equal(double.areaTarget, areaTarget * 4);
+  assert.equal(double.incidentIrradiance, incidentIrradiance / 4);
+  assert.equal(auditAtYear({ ...defaults, radius: 115818 }, 0).model.incidentIrradiance, double.incidentIrradiance);
+  for (const invalid of [9999, 200001, 57909.5, '57909', NaN]) {
+    assert.throws(() => orbitalEnvironment(invalid), RangeError);
+  }
 });

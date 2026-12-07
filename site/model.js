@@ -10,10 +10,21 @@ export const assumptionDefaults = Object.fromEntries(
   Object.entries(physicalAssumptions).map(([name, { value }]) => [name, value])
 );
 
-function sphereArea(radiusMeters) {
-  return 4 * Math.PI * radiusMeters ** 2;
+export const nominalSolarLuminosity = 3.828e26;
+export const solarLuminositySource = 'https://www.iau.org/static/resolutions/IAU2015_English.pdf#page=7';
+
+export function orbitalEnvironment(radius = assumptionDefaults.radius) {
+  const { min, max } = physicalAssumptions.radius;
+  if (!Number.isSafeInteger(radius) || radius < min || radius > max) {
+    throw new RangeError('Unsupported radius setting');
+  }
+  const orbitalRadiusMeters = radius * 1e6;
+  const areaTarget = 4 * Math.PI * orbitalRadiusMeters ** 2;
+  const incidentIrradiance = nominalSolarLuminosity / areaTarget;
+  return { orbitalRadiusMeters, areaTarget, incidentIrradiance };
 }
-export const targetArea = sphereArea(assumptionDefaults.radius * 1e6);
+
+export const targetArea = orbitalEnvironment().areaTarget;
 export const defaults = { doubling: 10, efficiency: 60, thickness: 100 };
 export const scenarioRanges = {
   doubling: { min: 1, max: 50 },
@@ -35,23 +46,22 @@ function prepareScenario({
       !Number.isFinite(thickness) || thickness < thicknessRange.min || thickness > thicknessRange.max) {
     throw new RangeError('Scenario outside supported slider ranges');
   }
-  const assumptions = { seedRate, usableMass, density, radius };
-  for (const [name, { min, max }] of Object.entries(physicalAssumptions)) {
-    const value = assumptions[name];
+  const assumptions = { seedRate, usableMass, density };
+  for (const [name, value] of Object.entries(assumptions)) {
+    const { min, max } = physicalAssumptions[name];
     if (!Number.isSafeInteger(value) || value < min || value > max) {
       throw new RangeError(`Unsupported ${name} setting`);
     }
   }
   const massLimit = mercuryMass * (usableMass / 100);
   const initialRate = seedRate * 1e6;
-  const orbitalRadiusMeters = radius * 1e6;
-  const areaTarget = sphereArea(orbitalRadiusMeters);
+  const orbit = orbitalEnvironment(radius);
   const growth = Math.LN2 / doubling;
   const depletionYear = Math.ceil(Math.log1p(massLimit * growth / initialRate) / growth);
   const deliveryFraction = efficiency / 100;
   const filmMassPerArea = density * thickness * 1e-6;
   return {
-    doubling, density, thickness, usableMass, massLimit, initialRate, orbitalRadiusMeters, areaTarget,
+    doubling, density, thickness, usableMass, massLimit, initialRate, ...orbit,
     growth, depletionYear, deliveryFraction, filmMassPerArea
   };
 }

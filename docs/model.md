@@ -118,3 +118,7 @@ The illustrative useful feedstock fraction defaults to 7.1% by mass. Evans et al
 The refined stream equals harvested mass times the usable fraction. The remainder enters the modeled slag stream. Multiplying refined mass by launch efficiency gives delivered film, and the leftover refined mass is the delivery loss. The adjusted area uses the same film mass per area and target area as the base model. The mass cap still applies to raw harvest, and the graph reports the increment in the selected year.
 
 Open **Ore refining and slag** inside **Yearly mass and energy flows** to adjust ore yield and inspect the refining Sankey at the shared year. The values beneath its ribbons show absolute annual mass, including zero-valued streams, and the coverage line shows the accumulated result.
+
+## Orbital radius and solar irradiance
+
+The default radius is Mercury's 57.909 million km semimajor axis. The spherical target area is 4πr² with r in metres. Incident solar irradiance is the nominal luminosity divided by that area, in watts per square metre. The IAU adopted 3.828 × 10²⁶ W as the nominal solar luminosity. Doubling the radius quadruples target area and reduces incident irradiance to one quarter. [NASA Mercury Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html) · [IAU 2015 Resolution B3](https://www.iau.org/static/resolutions/IAU2015_English.pdf#page=7)
