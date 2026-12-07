@@ -21,3 +21,8 @@
 .scenario-pair h3,.scenario-pair p {margin:0 0 .4rem}
 .scenario-pair output {font-size:.85rem;font-variant-numeric:tabular-nums}
 .scenario-pair[hidden],#year-values[hidden] {display:none}
+
+
+#preset-controls label,#secondary-preset-controls label {margin:.5rem 0}
+#preset-controls select,#secondary-preset-controls select {display:block;width:100%;margin-top:.2rem;padding:.35rem;color:inherit;background:#14222b;border:1px solid #81919b;font:inherit}
+.preset-source {font-size:.85rem;margin:.25rem 0;color:#dce9e9}

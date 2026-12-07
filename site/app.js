@@ -111,6 +111,29 @@ inspector.addEventListener('change', () => {
   chart();
 });
 const mercurySource = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html';
+const presets = {
+  baseline: {
+    title: 'Baseline',
+    settings: scenarioDefaults,
+    description: 'The baseline uses illustrative engineering settings.',
+    source: 'NASA Mercury Fact Sheet',
+    href: mercurySource
+  },
+  slow: {
+    title: 'Slower build',
+    settings: { ...scenarioDefaults, doubling: 20, efficiency: 30, thickness: 200 },
+    description: 'Illustrative slower growth, lower delivery, and thicker film.',
+    source: 'NASA Mercury Fact Sheet',
+    href: mercurySource
+  },
+  budget: {
+    title: 'Published mass-budget check',
+    settings: { ...scenarioDefaults, efficiency: 50, thickness: 1452 },
+    description: 'Adapts the published mass budget to aluminium. The growth rate and schedule are illustrative.',
+    source: 'Armstrong and Sandberg, section 4.1',
+    href: 'https://doi.org/10.1016/j.actaastro.2013.04.002'
+  }
+};
 const physicalControls = document.querySelector('#physical-controls');
 const advanced = [
   ['seedRate', 'Initial harvest rate', 'million kg/year', 'Illustrative starting rate.'],
@@ -127,12 +150,43 @@ const controlFields = [
     return [key, title, min, max, unit, note, href];
   })
 ];
-function addControls(values, coreContainer, physicalContainer, prefix = '') {
-  for (const [key, title, min, max, unit, note, href] of controlFields) {
-    addControl({ values, coreContainer, physicalContainer, prefix, key, title, min, max, unit, note, href });
+function addControls(values, coreContainer, physicalContainer, presetContainer, prefix = '') {
+  const label = document.createElement('label');
+  label.textContent = prefix ? 'Scenario B preset' : 'Scenario A preset';
+  const select = document.createElement('select');
+  select.append(new Option('Custom settings', '', false, false));
+  select.options[0].disabled = true;
+  for (const [id, preset] of Object.entries(presets)) select.append(new Option(preset.title, id));
+  label.append(select);
+  const note = document.createElement('p');
+  note.className = 'preset-source';
+  presetContainer.append(label, note);
+
+  function syncPreset() {
+    const choice = Object.keys(presets).find(id =>
+      Object.entries(presets[id].settings).every(([key, value]) => values[key] === value));
+    select.value = choice ?? '';
+    note.replaceChildren();
+    if (choice) {
+      const preset = presets[choice];
+      const source = document.createElement('a');
+      source.textContent = preset.source;
+      source.href = preset.href;
+      note.append(preset.description + ' ', source);
+    }
+    note.hidden = !choice;
   }
+  const refresh = controlFields.map(([key, title, min, max, unit, note, href]) =>
+    addControl({ values, coreContainer, physicalContainer, prefix, key, title, min, max, unit, note, href, syncPreset }));
+  select.addEventListener('change', () => {
+    Object.assign(values, presets[select.value].settings);
+    refresh.forEach(update => update());
+    syncPreset();
+    render();
+  });
+  syncPreset();
 }
-function addControl({ values, coreContainer, physicalContainer, prefix, key, title, min, max, unit, note, href }) {
+function addControl({ values, coreContainer, physicalContainer, prefix, key, title, min, max, unit, note, href, syncPreset }) {
   const id = prefix + key;
   const accessibleName = prefix ? 'Scenario B ' + title.toLowerCase() : title;
   const group = document.createElement('div');
@@ -161,6 +215,7 @@ function addControl({ values, coreContainer, physicalContainer, prefix, key, tit
     values[key] = value;
     input.value = value;
     if (exact.valueAsNumber !== value) exact.value = value;
+    syncPreset();
     render();
   }
   input.oninput = () => update(input.valueAsNumber);
@@ -177,11 +232,15 @@ function addControl({ values, coreContainer, physicalContainer, prefix, key, tit
   } else {
     coreContainer.append(group);
   }
+  return () => {
+    input.value = values[key];
+    exact.value = values[key];
+  };
 }
 
-addControls(settings, controls, physicalControls);
+addControls(settings, controls, physicalControls, document.querySelector('#preset-controls'));
 addControls(secondarySettings, document.querySelector('#secondary-controls'),
-  document.querySelector('#secondary-physical-controls'), 'b-');
+  document.querySelector('#secondary-physical-controls'), document.querySelector('#secondary-preset-controls'), 'b-');
 let comparing = query.get('compare') === '1' ||
   Object.keys(secondarySettings).some(name => secondarySettings[name] !== scenarioDefaults[name]);
 compareControls.open = comparing;

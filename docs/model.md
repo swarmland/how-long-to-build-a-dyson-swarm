@@ -10,6 +10,12 @@ The Physical assumptions controls use millions of kg/year for the initial rate, 
 
 Open **Edit Scenario B** to choose an independent set of assumptions. Both curves use the same elapsed-year axis and show coverage relative to their own targets. The shared inspector shows each scenario's annual sample. After either scenario depletes, its values stay at the final sample. The URL restores Scenario B alongside Scenario A and the shared year.
 
+## Scenario presets
+
+**Baseline** uses the documented defaults and reaches the target in year 403. **Slower build** uses a 20-year doubling interval, 30% delivery and 200 μm film and reaches it in year 826. These engineering inputs are illustrative. Both presets use the same NASA Mercury data and Royal Society of Chemistry density.
+
+**Published mass-budget check** uses the benchmark below and reaches 99.904% coverage when material runs out. It keeps the illustrative baseline growth assumptions.
+
 ## A published mass-budget check
 
 Armstrong and Sandberg estimate a sphere area of 4.21 × 10²² m² at Mercury’s orbit. Allocating half of Mercury’s mass to reflective surfaces gives about 3.92 kg per square metre. Their 0.5 mm figure is an equivalent uniform iron thickness for that material budget. [Armstrong and Sandberg (2013), section 4.1](https://doi.org/10.1016/j.actaastro.2013.04.002)
