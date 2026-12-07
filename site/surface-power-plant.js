@@ -54,5 +54,6 @@ export function surfacePowerPlantTimeline(factory, annualMass, slag, {
     if (completionYear === null && area >= factory.areaTarget) completionYear = year;
     return { year, demandJ, averageKW, requiredMass, installedAtStart, installedMass, unmetMass, annual, cumulative, area };
   });
-  return { years, areaTarget: factory.areaTarget, depletionYear: factory.depletionYear, completionYear, specificMass };
+  return { years, areaTarget: factory.areaTarget, depletionYear: factory.depletionYear, completionYear, specificMass,
+    deliveryFraction: factory.deliveryFraction, filmMassPerArea: factory.filmMassPerArea };
 }
