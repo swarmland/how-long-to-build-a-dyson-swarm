@@ -123,6 +123,7 @@
 <p>Ideal launch work uses the kinetic energy at the start-of-year Mercury escape speed. <a id="launch-work-source">Kinetic-energy equation</a></p>
 <p>Refining energy applies to the annual aluminium-equivalent output. <a id="refining-audit-source">U.S. DOE terrestrial process-energy proxy</a></p>
 <p>Propellant production uses the selected year’s allocated consumed mass. <a id="propellant-production-audit-source">U.S. DOE hydrogen system-status proxy</a></p>
+<p>Factory capital reserves come from this year’s refined output and add to previously installed equipment. <a id="factory-capital-audit-source">NASA factory capital proxy</a></p>
 <dl aria-label="Substituted simulator equations"></dl>
 <p><code>expm1(x)</code> means <code>exp(x) − 1</code>.</p>
 <button id="download-equation-audit" type="button">Download Markdown audit report</button>
@@ -257,6 +258,28 @@
 <div><dt data-node="undelivered">Undelivered refined material</dt><dd data-slag-mass="undelivered"></dd></div>
 <div><dt data-node="propellant">Propellant consumed</dt><dd data-slag-mass="propellant"></dd></div>
 <div><dt data-node="residualSlag">Residual slag</dt><dd data-slag-mass="residualSlag"></dd></div>
+</dl>
+</section>
+<section id="factory-capital" aria-labelledby="factory-capital-title">
+<h3 id="factory-capital-title">Factory capital budget</h3>
+<label>Factory capital per annual throughput <input id="factory-capital-ratio" type="range" step="0.01" aria-describedby="factory-capital-value factory-capital-method"></label>
+<output id="factory-capital-value" for="factory-capital-ratio"></output>
+<p id="factory-capital-method">New equipment is paid from refined output while existing equipment stays installed. Unfunded requirements leave the prescribed harvest unchanged. <a id="factory-capital-source">NASA conceptual plant mass and output</a></p>
+<p id="factory-capital-status" aria-live="polite"></p>
+<p id="factory-capital-coverage"></p>
+<dl class="orbital-readout">
+<div><dt>Required installed mass</dt><dd id="factory-capital-required"></dd></div>
+<div><dt>Total installed mass</dt><dd id="factory-capital-installed"></dd></div>
+<div><dt>Unfunded capital</dt><dd id="factory-capital-gap"></dd></div>
+</dl>
+<svg viewBox="0 0 462 196" role="img" aria-label="Selected-year refining and factory capital mass flows"></svg>
+<dl class="flow-values">
+<div><dt data-node="harvested">Raw harvested ore</dt><dd data-capital-mass="harvested"></dd></div>
+<div><dt data-node="refined">Refined material</dt><dd data-capital-mass="refined"></dd></div>
+<div><dt data-node="slag">Refining slag</dt><dd data-capital-mass="slag"></dd></div>
+<div><dt data-node="capital">New factory equipment</dt><dd data-capital-mass="capital"></dd></div>
+<div><dt data-node="delivered">Delivered film</dt><dd data-capital-mass="delivered"></dd></div>
+<div><dt data-node="undelivered">Undelivered refined material</dt><dd data-capital-mass="undelivered"></dd></div>
 </dl>
 </section>
 </details>
