@@ -1,3 +1,5 @@
+import { nasaThermalBalanceSource, photovoltaicThermal, photovoltaicThermalDefaults,
+  pvwattsTemperatureSource, stefanBoltzmannSource, validPvTemperatureCoefficient } from './photovoltaic-thermal.js';
 import { hohmannEquationSource, hohmannTransfer } from './hohmann-transfer.js';
 import { collectorReplacementPanel } from './collector-replacement-view.js';
 import { goalSeekPanel } from './goal-seek-view.js';
@@ -27,6 +29,25 @@ let reference;
 const targetPercent = new Intl.NumberFormat('en-US', { style: 'percent', maximumSignificantDigits: 4 });
 const fromDisk = location.protocol === 'file:';
 const query = new URLSearchParams(fromDisk ? location.hash.slice(1) : location.search);
+const pvSlider = document.querySelector('#pv-temperature-coefficient');
+const pvCoefficientDisplay = document.querySelector('#pv-temperature-coefficient-value');
+const pvTemperature = document.querySelector('#orbital-pv-temperature');
+const pvMultiplier = document.querySelector('#orbital-pv-multiplier');
+const pvCoefficientDefault = photovoltaicThermalDefaults.coefficientPercentPerK;
+const rawPvCoefficient = query.get('pv-coefficient');
+let pvCoefficient = rawPvCoefficient?.trim() && validPvTemperatureCoefficient(Number(rawPvCoefficient))
+  ? Number(rawPvCoefficient)
+  : pvCoefficientDefault;
+pvSlider.value = pvCoefficient;
+pvSlider.addEventListener('input', () => {
+  pvCoefficient = pvSlider.valueAsNumber;
+  renderPvThermal();
+  processFlows.render();
+  syncAddress();
+});
+document.querySelector('#pv-thermal-nasa').href = nasaThermalBalanceSource;
+document.querySelector('#pv-thermal-pvwatts').href = pvwattsTemperatureSource;
+document.querySelector('#pv-thermal-codata').href = stefanBoltzmannSource;
 const scaleChoice = document.querySelector('#vertical-scale');
 scaleChoice.value = query.get('scale') === 'linear' ? 'linear' : 'log';
 scaleChoice.addEventListener('change', () => {
@@ -44,10 +65,11 @@ function syncAddress() {
   const params = fromDisk ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
   const parameters = {
     ...settings, ...monteCarlo.shareParameters(), ...parameterGrid.shareParameters(), ...processFlows.shareParameters(),
+    'pv-coefficient': pvCoefficient,
     year: inspectedYear, scale: scaleChoice.value, 'annual-open': annualResults.open ? 1 : undefined,
     'sensitivity-open': sensitivity.open ? 1 : undefined
   };
-  const omitted = { ...scenarioDefaults, year: 0, scale: 'log', compare: 0, mc: 0,
+  const omitted = { ...scenarioDefaults, 'pv-coefficient': pvCoefficientDefault, year: 0, scale: 'log', compare: 0, mc: 0,
     'mc-spread': monteCarloDefaults.uncertaintyPercent, 'mc-seed': monteCarloDefaults.seed };
   parameters.compare = Number(comparing);
   for (const [name, value] of Object.entries(secondarySettings)) {
@@ -418,8 +440,18 @@ annualResults.addEventListener('toggle', () => {
   else tableBody.replaceChildren();
 });
 
+function renderPvThermal() {
+  const thermal = photovoltaicThermal(settings.radius, pvCoefficient);
+  const coefficientText = pvCoefficient.toFixed(2) + '%/K';
+  pvCoefficientDisplay.textContent = coefficientText;
+  pvSlider.setAttribute('aria-valuetext', coefficientText);
+  pvTemperature.textContent = thermal.equilibriumTemperatureK.toFixed(1) + ' K';
+  pvMultiplier.textContent = (thermal.powerMultiplier * 100).toFixed(2) + '%';
+}
+
 function render() {
   current = simulate(settings);
+  renderPvThermal();
   const { areaTarget: shellArea, incidentIrradiance } = orbitalEnvironment(settings.radius);
   orbitalArea.textContent = shellArea + ' m²';
   orbitalIrradiance.textContent = incidentIrradiance + ' W/m²';
@@ -484,11 +516,12 @@ const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query
 const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
 const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
-  downloadFile, syncAddress, downloadCsv);
+  downloadFile, syncAddress, downloadCsv, () => pvCoefficient);
 const collectorReplacement = collectorReplacementPanel(document.querySelector('#collector-replacement'), () => settings);
 const goalSeek = goalSeekPanel(document.querySelector('#goal-seek'), controlFields, () => settings, applyScenarioA);
 snapshotTools(document.querySelector('#snapshot-tools'), () => ({
   scenarioA: settings,
+  ...(pvCoefficient === pvCoefficientDefault ? {} : { pvCoefficient }),
   scenarioB: secondarySettings,
   comparing,
   year: inspectedYear,

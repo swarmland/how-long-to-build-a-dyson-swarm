@@ -41,6 +41,9 @@ export async function checkEquationAudit(page, address) {
     assert.match(report, /NASA Mercury Fact Sheet/);
     assert.match(report, /IAU 2015 Resolution B3/);
     assert.match(report, /JPL Hohmann transfer equations/);
+    assert.match(report, /NASA spacecraft thermal balance/);
+    assert.match(report, /PVWatts temperature correction/);
+    assert.match(report, /CODATA Stefan–Boltzmann constant/);
     assert.match(report, /Royal Society of Chemistry aluminium reference/);
   };
 
@@ -71,6 +74,16 @@ export async function checkEquationAudit(page, address) {
   assert.equal(await transferEnergy.textContent(), '0 J/kg');
   assert.equal(await numeric('deliveredTransferEnergy'), 0);
   assert.match(await page.getByRole('link', { name: 'JPL Hohmann transfer equations' }).getAttribute('href'), /jpl\.nasa\.gov/);
+  const temperature = page.locator('#orbital-pv-temperature');
+  const multiplier = page.locator('#orbital-pv-multiplier');
+  const coefficient = page.getByRole('slider', { name: 'PV temperature coefficient' });
+  assert.equal(await coefficient.getAttribute('aria-valuetext'), '-0.40%/K');
+  assert.equal(await temperature.textContent(), '506.8 K');
+  assert.equal(await multiplier.textContent(), '16.54%');
+  close(await numeric('photovoltaicTemperature'), 506.7885906988044);
+  close(await numeric('photovoltaicPower'), 16.544563720478234);
+  assert.match(await audit.getByRole('link', { name: 'NASA spacecraft thermal balance' }).getAttribute('href'), /nasa\.gov/);
+  assert.match(await audit.getByRole('link', { name: 'PVWatts temperature correction' }).getAttribute('href'), /nrel\.gov/);
   await page.locator('#radius').fill('115818');
   close(Number((await area.textContent()).split(' ')[0]), area0 * 4);
   close(Number((await flux.textContent()).split(' ')[0]), flux0 / 4);
@@ -81,11 +94,27 @@ export async function checkEquationAudit(page, address) {
   close(await numeric('specificTransferEnergy'), 572935295.0318604);
   const { sample: payload } = auditAtYear({ ...defaults, radius: 115818 }, 444);
   close(await numeric('deliveredTransferEnergy'), payload.launched * 572935295.0318604);
-  await checkReport(444, ['| Collector orbital radius | 115818 | thousand km |']);
+  assert.equal(await temperature.textContent(), '358.4 K');
+  assert.equal(await multiplier.textContent(), '75.92%');
+  close(await numeric('photovoltaicTemperature'), 358.35364911109826);
+  close(await numeric('photovoltaicPower'), 75.91854035556068);
+  const completion = await page.locator('#result').textContent();
+  await coefficient.press('End');
+  assert.equal(await coefficient.getAttribute('aria-valuetext'), '0.00%/K');
+  assert.equal(await multiplier.textContent(), '100.00%');
+  assert.equal(await result('photovoltaicPower').textContent(), '100%');
+  assert.equal(await page.locator('#result').textContent(), completion);
+  await checkReport(444, ['| Collector orbital radius | 115818 | thousand km |',
+    '| PV power temperature coefficient | 0 | %/K |']);
+  const url = new URL(page.url());
+  const parameters = url.protocol === 'file:' ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
+  assert.equal(parameters.get('pv-coefficient'), '0');
+  await coefficient.fill('-0.4');
   await page.locator('#radius').fill('30000');
   close(parseFloat(await deltaV.textContent()), 18153.83417739105);
   close(parseFloat(await transferEnergy.textContent()), -1066003409.9362794);
   close(await numeric('specificTransferEnergy'), -1066003409.9362794);
+  assert.equal(await multiplier.textContent(), '0.00%');
   await page.locator('#radius').fill('57909');
 
   await scrubber.press('Home');

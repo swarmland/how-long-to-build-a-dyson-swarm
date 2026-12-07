@@ -1,3 +1,4 @@
+import { validPvTemperatureCoefficient } from './photovoltaic-thermal.js';
 import { assumptionDefaults, auditAtYear, defaults, scenarioRanges } from './model.js';
 import { isSamplingInterval, monteCarloLimits } from './monte-carlo.js';
 import { gridPointRange } from './parameter-grid.js';
@@ -73,9 +74,14 @@ function axis(value) {
 }
 
 function canonicalState(value) {
+  const hasPvCoefficient = Object.hasOwn(object(value, 'Snapshot state'), 'pvCoefficient');
   const state = shape(value, [
-    'scenarioA', 'scenarioB', 'comparing', 'year', 'scale', 'annualOpen', 'sensitivityOpen', 'monteCarlo', 'grid', 'flow'
+    'scenarioA', 'scenarioB', 'comparing', 'year', 'scale', 'annualOpen', 'sensitivityOpen', 'monteCarlo', 'grid', 'flow',
+    ...(hasPvCoefficient ? ['pvCoefficient'] : [])
   ], 'Snapshot state');
+  if (hasPvCoefficient && !validPvTemperatureCoefficient(state.pvCoefficient)) {
+    throw new RangeError('PV temperature coefficient must be between −1 and 0 %/K in hundredths.');
+  }
   const a = scenario(state.scenarioA, 'Scenario A');
   const b = scenario(state.scenarioB, 'Scenario B');
   const comparing = flag(state.comparing, 'Comparison');
@@ -96,6 +102,7 @@ function canonicalState(value) {
 
   return {
     scenarioA: a,
+    ...(hasPvCoefficient ? { pvCoefficient: state.pvCoefficient } : {}),
     scenarioB: b,
     comparing,
     year: integer(state.year, 0, Math.max(depletionA, depletionB), 'Chart year'),

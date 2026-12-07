@@ -6,6 +6,7 @@ function restoreParameters(state) {
   const parameters = {
     ...state.scenarioA,
     ...Object.fromEntries(Object.entries(state.scenarioB).map(([key, value]) => ['b-' + key, value])),
+    'pv-coefficient': state.pvCoefficient,
     compare: Number(state.comparing),
     year: state.year,
     scale: state.scale,

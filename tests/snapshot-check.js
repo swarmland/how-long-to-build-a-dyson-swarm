@@ -16,6 +16,8 @@ export async function checkSnapshots(page, address) {
   await page.goto(address);
   await page.reload();
   await page.locator('#efficiency').fill('0');
+  await page.getByText('Physical assumptions', { exact: true }).click();
+  await page.getByRole('slider', { name: 'PV temperature coefficient' }).press('End');
   await open(page, '#compare-controls');
   await page.getByLabel('Scenario B preset').selectOption('slow');
   await page.getByLabel('Inspect year', { exact: true }).fill('550');
@@ -57,6 +59,7 @@ export async function checkSnapshots(page, address) {
   const text = await downloadSnapshot(page);
   const expected = decodeSnapshot(text);
   assert.equal(expected.scenarioA.efficiency, 0);
+  assert.equal(expected.pvCoefficient, 0);
   assert.equal(expected.scenarioB.doubling, 20);
   assert.equal(expected.year, 550);
   assert.equal(expected.scale, 'linear');
@@ -87,12 +90,14 @@ export async function checkSnapshots(page, address) {
     await fresh.locator('#snapshot-error').filter({ hasText: /not valid JSON/ }).waitFor({ state: 'visible' });
     assert.equal(await fresh.locator('#result').textContent(), '403 years');
     assert.equal(await fresh.locator('#efficiency').inputValue(), '60');
+    assert.equal(await fresh.locator('#pv-temperature-coefficient').inputValue(), '-0.4');
 
     await file.setInputFiles({
       name: 'mercury-swarm-snapshot.json', mimeType: 'application/json', buffer: Buffer.from(text)
     });
     await fresh.locator('#equation-audit').getByText('350', { exact: true }).waitFor({ state: 'visible' });
     assert.equal(await fresh.locator('#result').textContent(), 'Unreachable');
+    assert.equal(await fresh.locator('#pv-temperature-coefficient').inputValue(), '0');
     assert.equal(await fresh.getByLabel('Scenario B preset').inputValue(), 'slow');
     assert.equal(await fresh.getByLabel('Inspect year', { exact: true }).inputValue(), '550');
     assert.equal(await fresh.locator('#mc-year').inputValue(), '300');
@@ -103,6 +108,13 @@ export async function checkSnapshots(page, address) {
     assert.equal(await fresh.locator('#sensitivity').getAttribute('open'), '');
     await open(fresh, '#snapshot-tools');
     assert.equal(await downloadSnapshot(fresh), text);
+    const legacy = JSON.parse(text);
+    delete legacy.state.pvCoefficient;
+    await file.setInputFiles({
+      name: 'legacy-snapshot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy))
+    });
+    await fresh.waitForFunction(() => document.querySelector('#pv-temperature-coefficient').value === '-0.4');
+    assert.equal(await fresh.locator('#orbital-pv-multiplier').textContent(), '16.54%');
     assert.deepEqual(errors, []);
   } finally {
     await fresh.close();

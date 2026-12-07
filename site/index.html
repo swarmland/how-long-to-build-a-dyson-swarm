@@ -1,11 +1,16 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Mercury swarm simulator</title><link rel="stylesheet" href="style.css"><script type="module" src="app.js"></script></head>
 <body><main><header><span>Mercury · Orbital engineering</span><h1>How long to build<br>a Dyson swarm?</h1><p>Turn Mercury’s mass into orbiting collectors. Change the assumptions to explore the timeline.</p></header>
-<section class="grid"><form><h2 id="primary-heading">Build assumptions</h2><div id="preset-controls"></div><div id="controls"></div><details><summary>Physical assumptions</summary><div id="physical-controls"></div><dl class="orbital-readout">
+<section class="grid"><form><h2 id="primary-heading">Build assumptions</h2><div id="preset-controls"></div><div id="controls"></div><details><summary>Physical assumptions</summary><div id="physical-controls"></div>
+<div class="scenario-control"><label for="pv-temperature-coefficient">PV temperature coefficient</label><output id="pv-temperature-coefficient-value" for="pv-temperature-coefficient"></output><input id="pv-temperature-coefficient" type="range" min="-1" max="0" step="0.01" aria-describedby="pv-thermal-explanation"></div>
+<p class="orbital-source" id="pv-thermal-explanation">Percent change in DC power per kelvin. Set to 0 for no temperature correction.</p>
+<dl class="orbital-readout">
 <div><dt>Target shell area</dt><dd id="orbital-shell-area"></dd></div>
 <div><dt>Incident solar irradiance</dt><dd id="orbital-incident-irradiance"></dd></div>
 <div><dt>Hohmann transfer delta-v</dt><dd id="orbital-transfer-delta-v"></dd></div>
 <div><dt>Signed orbital energy change</dt><dd id="orbital-transfer-energy"></dd></div>
+<div><dt>Collector equilibrium temperature</dt><dd id="orbital-pv-temperature"></dd></div>
+<div><dt>PV output relative to 25 °C</dt><dd id="orbital-pv-multiplier"></dd></div>
 </dl><p class="orbital-source"><a id="solar-luminosity-source">IAU nominal solar constants</a> · <a id="hohmann-equation-source">JPL Hohmann transfer equations</a></p>
 <p class="orbital-source">The two-burn transfer starts in a circular orbit around the Sun at Mercury's orbital radius.</p></details><details id="compare-controls"><summary>Edit Scenario B</summary><div id="secondary-preset-controls"></div><div id="secondary-controls"></div><details><summary>Scenario B physical assumptions</summary><div id="secondary-physical-controls"></div></details></details></form><article><h2>Time to target area</h2><strong id="result" aria-live="polite"></strong><p id="comparison" aria-live="polite"></p><p id="summary"></p>
 <h3>Collector area as a percentage of each scenario’s target</h3><label class="axis-choice">Vertical scale <select id="vertical-scale"><option value="log">Logarithmic · log(1 + percent)</option><option value="linear">Linear · percent</option></select></label><div class="legend"><span id="current-legend">Current scenario</span><span id="reference-legend">Default scenario</span></div><canvas id="swarm-chart" aria-label="Annual collector area as a percentage of each scenario’s target. Annual numerical values follow below." role="img"></canvas><p class="axis">Elapsed years</p>
@@ -84,6 +89,7 @@
 <details id="equation-audit"><summary>Model equation audit</summary>
 <p>Scenario A, year <strong id="equation-year"></strong></p>
 <p id="equation-cap"></p>
+<p>PV temperature uses a two-sided radiating sheet with illustrative optical properties. The relative DC power factor uses the same irradiance at the calculated temperature and at 25 °C. <a id="pv-thermal-nasa">NASA spacecraft thermal balance</a> · <a id="pv-thermal-pvwatts">PVWatts temperature correction</a> · <a id="pv-thermal-codata">CODATA Stefan–Boltzmann constant</a></p>
 <dl aria-label="Substituted simulator equations"></dl>
 <p><code>expm1(x)</code> means <code>exp(x) − 1</code>.</p>
 <button id="download-equation-audit" type="button">Download Markdown audit report</button>
@@ -216,5 +222,6 @@
 <input id="import-snapshot" type="file" accept=".json,application/json">
 <p id="snapshot-error" role="alert"></p>
 </details>
-<details open><summary>Model and sources</summary><p>The target is the area of a sphere at the selected collector radius (4πr²). The default radius is Mercury’s orbital semimajor axis. It assumes ideal Sun-facing collectors with no overlap. Area alone does not establish a stable orbit or predict power delivered.</p><p>By default, harvesting starts at a hypothetical billion kilograms per year and grows exponentially until Mercury is exhausted. Launch efficiency is the fraction of harvested mass delivered as collector film. Default film density is 2,700 kg/m³. Support structures, energy budgets, fabrication delays and material composition are outside this model.</p><p>Mass and orbital distance come from the <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html">NASA Mercury Fact Sheet</a>. Film density uses the <a href="https://periodic-table.rsc.org/element/13/Aluminium">Royal Society of Chemistry value for aluminium</a>.</p></details>
+<details open><summary>Model and sources</summary><p>The target is the area of a sphere at the selected collector radius (4πr²). The default radius is Mercury’s orbital semimajor axis. It assumes ideal Sun-facing collectors with no overlap. Area alone does not establish a stable orbit or predict power delivered.</p><p>By default, harvesting starts at a hypothetical billion kilograms per year and grows exponentially until Mercury is exhausted. Launch efficiency is the fraction of harvested mass delivered as collector film. Default film density is 2,700 kg/m³. Support structures, energy budgets, fabrication delays and material composition are outside this model.</p><p>Mass and orbital distance come from the <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html">NASA Mercury Fact Sheet</a>. Film density uses the <a href="https://periodic-table.rsc.org/element/13/Aluminium">Royal Society of Chemistry value for aluminium</a>.</p>
+<p>The PV estimate assumes a thin Sun-facing sheet radiating from both faces. It uses a net absorbed heat fraction of 0.70 and an infrared emissivity of 0.85 per face. Read the <a href="https://www.nasa.gov/wp-content/uploads/2026/05/7-soa-thermal-2026-final.pdf#page=4">NASA thermal balance</a> and the <a href="https://www.nrel.gov/docs/fy14osti/62641.pdf#page=12">PVWatts temperature correction</a>. At high temperatures the linear approximation cannot establish whether a collector survives.</p></details>
 </main></body></html>

@@ -16,7 +16,7 @@ const massLinks = [
 const energyLayers = [['total'], ['mining', 'delivery']];
 const energyLinks = [['total', 'mining'], ['total', 'delivery']];
 
-export function processFlowPanel(panel, query, settings, outcome, downloadFile, changed, downloadCsv) {
+export function processFlowPanel(panel, query, settings, outcome, downloadFile, changed, downloadCsv, pvCoefficient) {
   const auditDisclosure = panel.querySelector('#equation-audit');
   const equationAudit = equationAuditPanel(auditDisclosure, downloadFile);
   const geometry = shellGeometryPanel(panel.querySelector('#shell-geometry'));
@@ -44,7 +44,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     range.value = selected;
     number.value = selected;
     geometry.render(outcome(), selected, settings());
-    equationAudit.render(selected, settings());
+    equationAudit.render(selected, settings(), pvCoefficient());
     ore.render(selected);
     const { mass } = flowAtYear(model.annual, selected);
     renderSankey(massDiagram, mass, massLayers, massLinks);
