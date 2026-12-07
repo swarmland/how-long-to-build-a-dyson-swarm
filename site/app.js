@@ -1,3 +1,4 @@
+import { hohmannEquationSource, hohmannTransfer } from './hohmann-transfer.js';
 import { collectorReplacementPanel } from './collector-replacement-view.js';
 import { goalSeekPanel } from './goal-seek-view.js';
 import { snapshotTools } from './snapshot-view.js';
@@ -15,6 +16,9 @@ const controls = document.querySelector('#controls');
 const canvas = document.querySelector('#swarm-chart');
 const orbitalArea = document.querySelector('#orbital-shell-area');
 const orbitalIrradiance = document.querySelector('#orbital-incident-irradiance');
+const transferDeltaV = document.querySelector('#orbital-transfer-delta-v');
+const transferEnergy = document.querySelector('#orbital-transfer-energy');
+document.querySelector('#hohmann-equation-source').href = hohmannEquationSource;
 document.querySelector('#solar-luminosity-source').href = solarLuminositySource;
 const secondarySettings = { ...scenarioDefaults };
 const compareControls = document.querySelector('#compare-controls');
@@ -419,6 +423,9 @@ function render() {
   const { areaTarget: shellArea, incidentIrradiance } = orbitalEnvironment(settings.radius);
   orbitalArea.textContent = shellArea + ' m²';
   orbitalIrradiance.textContent = incidentIrradiance + ' W/m²';
+  const transfer = hohmannTransfer(settings.radius);
+  transferDeltaV.textContent = transfer.totalDeltaV + ' m/s';
+  transferEnergy.textContent = transfer.specificEnergyChange + ' J/kg';
   reference = simulate(secondarySettings);
   const last = current.years.at(-1);
   document.querySelector('#result').textContent = current.completionYear === null ? 'Unreachable' : current.completionYear + ' years';
