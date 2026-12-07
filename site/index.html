@@ -430,6 +430,8 @@
 <output id="collector-transmitter-mass-value" for="collector-transmitter-mass"></output>
 <label>Annual stationkeeping delta-v <input id="stationkeeping-delta-v" type="range" step="0.1" aria-describedby="stationkeeping-delta-v-value stationkeeping-method"></label>
 <output id="stationkeeping-delta-v-value" for="stationkeeping-delta-v"></output>
+<label>Stationkeeping specific impulse <input id="stationkeeping-isp" type="range" step="1" aria-describedby="stationkeeping-isp-value stationkeeping-isp-method"></label>
+<output id="stationkeeping-isp-value" for="stationkeeping-isp"></output>
 <label>Collector structural support <input id="collector-support-share" type="range" step="0.1" aria-describedby="collector-support-share-value collector-support-method"></label>
 <output id="collector-support-share-value" for="collector-support-share"></output>
 <label>Operating years after depletion <input id="replacement-operating-years" type="number" min="0" step="1" value="100" required></label>
@@ -439,7 +441,8 @@
 <p id="collector-recycling-intensity-method">Recycling can use intercepted sunlight left after the Mercury share set in Yearly mass and energy flows. The comparison treats that energy as an ideal supply ceiling. <a id="collector-recycling-energy-source">FRELP recycling electricity inventory</a></p>
 <p id="collector-plant-mass-method">The target starts with the first recovered film. Newly delivered material pays for replacement and then the recycling plant before the rest expands collector area. <a id="collector-plant-mass-source">NASA rack-mounted recycler mass estimate</a></p>
 <p id="collector-transmitter-method">The transmitter target follows the input power allocated toward Mercury. It uses newly delivered material after virgin replacement and the recycling plant. <a id="collector-transmitter-source">NASA orbital transmission mass budget</a></p>
-<p id="stationkeeping-method">Size propellant from opening active film and installed support using the specific impulse in Physical assumptions. New delivery pays for stationkeeping after replacement and equipment, before expansion. <a id="stationkeeping-source">NASA ACE and WIND stationkeeping experience</a></p>
+<p id="stationkeeping-method">Size propellant from opening active film and installed support. New delivery pays for stationkeeping after replacement and equipment, before expansion. <a id="stationkeeping-source">NASA ACE and WIND stationkeeping experience</a></p>
+<p id="stationkeeping-isp-method">Use this specific impulse for electric stationkeeping. Available electricity comes from the energy left after the Mercury allocation and recycling. <a id="stationkeeping-isp-source">NASA NEXT propulsion performance</a></p>
 <p id="collector-support-method">The selected share of the expansion package funds structural support after replacement and equipment. The rest becomes collector film. <a id="collector-support-source">NASA concentrator structural mass budget</a></p>
 <p id="replacement-status" role="status"></p>
 <div id="replacement-results" hidden>
@@ -470,13 +473,15 @@
 </section>
 </div>
 <section id="collector-orbital-energy" aria-labelledby="collector-orbital-energy-heading">
-<h4 id="collector-orbital-energy-heading">Swarm energy for recycling</h4>
+<h4 id="collector-orbital-energy-heading">Swarm energy for orbital operations</h4>
 <p id="collector-orbital-energy-status" aria-live="polite"></p>
-<svg viewBox="0 0 462 176" role="img" aria-label="Selected-year orbital recycling energy flows"></svg>
+<p id="stationkeeping-energy-status" aria-live="polite"></p>
+<svg viewBox="0 0 462 200" role="img" aria-label="Selected-year orbital operating energy flows"></svg>
 <dl class="flow-values">
 <div><dt data-node="intercepted">Intercepted energy</dt><dd data-flow-value="intercepted"></dd></div>
 <div><dt data-node="mercury">Reserved for Mercury</dt><dd data-flow-value="mercury"></dd></div>
 <div><dt data-node="draw">Used by recycling</dt><dd data-flow-value="draw"></dd></div>
+<div><dt data-node="stationkeepingEnergy">Used by stationkeeping</dt><dd data-flow-value="stationkeepingEnergy"></dd></div>
 <div><dt data-node="remaining">Unused local energy</dt><dd data-flow-value="remaining"></dd></div>
 </dl>
 </section>
@@ -514,8 +519,14 @@
 <dt>Local energy available</dt><dd data-replacement-value="orbitalLocal"></dd>
 <dt>Orbital recycling demand</dt><dd data-replacement-value="orbitalDemand"></dd>
 <dt>Orbital recycling energy drawn</dt><dd data-replacement-value="orbitalDraw"></dd>
-<dt>Unused orbital energy</dt><dd data-replacement-value="orbitalRemaining"></dd>
+<dt>Local energy after recycling</dt><dd data-replacement-value="orbitalRemaining"></dd>
 <dt>Orbital recycling shortfall</dt><dd data-replacement-value="orbitalShortfall"></dd>
+<dt>Stationkeeping exhaust speed</dt><dd data-replacement-value="stationkeepingExhaust"></dd>
+<dt>Stationkeeping electrical demand</dt><dd data-replacement-value="stationkeepingElectricDemand"></dd>
+<dt>Stationkeeping electrical draw</dt><dd data-replacement-value="stationkeepingElectricDraw"></dd>
+<dt>Stationkeeping electrical shortfall</dt><dd data-replacement-value="stationkeepingElectricShortfall"></dd>
+<dt>Average stationkeeping power draw</dt><dd data-replacement-value="stationkeepingPower"></dd>
+<dt>Annual intercepted energy balance</dt><dd data-replacement-value="orbitalBalance"></dd>
 </dl>
 <p><button id="download-collector-replacement" type="button">Download collector replacement audit</button></p>
 </div>

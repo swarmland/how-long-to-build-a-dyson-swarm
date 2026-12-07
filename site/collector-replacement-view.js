@@ -5,6 +5,7 @@ import { collectorEnergyRange, collectorEnergySource, collectorRecyclingEnergy }
 import { rocketEquationSource, standardGravity } from './ideal-propellant.js';
 import { joulesPerKilowattHour } from './refining-energy.js';
 import { maxOperatingYears } from './energy-return.js';
+import { electricStationkeepingIsp, electricStationkeepingSource, jetEnergySource, stationkeepingEnergy, stationkeepingSystemEfficiency } from './stationkeeping-energy.js';
 import { renderSankey, showQuantities } from './sankey.js';
 
 function drawFilm(group, quantities, root, branches) {
@@ -23,7 +24,7 @@ function setSharedSlider(input, range, savedValue) {
   if (savedValue?.trim() && Number.isFinite(value) && value >= range.min && value <= range.max) input.value = value;
 }
 
-export function collectorReplacementPanel(panel, getSettings, downloadFile, getSwarmAllocation, query, syncAddress, getSpecificImpulse) {
+export function collectorReplacementPanel(panel, getSettings, downloadFile, getSwarmAllocation, query, syncAddress) {
   const rate = panel.querySelector('#collector-loss');
   const rateValue = panel.querySelector('#collector-loss-value');
   const recovery = panel.querySelector('#collector-film-recovery');
@@ -38,9 +39,12 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   const busValue = panel.querySelector('#collector-support-share-value');
   const stationkeeping = panel.querySelector('#stationkeeping-delta-v');
   const stationkeepingValue = panel.querySelector('#stationkeeping-delta-v-value');
+  const stationkeepingIsp = panel.querySelector('#stationkeeping-isp');
+  const stationkeepingIspValue = panel.querySelector('#stationkeeping-isp-value');
   const kilograms = new Intl.NumberFormat('en-US');
   const energyGroup = panel.querySelector('#collector-orbital-energy');
   const energyStatus = panel.querySelector('#collector-orbital-energy-status');
+  const stationkeepingStatus = energyGroup.querySelector('#stationkeeping-energy-status');
   const energyDiagram = energyGroup.querySelector('svg');
   const horizon = panel.querySelector('#replacement-operating-years');
   const inspect = panel.querySelector('#replacement-inspect-year');
@@ -65,6 +69,8 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   panel.querySelector('#stationkeeping-source').href = stationkeepingSource;
   setSharedSlider(bus, collectorBusRange, query.get('collector-support'));
   setSharedSlider(stationkeeping, stationkeepingRange, query.get('stationkeeping-dv'));
+  panel.querySelector('#stationkeeping-isp-source').href = electricStationkeepingSource;
+  setSharedSlider(stationkeepingIsp, electricStationkeepingIsp, query.get('stationkeeping-isp'));
   panel.querySelector('#collector-recycling-energy-source').href = collectorEnergySource;
   horizon.max = maxOperatingYears;
 
@@ -77,13 +83,18 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
 
   function showEnergy(row) {
     const budget = collectorRecyclingEnergy(row, scenarioRadius, powerSettings);
-    const energies = { intercepted: budget.interceptedJ, mercury: budget.mercuryJ, draw: budget.drawJ, remaining: budget.remainingJ };
-    renderSankey(energyDiagram, energies, [['intercepted'], ['mercury', 'draw', 'remaining']],
-      [['intercepted', 'mercury'], ['intercepted', 'draw'], ['intercepted', 'remaining']]);
+    const electric = stationkeepingEnergy(row, budget, timeline.stationkeepingIsp);
+    const sinks = ['mercury', 'draw', 'stationkeepingEnergy', 'remaining'];
+    const energies = { intercepted: budget.interceptedJ, mercury: budget.mercuryJ, draw: budget.drawJ,
+      stationkeepingEnergy: electric.drawJ, remaining: electric.remainingJ };
+    renderSankey(energyDiagram, energies, [['intercepted'], sinks], sinks.map(key => ['intercepted', key]));
     showQuantities(energyGroup, energies, 'J');
     energyStatus.textContent = budget.shortfallJ > 0 ? 'Local swarm energy falls short of recycling demand.' :
       budget.demandJ === 0 ? 'No recycling energy is required in this interval.' :
         'Local swarm energy meets recycling demand in this interval.';
+    stationkeepingStatus.textContent = electric.shortfallJ > 0 ? 'Local swarm energy falls short of stationkeeping demand.' :
+      electric.demandJ === 0 ? 'No stationkeeping electricity is required in this interval.' :
+        'Local swarm energy meets stationkeeping electricity demand.';
     values.orbitalIntensity.textContent = budget.intensityKWhPerKg + ' kWh/kg × ' + joulesPerKilowattHour +
       ' J/kWh = ' + budget.intensityJPerKg + ' J/kg';
     values.orbitalSupply.textContent = budget.interceptedWatts + ' W across ' + budget.shellCount +
@@ -94,6 +105,16 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
     values.orbitalDraw.textContent = 'min(' + budget.localJ + ' J, ' + budget.demandJ + ' J) = ' + budget.drawJ + ' J';
     values.orbitalRemaining.textContent = budget.localJ + ' J − ' + budget.drawJ + ' J = ' + budget.remainingJ + ' J';
     values.orbitalShortfall.textContent = budget.demandJ + ' J − ' + budget.drawJ + ' J = ' + budget.shortfallJ + ' J';
+    values.stationkeepingExhaust.textContent = standardGravity + ' m/s² × ' + timeline.stationkeepingIsp + ' s = ' +
+      electric.exhaustSpeed + ' m/s';
+    values.stationkeepingElectricDemand.textContent = '½ × ' + row.stationkeepingDrawKg + ' kg × (' +
+      electric.exhaustSpeed + ' m/s)² ÷ ' + stationkeepingSystemEfficiency + ' = ' + electric.demandJ + ' J';
+    values.stationkeepingElectricDraw.textContent = 'min(' + electric.availableJ + ' J, ' + electric.demandJ + ' J) = ' + electric.drawJ + ' J';
+    values.stationkeepingElectricShortfall.textContent = electric.demandJ + ' J − ' + electric.drawJ + ' J = ' + electric.shortfallJ + ' J';
+    values.stationkeepingPower.textContent = budget.intervalSeconds === 0 ? '0 W (no operating interval)' :
+      electric.drawJ + ' J ÷ ' + budget.intervalSeconds + ' s = ' + electric.averageDrawWatts + ' W';
+    values.orbitalBalance.textContent = budget.mercuryJ + ' J Mercury allocation + ' + budget.drawJ + ' J recycling + ' +
+      electric.drawJ + ' J stationkeeping + ' + electric.remainingJ + ' J unused = ' + budget.interceptedJ + ' J intercepted';
   }
 
   function showYear() {
@@ -171,11 +192,13 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
     bus.setAttribute('aria-valuetext', bus.value + ' percent of the expansion package');
     stationkeepingValue.textContent = stationkeeping.value + ' m/s per year';
     stationkeeping.setAttribute('aria-valuetext', stationkeeping.value + ' metres per second per year');
+    stationkeepingIspValue.textContent = stationkeepingIsp.value + ' s';
+    stationkeepingIsp.setAttribute('aria-valuetext', stationkeepingIsp.value + ' seconds');
     const options = {
       lossPercent: rate.valueAsNumber, operatingYears: horizon.valueAsNumber,
       recoveryPercent: recovery.valueAsNumber, plantCapitalKg: plantMass.valueAsNumber,
       transmitterSpecificMass: transmitter.valueAsNumber, busPercent: bus.valueAsNumber,
-      stationkeepingDeltaV: stationkeeping.valueAsNumber, stationkeepingIsp: getSpecificImpulse(), ...swarm
+      stationkeepingDeltaV: stationkeeping.valueAsNumber, stationkeepingIsp: stationkeepingIsp.valueAsNumber, ...swarm
     };
     const settings = getSettings();
     powerSettings = { ...swarm, intensityKWhPerKg: intensity.valueAsNumber };
@@ -237,13 +260,15 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       '- [NASA concentrator structural mass budget](' + collectorBusSource + ')',
       '- [NASA ACE and WIND stationkeeping experience](' + stationkeepingSource + ')',
       '- [NASA ideal rocket equation](' + rocketEquationSource + ')',
+      '- [NASA NEXT propulsion efficiency and specific impulse](' + electricStationkeepingSource + ')',
+      '- [JPL jet-power equation](' + jetEnergySource + ')',
       ''
     ];
     downloadFile('collector-replacement-year-' + selectedYear + '.md', 'text/markdown;charset=utf-8', report.join('\n'));
   });
 
   for (const control of [horizon, rate, recovery, intensity, plantMass, transmitter]) control.addEventListener('input', render);
-  for (const control of [bus, stationkeeping]) control.addEventListener('input', () => {
+  for (const control of [bus, stationkeeping, stationkeepingIsp]) control.addEventListener('input', () => {
     syncAddress();
     render();
   });
@@ -263,6 +288,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   recoveryValue.textContent = recovery.value + '%';
   return { render, shareParameters: () => ({
     'collector-support': bus.valueAsNumber === collectorBusRange.value ? undefined : bus.valueAsNumber,
-    'stationkeeping-dv': stationkeeping.valueAsNumber === stationkeepingRange.value ? undefined : stationkeeping.valueAsNumber
+    'stationkeeping-dv': stationkeeping.valueAsNumber === stationkeepingRange.value ? undefined : stationkeeping.valueAsNumber,
+    'stationkeeping-isp': stationkeepingIsp.valueAsNumber === electricStationkeepingIsp.value ? undefined : stationkeepingIsp.valueAsNumber
   }) };
 }

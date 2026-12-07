@@ -91,7 +91,6 @@ ispSlider.addEventListener('input', () => {
   specificImpulse = ispSlider.valueAsNumber;
   renderOrbitalPropellant();
   processFlows.render();
-  collectorReplacement.render();
   syncAddress();
 });
 const scaleChoice = document.querySelector('#vertical-scale');
@@ -597,7 +596,7 @@ function syncProcessFlows() {
 const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
   downloadFile, syncProcessFlows, downloadCsv, () => ({ pvCoefficient, planeAngle, specificImpulse }));
 collectorReplacement = collectorReplacementPanel(document.querySelector('#collector-replacement'), () => settings, downloadFile,
-  processFlows.swarmAllocation, query, syncAddress, () => specificImpulse);
+  processFlows.swarmAllocation, query, syncAddress);
 const goalSeek = goalSeekPanel(document.querySelector('#goal-seek'), controlFields, () => settings, applyScenarioA);
 snapshotTools(document.querySelector('#snapshot-tools'), () => ({
   scenarioA: settings,
