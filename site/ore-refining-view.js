@@ -26,7 +26,8 @@ export function oreRefiningPanel(panel, query, settings, maneuverInputs, changed
   const rateValue = panel.querySelector('#usable-ore-value');
   const coverage = panel.querySelector('#ore-coverage');
   const status = panel.querySelector('#ore-status');
-  const diagram = panel.querySelector('svg');
+  const diagram = panel.querySelector(':scope > svg');
+  const quantities = panel.querySelector(':scope > .flow-values');
   panel.querySelector('#usable-ore-source').href = usableOreSource;
   const budgetPanel = panel.querySelector('#slag-propellant');
   const recovery = budgetPanel.querySelector('#slag-recovery');
@@ -133,7 +134,7 @@ export function oreRefiningPanel(panel, query, settings, maneuverInputs, changed
     }
     const row = timeline.years[selected];
     renderSankey(diagram, row.annual, layers, links);
-    showQuantities(panel, row.annual, 'kg');
+    showQuantities(quantities, row.annual, 'kg');
     coverage.textContent = 'Year ' + selected + ' · ' + (row.area / timeline.areaTarget * 100) +
       '% cumulative collector coverage';
     budgetRender();
