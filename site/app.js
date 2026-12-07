@@ -1,3 +1,4 @@
+import { bottleneckPanel } from './bottleneck-view.js';
 import { simulate, defaults, assumptionDefaults, scenarioRanges } from './model.js';
 import { sensitivityPercent, sweepCompletion } from './sensitivity.js';
 import { monteCarloDefaults } from './monte-carlo.js';
@@ -441,9 +442,11 @@ function render() {
   if (sensitivity.open) renderSensitivity();
   monteCarlo.render();
   parameterGrid.render();
+  bottlenecks.render();
   chart();
 }
 const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid'), query, () => settings, syncAddress, controlFields, downloadCsv);
+const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
 new ResizeObserver(chart).observe(canvas);
 render();

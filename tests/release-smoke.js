@@ -1,3 +1,4 @@
+import { checkBottlenecks } from './bottleneck-check.js';
 import { checkHeatmap } from './heatmap-check.js';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -128,6 +129,7 @@ async function checkLocalFile(browser, errors) {
   assert.ok(rows.at(-1).startsWith('B,48,'));
   await checkSharedPresets(page, browser, file);
   await checkHeatmap(page, file);
+  await checkBottlenecks(page, file);
   await page.getByLabel('Scenario A preset').selectOption('baseline');
   const sensitivity = page.locator('#sensitivity');
   await sensitivity.getByText('Completion-year sensitivity', { exact: true }).click();
