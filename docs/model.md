@@ -188,3 +188,11 @@ For constant specific impulse Isp in seconds, equivalent exhaust speed is **vₑ
 The dry-mass basis can be one kilogram or the selected year’s cumulative delivered film treated as a dry-mass equivalent. The latter excludes tanks, engines, staging and losses. This idealized scaling can imply very large mass ratios and does not establish a feasible mission or feed back into the material timeline.
 
 The standalone simulator accepts whole specific-impulse values from 100 to 10,000 s. Share links and version 1 snapshots carry a nondefault value. Existing inputs without the field use 350 s.
+
+## Propellant constrained by the refining budget
+
+This scenario reuses the existing ore fraction, capped Mercury harvest and launch efficiency. After refining, assume a hypothetical fraction η of that year’s discarded slag can become propellant. This is a user-selected recovery assumption with a default of zero. The [ore source](https://doi.org/10.1029/2012JE004178) motivates the illustrative aluminium abundance and does not establish a propellant recovery rate or chemistry.
+
+Let S be the discarded slag and F the refined film that the ordinary delivery model would put in orbit. With existing heliocentric propellant per dry kg q, the budget permits **D = min(F, ηS/q)** for q > 0, and D = F when no propellant is required. This consumes qD from the slag supply. The other mass leaves as residual slag S − qD or undelivered refined material. The four streams sum to capped harvested mass and the annual area uses the same film density and thickness as the refinery.
+
+All settings are fixed within one modeled run, so the allocation scales linearly with harvested mass. Its cumulative result is the same allocation applied to cumulative capped harvest. The model assumes same-year availability without a separate stockpile, external supply, extraction losses, tankage or Mercury ascent. The constrained timeline compares with the existing unbudgeted refined coverage.
