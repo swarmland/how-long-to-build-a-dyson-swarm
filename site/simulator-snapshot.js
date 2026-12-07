@@ -1,3 +1,4 @@
+import { radiatorCapitalRange } from './radiator-capital.js';
 import { rectennaCapitalRange } from './rectenna-capital.js';
 import { capitalRecyclingEnergyRange } from './capital-recycling-energy.js';
 import { capitalLifetimeRange, capitalRecoveryRange } from './capital-lifetime.js';
@@ -132,6 +133,7 @@ function canonicalState(value) {
   const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
   const hasRefiningIntensity = Object.hasOwn(rawFlow, 'refiningIntensity');
   const hasPropellantProductionIntensity = Object.hasOwn(rawFlow, 'propellantProductionIntensity');
+  const hasRadiatorMass = Object.hasOwn(rawFlow, 'radiatorMass');
   const hasRectennaMass = Object.hasOwn(rawFlow, 'rectennaMass');
   const hasCapitalRecyclingIntensity = Object.hasOwn(rawFlow, 'capitalRecyclingIntensity');
   const hasCapitalRecovery = Object.hasOwn(rawFlow, 'capitalRecovery');
@@ -155,7 +157,13 @@ function canonicalState(value) {
     ...(hasCapitalLifetime ? ['capitalLifetime'] : []),
     ...(hasCapitalRecovery ? ['capitalRecovery'] : []),
     ...(hasCapitalRecyclingIntensity ? ['capitalRecyclingIntensity'] : []),
-    ...(hasRectennaMass ? ['rectennaMass'] : [])], 'Flow settings');
+    ...(hasRectennaMass ? ['rectennaMass'] : []),
+    ...(hasRadiatorMass ? ['radiatorMass'] : [])], 'Flow settings');
+  if (hasRadiatorMass && (!Number.isFinite(flow.radiatorMass) ||
+      flow.radiatorMass < radiatorCapitalRange.min || flow.radiatorMass > radiatorCapitalRange.max ||
+      Number(flow.radiatorMass.toFixed(1)) !== flow.radiatorMass)) {
+    throw new RangeError('Unsupported radiator specific mass.');
+  }
   if (hasRectennaMass && (!Number.isFinite(flow.rectennaMass) ||
       flow.rectennaMass < rectennaCapitalRange.min || flow.rectennaMass > rectennaCapitalRange.max ||
       Number(flow.rectennaMass.toFixed(3)) !== flow.rectennaMass)) {
@@ -222,6 +230,7 @@ function canonicalState(value) {
       ...(hasPropellantProductionIntensity ? { propellantProductionIntensity: integer(flow.propellantProductionIntensity,
         propellantProductionRange.min, propellantProductionRange.max, 'Propellant production intensity') } : {}),
       ...(hasCapitalRatio ? { capitalRatio: flow.capitalRatio } : {}),
+      ...(hasRadiatorMass ? { radiatorMass: flow.radiatorMass } : {}),
       ...(hasRectennaMass ? { rectennaMass: flow.rectennaMass } : {}),
       ...(hasCapitalRecyclingIntensity ? { capitalRecyclingIntensity: flow.capitalRecyclingIntensity } : {}),
       ...(hasCapitalRecovery ? { capitalRecovery: integer(flow.capitalRecovery,

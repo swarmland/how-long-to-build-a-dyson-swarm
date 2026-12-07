@@ -40,6 +40,7 @@ function restoreParameters(state) {
     'capital-recovery': flow.capitalRecovery,
     'capital-recycling-intensity': flow.capitalRecyclingIntensity,
     'rectenna-specific-mass': flow.rectennaMass,
+    'radiator-specific-mass': flow.radiatorMass,
     'beamed-power': flow.beamedPowerPW,
     'swarm-share': flow.swarmShare,
     'swarm-efficiency': flow.swarmEfficiency,

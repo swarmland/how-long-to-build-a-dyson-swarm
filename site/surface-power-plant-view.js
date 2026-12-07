@@ -1,16 +1,18 @@
+import { radiatorCapitalPanel } from './radiator-capital-view.js';
 import { rectennaCapitalPanel } from './rectenna-capital-view.js';
 import { capitalLifetimeRange, capitalLifetimeSource, capitalLifetimeTimeline, capitalRecoveryRange, capitalRecoverySource } from './capital-lifetime.js';
 import { launcherCapitalRange, launcherCapitalSource, launcherCapitalTimeline } from './launcher-capital.js';
 import { renderSankey, showQuantities } from './sankey.js';
 import { surfacePlantMassRange, surfacePlantSource, surfacePowerPlantTimeline } from './surface-power-plant.js';
 
-const layers = [['harvested'], ['refined', 'slag'], ['capital', 'plant', 'launcher', 'replacement', 'receiver', 'delivered', 'undelivered']];
+const layers = [['harvested'], ['refined', 'slag'], ['capital', 'plant', 'launcher', 'replacement', 'receiver', 'radiator', 'delivered', 'undelivered']];
 const links = [
   ['harvested', 'refined'], ['harvested', 'slag'],
-  ['refined', 'capital'], ['refined', 'plant'], ['refined', 'launcher'], ['refined', 'replacement'], ['refined', 'receiver'], ['refined', 'delivered'], ['refined', 'undelivered']
+  ['refined', 'capital'], ['refined', 'plant'], ['refined', 'launcher'], ['refined', 'replacement'], ['refined', 'receiver'], ['refined', 'radiator'], ['refined', 'delivered'], ['refined', 'undelivered']
 ];
 
 export function surfacePowerPlantPanel(panel, query, changed) {
+  const radiator = radiatorCapitalPanel(panel.querySelector('#radiator-capital'), query, changed);
   const receiver = rectennaCapitalPanel(panel.querySelector('#rectenna-capital'), query, changed);
   const slider = panel.querySelector('#surface-plant-specific-mass');
   const label = panel.querySelector('#surface-plant-value');
@@ -91,7 +93,7 @@ export function surfacePowerPlantPanel(panel, query, changed) {
   let previousRecovery;
   let equipmentTimeline;
 
-  function render(year, factory, annual, slag, demandOptions, assistedPercent, receivedPower) {
+  function render(year, factory, annual, slag, demandOptions, assistedPercent, receivedPower, recyclingIntensity) {
     const specificMass = slider.valueAsNumber;
     const options = { ...demandOptions, specificMass };
     const key = JSON.stringify(options);
@@ -157,10 +159,11 @@ export function surfacePowerPlantPanel(panel, query, changed) {
       [['retired', 'recovered'], ['retired', 'residue']]);
     showQuantities(recoveryPanel, equipment.recovery, 'kg');
     const { years, radius, ...powerSettings } = receivedPower;
-    const receiverBudget = receiver.render(year, equipmentTimeline, years, radius, powerSettings);
-    renderSankey(diagram, receiverBudget.row.annual, layers, links);
-    for (const element of massFields) element.textContent = receiverBudget.row.annual[element.dataset.plantMass].toExponential() + ' kg';
-    return { row, specificMass, launcherBudget: { row: launcher, capitalMass }, receiverBudget,
+    const { timeline: receiverTimeline, ...receiverBudget } = receiver.render(year, equipmentTimeline, years, radius, powerSettings);
+    const radiatorBudget = radiator.render(year, receiverTimeline, timeline, equipmentTimeline, recyclingIntensity);
+    renderSankey(diagram, radiatorBudget.row.annual, layers, links);
+    for (const element of massFields) element.textContent = radiatorBudget.row.annual[element.dataset.plantMass].toExponential() + ' kg';
+    return { row, specificMass, launcherBudget: { row: launcher, capitalMass }, receiverBudget, radiatorBudget,
       replacementBudget: { row: equipment, lifetime, seedMass: factory.seedCapital, recoveryPercent } };
   }
 
@@ -180,5 +183,6 @@ export function surfacePowerPlantPanel(panel, query, changed) {
     return recoverySlider.valueAsNumber === recoveryRange.value ? undefined : recoverySlider.valueAsNumber;
   }
 
-  return { render, specificMass, launcherMass, capitalLifetime, capitalRecovery, rectennaMass: receiver.snapshot };
+  return { render, specificMass, launcherMass, capitalLifetime, capitalRecovery,
+    rectennaMass: receiver.snapshot, radiatorMass: radiator.snapshot };
 }
