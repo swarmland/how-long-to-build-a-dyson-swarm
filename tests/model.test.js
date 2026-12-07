@@ -21,7 +21,7 @@ import { photovoltaicThermal, photovoltaicThermalDefaults } from '../site/photov
 import { hohmannTransfer, nominalSolarMassParameter, hohmannEquationSource } from '../site/hohmann-transfer.js';
 import { nominalSolarLuminosity, orbitalEnvironment, solarLuminositySource } from '../site/model.js';
 import { defaultUsableOrePercent, oreRefiningTimeline, usableOreSource } from '../site/ore-refining.js';
-import { collectorRecoveryRange, replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
+import { collectorRecoveryRange, orbitalPlantCapitalRange, replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
 import { energyReturn, modeledYearSeconds } from '../site/energy-return.js';
 import { seekCompletion } from '../site/goal-seek.js';
 import { shellGeometry } from '../site/shell-geometry.js';
@@ -1536,4 +1536,43 @@ test('orbital recycling uses the opening active collectors, including after depl
   assert.ok(twoShells.interceptedWatts < first.interceptedWatts);
   assert.equal(first.demandJ, row.recoveredKg * 450_000);
   assert.equal(first.mercuryJ, first.interceptedJ * 0.20);
+});
+
+test('orbital recycling plant capital uses virgin expansion stock and is funded once', () => {
+  const settings = { ...defaults, doubling: 1, efficiency: 100, thickness: 1, density: 500, usableMass: 1 };
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 1e-12);
+  const options = { lossPercent: 100, recoveryPercent: 100, operatingYears: 1 };
+  const baseline = replacementTimeline(settings, options);
+  const reference = replacementTimeline(settings, { ...options, plantCapitalKg: orbitalPlantCapitalRange.value });
+  const deferred = replacementTimeline(settings, { ...options, plantCapitalKg: 10_000_000_000 });
+  assert.equal(orbitalPlantCapitalRange.value, 150);
+  assert.deepEqual(reference.years.slice(0, 4).map(row => row.capitalTargetKg), [0, 0, 150, 150]);
+  assert.deepEqual(reference.years.slice(0, 4).map(row => row.newPlantKg), [0, 0, 150, 0]);
+  assert.equal(reference.years[2].installedPlantKg, 150);
+  assert.equal(reference.years[2].unfundedPlantKg, 0);
+  close(reference.years[2].expansionKg, baseline.years[2].expansionKg - 150);
+  assert.equal(deferred.years[2].newPlantKg, deferred.years[2].deliveredKg);
+  assert.ok(deferred.years[2].unfundedPlantKg > 0 && deferred.years[3].unfundedPlantKg > 0);
+  assert.equal(deferred.years[4].unfundedPlantKg, 0);
+  assert.equal(deferred.years[4].installedPlantKg, 10_000_000_000);
+  assert.equal(deferred.years[5].newPlantKg, 0);
+  for (const timeline of [reference, deferred]) {
+    for (const row of timeline.years) {
+      close(row.replacementKg + row.newPlantKg + row.expansionKg, row.deliveredKg);
+      close(row.recoveredKg + row.unrecoveredKg, row.replacementNeedKg);
+      close(row.activeArea, row.grossArea - row.installedPlantKg / timeline.filmMassPerArea);
+      assert.equal(row.deliveredKg, baseline.years[row.year].deliveredKg);
+    }
+    assert.equal(timeline.depletionYear, baseline.depletionYear);
+    assert.equal(timeline.years.at(-1).newPlantKg, 0);
+  }
+
+  const noRecovery = replacementTimeline(settings, { ...options, recoveryPercent: 0, plantCapitalKg: 150 });
+  assert.ok(noRecovery.years.every(row => row.capitalTargetKg === 0 && row.newPlantKg === 0));
+  const partialRecovery = replacementTimeline(settings, { ...options, recoveryPercent: 50, plantCapitalKg: 150 });
+  const firstKg = 1e9 / Math.log(2);
+  close(partialRecovery.years[2].replacementKg, firstKg * 0.5);
+  close(partialRecovery.years[2].expansionKg, firstKg * 1.5 - 150);
+  assert.equal(partialRecovery.years[2].newPlantKg, 150);
+  assert.throws(() => replacementTimeline(settings, { plantCapitalKg: -1 }), RangeError);
 });
