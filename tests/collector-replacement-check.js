@@ -31,6 +31,11 @@ export async function checkCollectorReplacement(page, address) {
   assert.equal(await stationkeeping.inputValue(), '1');
   const stationkeepingIsp = panel.getByRole('slider', { name: 'Stationkeeping specific impulse' });
   assert.equal(await stationkeepingIsp.inputValue(), '4190');
+  const thrusterMass = panel.getByRole('slider', { name: 'Thruster specific mass' });
+  assert.equal(await thrusterMass.inputValue(), '1.86');
+  assert.match(await panel.getByRole('link', { name: 'NASA NEXT thruster mass and terminal efficiency' }).getAttribute('href'),
+    /20080012739.*page=7/);
+  await thrusterMass.press('Home');
   assert.match(await panel.getByRole('link', { name: 'NASA NEXT propulsion performance' }).getAttribute('href'),
     /20080010688.*page=15/);
   assert.match(await panel.getByRole('link', { name: 'NASA ACE and WIND stationkeeping experience' }).getAttribute('href'),
@@ -377,4 +382,49 @@ export async function checkCollectorReplacement(page, address) {
   assert.equal(await stationkeeping.inputValue(), '12.5');
   assert.equal(await stationkeepingIsp.inputValue(), '3200');
   assert.equal(await transferIsp.inputValue(), '600');
+
+  await status.filter({ hasText: /Mercury depletion in year 444/ }).waitFor({ state: 'visible' });
+  await rate.press('Home');
+  await transmitter.press('Home');
+  await stationkeeping.fill('1');
+  await stationkeepingIsp.fill('4190');
+  await inspect.fill('2');
+  assert.equal(await value('thrusterReserve'), 0);
+  assert.equal(await virginGraph.locator('path[data-flow="thruster"]').count(), 0);
+  const terminalKW = 0.5 * await value('stationkeepingDraw') * (9.80665 * 4190) ** 2 / (0.71 * 31536000 * 1000);
+  close(await value('thrusterPower'), terminalKW);
+  await thrusterMass.fill('1.86');
+  close(await value('thrusterTarget'), terminalKW * 1.86);
+  close(await value('thrusterInstalled'), terminalKW * 1.86);
+  close(await diagramMass(virginGroup, 'thruster'), terminalKW * 1.86);
+  assert.equal(await value('thrusterGap'), 0);
+  assert.equal(await virginGraph.locator('path[data-flow="thruster"]').count(), 1);
+
+  await stationkeeping.fill('250');
+  await thrusterMass.press('End');
+  close(await value('thrusterReserve'), secondDelivery - await value('stationkeepingDraw'));
+  assert.ok(await value('thrusterGap') > 0);
+  assert.equal(await diagramMass(virginGroup, 'expansion'), 0);
+  close(await value('deliveryBalance'), secondDelivery);
+  close(await value('cumulativeDelivery'), firstDelivery + secondDelivery);
+  assert.match(await read('deliveryBalance'), /stationkeeping propellant.*thruster hardware/);
+  assert.equal(await inspect.inputValue(), '2');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const thrusterDownload = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Download collector replacement audit' }).click();
+  const thrusterReport = await readFile(await (await thrusterDownload).path(), 'utf8');
+  assert.match(thrusterReport, /Thruster specific mass 10000 kg\/kW input/);
+  assert.match(thrusterReport, /20080012739/);
+  for (const key of ['thrusterPower', 'thrusterTarget', 'thrusterReserve', 'thrusterInstalled', 'thrusterGap',
+    'deliveryBalance', 'cumulativeDelivery']) {
+    assert.ok(thrusterReport.includes(await read(key)));
+  }
+  await thrusterMass.fill('5.25');
+  const thrusterUrl = new URL(page.url());
+  const thrusterParams = thrusterUrl.protocol === 'file:' ? new URLSearchParams(thrusterUrl.hash.slice(1)) : thrusterUrl.searchParams;
+  assert.equal(thrusterParams.get('thruster-mass'), '5.25');
+  await page.goto(thrusterUrl.href);
+  await page.reload();
+  if (!await thrusterMass.isVisible()) await panel.locator('summary').click();
+  assert.equal(await thrusterMass.inputValue(), '5.25');
 }

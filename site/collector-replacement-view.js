@@ -4,8 +4,8 @@ import {
 import { collectorEnergyRange, collectorEnergySource, collectorRecyclingEnergy } from './collector-recycling-energy.js';
 import { rocketEquationSource, standardGravity } from './ideal-propellant.js';
 import { joulesPerKilowattHour } from './refining-energy.js';
-import { maxOperatingYears } from './energy-return.js';
-import { electricStationkeepingIsp, electricStationkeepingSource, jetEnergySource, stationkeepingEnergy, stationkeepingSystemEfficiency } from './stationkeeping-energy.js';
+import { maxOperatingYears, modeledYearSeconds } from './energy-return.js';
+import { electricStationkeepingIsp, electricStationkeepingSource, jetEnergySource, stationkeepingEnergy, stationkeepingSystemEfficiency, thrusterEfficiency, thrusterMassRange, thrusterMassSource } from './stationkeeping-energy.js';
 import { renderSankey, showQuantities } from './sankey.js';
 
 function drawFilm(group, quantities, root, branches) {
@@ -13,9 +13,9 @@ function drawFilm(group, quantities, root, branches) {
   showQuantities(group, quantities, 'kg');
 }
 
-function deliveryBalance({ delivered, replacement, plant, transmitter, stationkeeping, support, expansion }) {
+function deliveryBalance({ delivered, replacement, plant, transmitter, stationkeeping, thruster, support, expansion }) {
   return replacement + ' kg virgin replacement + ' + plant + ' kg recycling plant + ' + transmitter +
-    ' kg transmitter + ' + stationkeeping + ' kg stationkeeping propellant + ' + support + ' kg structural support + ' + expansion + ' kg expansion film = ' + delivered + ' kg delivered';
+    ' kg transmitter + ' + stationkeeping + ' kg stationkeeping propellant + ' + thruster + ' kg thruster hardware + ' + support + ' kg structural support + ' + expansion + ' kg expansion film = ' + delivered + ' kg delivered';
 }
 
 function setSharedSlider(input, range, savedValue) {
@@ -41,6 +41,8 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   const stationkeepingValue = panel.querySelector('#stationkeeping-delta-v-value');
   const stationkeepingIsp = panel.querySelector('#stationkeeping-isp');
   const stationkeepingIspValue = panel.querySelector('#stationkeeping-isp-value');
+  const thrusterMass = panel.querySelector('#thruster-specific-mass');
+  const thrusterMassValue = panel.querySelector('#thruster-specific-mass-value');
   const kilograms = new Intl.NumberFormat('en-US');
   const energyGroup = panel.querySelector('#collector-orbital-energy');
   const energyStatus = panel.querySelector('#collector-orbital-energy-status');
@@ -71,6 +73,8 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   setSharedSlider(stationkeeping, stationkeepingRange, query.get('stationkeeping-dv'));
   panel.querySelector('#stationkeeping-isp-source').href = electricStationkeepingSource;
   setSharedSlider(stationkeepingIsp, electricStationkeepingIsp, query.get('stationkeeping-isp'));
+  panel.querySelector('#thruster-mass-source').href = thrusterMassSource;
+  setSharedSlider(thrusterMass, thrusterMassRange, query.get('thruster-mass'));
   panel.querySelector('#collector-recycling-energy-source').href = collectorEnergySource;
   horizon.max = maxOperatingYears;
 
@@ -148,7 +152,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       ' kg) = ' + row.unfundedTransmitterKg + ' kg';
     const openingSupportKg = timeline.years[selectedYear - 1]?.cumulative.support ?? 0;
     values.stationkeepingDry.textContent = row.previousArea + ' m² × ' + filmMassPerArea + ' kg/m² + ' +
-      openingSupportKg + ' kg installed support = ' + row.openingDryKg + ' kg';
+      openingSupportKg + ' kg installed support + ' + row.thruster.openingKg + ' kg thruster hardware = ' + row.openingDryKg + ' kg';
     values.stationkeepingRatio.textContent = 'expm1(' + timeline.stationkeepingDeltaV + ' m/s ÷ (' + standardGravity +
       ' m/s² × ' + timeline.stationkeepingIsp + ' s)) = ' + timeline.stationkeepingPropellantRatio + ' kg/kg';
     values.stationkeepingDemand.textContent = row.openingDryKg + ' kg × ' + timeline.stationkeepingPropellantRatio +
@@ -158,8 +162,18 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       row.stationkeepingDemandKg + ' kg) = ' + row.stationkeepingDrawKg + ' kg';
     values.stationkeepingShortfall.textContent = row.stationkeepingDemandKg + ' kg − ' + row.stationkeepingDrawKg +
       ' kg = ' + row.stationkeepingShortfallKg + ' kg';
+    const { thruster } = row;
+    values.thrusterPower.textContent = '½ × ' + row.stationkeepingDrawKg + ' kg × (' + timeline.stationkeepingExhaustSpeed +
+      ' m/s)² ÷ (' + thrusterEfficiency + ' × ' + modeledYearSeconds + ' s × 1000 W/kW) = ' + thruster.terminalKW + ' kW';
+    values.thrusterTarget.textContent = thruster.terminalKW + ' kW × ' + timeline.thrusterSpecificMass +
+      ' kg/kW = ' + thruster.targetKg + ' kg';
+    values.thrusterReserve.textContent = 'min(' + (afterTransmitterKg - row.stationkeepingDrawKg) + ' kg, max(0, ' +
+      thruster.targetKg + ' kg − ' + thruster.openingKg + ' kg)) = ' + thruster.reservedKg + ' kg';
+    values.thrusterInstalled.textContent = thruster.openingKg + ' kg + ' + thruster.reservedKg + ' kg = ' + thruster.installedKg + ' kg';
+    values.thrusterGap.textContent = 'max(0, ' + thruster.targetKg + ' kg − ' + thruster.installedKg +
+      ' kg) = ' + thruster.unfundedKg + ' kg';
     const delivery = { delivered: row.deliveredKg, replacement: row.replacementKg, plant: row.newPlantKg,
-      transmitter: row.newTransmitterKg, stationkeeping: row.stationkeepingDrawKg, support: row.supportKg, expansion: row.expansionKg };
+      transmitter: row.newTransmitterKg, stationkeeping: row.stationkeepingDrawKg, thruster: thruster.reservedKg, support: row.supportKg, expansion: row.expansionKg };
     values.support.textContent = row.expansionPackageKg + ' kg × ' + timeline.busPercent + '% = ' + row.supportKg + ' kg';
     values.expansion.textContent = row.expansionPackageKg + ' kg − ' + row.supportKg + ' kg = ' + row.expansionKg + ' kg';
     values.deliveryBalance.textContent = deliveryBalance(delivery);
@@ -174,7 +188,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
     values.active.textContent = activeExpression + ' = ' + row.activeArea + ' m²';
     drawFilm(retiredFilm, { retired: row.replacementNeedKg, recovered: row.recoveredKg, residue: row.unrecoveredKg },
       'retired', ['recovered', 'residue']);
-    drawFilm(virginFilm, delivery, 'delivered', ['replacement', 'plant', 'transmitter', 'stationkeeping', 'support', 'expansion']);
+    drawFilm(virginFilm, delivery, 'delivered', ['replacement', 'plant', 'transmitter', 'stationkeeping', 'thruster', 'support', 'expansion']);
     showEnergy(row);
   }
 
@@ -194,11 +208,14 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
     stationkeeping.setAttribute('aria-valuetext', stationkeeping.value + ' metres per second per year');
     stationkeepingIspValue.textContent = stationkeepingIsp.value + ' s';
     stationkeepingIsp.setAttribute('aria-valuetext', stationkeepingIsp.value + ' seconds');
+    thrusterMassValue.textContent = thrusterMass.value + ' kg/kW input';
+    thrusterMass.setAttribute('aria-valuetext', thrusterMass.value + ' kilograms per terminal kilowatt');
     const options = {
       lossPercent: rate.valueAsNumber, operatingYears: horizon.valueAsNumber,
       recoveryPercent: recovery.valueAsNumber, plantCapitalKg: plantMass.valueAsNumber,
       transmitterSpecificMass: transmitter.valueAsNumber, busPercent: bus.valueAsNumber,
-      stationkeepingDeltaV: stationkeeping.valueAsNumber, stationkeepingIsp: stationkeepingIsp.valueAsNumber, ...swarm
+      stationkeepingDeltaV: stationkeeping.valueAsNumber, stationkeepingIsp: stationkeepingIsp.valueAsNumber,
+      thrusterSpecificMass: thrusterMass.valueAsNumber, ...swarm
     };
     const settings = getSettings();
     powerSettings = { ...swarm, intensityKWhPerKg: intensity.valueAsNumber };
@@ -244,6 +261,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       'Orbital recycling plant mass ' + timeline.plantCapitalKg + ' kg',
       'Orbital transmitter specific mass ' + timeline.transmitterSpecificMass + ' kg/kW',
       'Stationkeeping delta-v ' + timeline.stationkeepingDeltaV + ' m/s per year at Isp ' + timeline.stationkeepingIsp + ' s',
+      'Thruster specific mass ' + timeline.thrusterSpecificMass + ' kg/kW input',
       'Collector structural support ' + timeline.busPercent + '% of the expansion package',
       'Orbital recycling energy intensity ' + powerSettings.intensityKWhPerKg + ' kWh/kg recovered',
       'Swarm geometry ' + powerSettings.shellCount + ' shell(s), Mercury allocation ' + powerSettings.allocationPercent + '%',
@@ -262,13 +280,14 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       '- [NASA ideal rocket equation](' + rocketEquationSource + ')',
       '- [NASA NEXT propulsion efficiency and specific impulse](' + electricStationkeepingSource + ')',
       '- [JPL jet-power equation](' + jetEnergySource + ')',
+      '- [NASA NEXT thruster specific mass](' + thrusterMassSource + ')',
       ''
     ];
     downloadFile('collector-replacement-year-' + selectedYear + '.md', 'text/markdown;charset=utf-8', report.join('\n'));
   });
 
   for (const control of [horizon, rate, recovery, intensity, plantMass, transmitter]) control.addEventListener('input', render);
-  for (const control of [bus, stationkeeping, stationkeepingIsp]) control.addEventListener('input', () => {
+  for (const control of [bus, stationkeeping, stationkeepingIsp, thrusterMass]) control.addEventListener('input', () => {
     syncAddress();
     render();
   });
@@ -289,6 +308,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   return { render, shareParameters: () => ({
     'collector-support': bus.valueAsNumber === collectorBusRange.value ? undefined : bus.valueAsNumber,
     'stationkeeping-dv': stationkeeping.valueAsNumber === stationkeepingRange.value ? undefined : stationkeeping.valueAsNumber,
-    'stationkeeping-isp': stationkeepingIsp.valueAsNumber === electricStationkeepingIsp.value ? undefined : stationkeepingIsp.valueAsNumber
+    'stationkeeping-isp': stationkeepingIsp.valueAsNumber === electricStationkeepingIsp.value ? undefined : stationkeepingIsp.valueAsNumber,
+    'thruster-mass': thrusterMass.valueAsNumber === thrusterMassRange.value ? undefined : thrusterMass.valueAsNumber
   }) };
 }
