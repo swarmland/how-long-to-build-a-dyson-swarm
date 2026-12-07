@@ -2,6 +2,7 @@ import { simulate, defaults, assumptionDefaults, scenarioRanges } from './model.
 import { sensitivityPercent, sweepCompletion } from './sensitivity.js';
 import { monteCarloDefaults } from './monte-carlo.js';
 import { monteCarloPanel } from './monte-carlo-view.js';
+import { parameterGridPanel } from './parameter-grid-view.js';
 
 const scenarioDefaults = { ...defaults, ...assumptionDefaults };
 const settings = { ...scenarioDefaults };
@@ -29,7 +30,7 @@ let inspectedYear = /^\d+$/.test(yearParam ?? '') && Number.isSafeInteger(yearNu
 function syncAddress() {
   const url = new URL(location.href);
   const params = fromDisk ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
-  const parameters = { ...settings, ...monteCarlo.shareParameters(), year: inspectedYear, scale: scaleChoice.value };
+  const parameters = { ...settings, ...monteCarlo.shareParameters(), ...parameterGrid.shareParameters(), year: inspectedYear, scale: scaleChoice.value };
   const omitted = { ...scenarioDefaults, year: 0, scale: 'log', compare: 0, mc: 0,
     'mc-spread': monteCarloDefaults.uncertaintyPercent, 'mc-seed': monteCarloDefaults.seed };
   parameters.compare = Number(comparing);
@@ -439,8 +440,10 @@ function render() {
   if (annualResults.open) renderAnnualTable();
   if (sensitivity.open) renderSensitivity();
   monteCarlo.render();
+  parameterGrid.render();
   chart();
 }
 const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress, controlFields, downloadCsv);
+const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid'), query, () => settings, syncAddress, controlFields, downloadCsv);
 new ResizeObserver(chart).observe(canvas);
 render();

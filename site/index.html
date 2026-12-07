@@ -37,5 +37,29 @@
 <h3>Spearman driver ranking</h3><p>Positive values go with later or unreachable completion. Negative values go with earlier completion. A coefficient is unavailable when the input or outcome takes a single value.</p>
 <ol id="mc-drivers" class="mc-diagnostic-list" aria-label="Spearman driver ranking"></ol>
 <button id="mc-download-drivers" type="button">Download driver ranking (CSV)</button></details></details>
+<details id="parameter-grid"><summary>Two-input completion heatmap</summary>
+<p>Choose two Scenario A inputs to vary. The other five stay at their current values.</p>
+<form id="grid-form" novalidate>
+<div class="grid-options">
+<fieldset><legend>Horizontal axis</legend>
+<label>Input <select id="grid-x"></select></label>
+<label>Minimum <input id="grid-x-min" type="number" step="1" required></label>
+<label>Maximum <input id="grid-x-max" type="number" step="1" required></label>
+</fieldset>
+<fieldset><legend>Vertical axis</legend>
+<label>Input <select id="grid-y"></select></label>
+<label>Minimum <input id="grid-y-min" type="number" step="1" required></label>
+<label>Maximum <input id="grid-y-max" type="number" step="1" required></label>
+</fieldset>
+</div>
+<label class="inspect">Points per axis <input id="grid-points" type="number" step="1" required></label>
+<button type="submit">Apply sweep</button><p id="grid-error" role="alert"></p>
+</form>
+<p id="grid-status" role="status"></p>
+<div class="scroll" tabindex="0" role="region" aria-label="Scrollable completion heatmap">
+<table id="grid-table"><caption>Years to reach the collector target</caption><thead></thead><tbody></tbody></table>
+</div>
+<button id="grid-download" type="button">Download heatmap data (CSV)</button>
+</details>
 <details open><summary>Model and sources</summary><p>The target is the area of a sphere at the selected collector radius (4πr²). The default radius is Mercury’s orbital semimajor axis. It assumes ideal Sun-facing collectors with no overlap. Area alone does not establish a stable orbit or predict power delivered.</p><p>By default, harvesting starts at a hypothetical billion kilograms per year and grows exponentially until Mercury is exhausted. Launch efficiency is the fraction of harvested mass delivered as collector film. Default film density is 2,700 kg/m³. Support structures, energy budgets, fabrication delays and material composition are outside this model.</p><p>Mass and orbital distance come from the <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html">NASA Mercury Fact Sheet</a>. Film density uses the <a href="https://periodic-table.rsc.org/element/13/Aluminium">Royal Society of Chemistry value for aluminium</a>.</p></details>
 </main></body></html>
