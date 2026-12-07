@@ -1,3 +1,4 @@
+import { propellantProductionDemand } from '../site/propellant-production.js';
 import { refiningEnergyDemand } from '../site/refining-energy.js';
 import { mercuryLaunchAssistance } from '../site/mercury-launch-assistance.js';
 import { swarmPowerTransfer } from '../site/swarm-power-transfer.js';
@@ -1123,4 +1124,32 @@ test('refining energy applies an output-based terrestrial proxy to the capped an
   assert.equal(refiningEnergyDemand(annual[1].harvested, 50).refinedMass, refined);
   assert.throws(() => refiningEnergyDemand(100, 25, -1), RangeError);
   assert.throws(() => refiningEnergyDemand(100, 101), RangeError);
+});
+
+test('propellant production adds once to the energy budget on allocated propellant mass', () => {
+  assert.deepEqual(propellantProductionDemand(25), {
+    propellantMass: 25, intensityKWhPerKg: 55, intensityJPerKg: 198_000_000,
+    productionJ: 4_950_000_000, totalDemandJ: null
+  });
+  assert.equal(propellantProductionDemand(25, 55, 500).totalDemandJ, 4_950_000_500);
+  assert.equal(propellantProductionDemand(0, 55, 500).totalDemandJ, 500);
+  assert.equal(propellantProductionDemand(25, 0, 500).totalDemandJ, 500);
+
+  const scenario = { ...defaults, usableMass: 50 };
+  const { years } = simulate(scenario);
+  const options = { usableOrePercent: 50, recoveryPercent: 25, planeAngle: 12, specificImpulse: 2000 };
+  const budget = slagPropellantTimeline(scenario, options);
+  const { annual } = budget.years.at(-1);
+  const year = budget.depletionYear;
+  assert.ok(annual.propellant > 0);
+  const use = propellantProductionDemand(annual.propellant, 55, 0);
+  assert.equal(use.productionJ, annual.propellant * 198_000_000);
+  assert.ok(mercuryProcessPower(years, year, 0, use.totalDemandJ).shortfallJ > 0);
+  assert.equal(mercuryProcessPower(years, year, 0, 0).shortfallJ, 0);
+  const beforeAnyBurn = slagPropellantTimeline(scenario, { recoveryPercent: 100 });
+  assert.equal(propellantProductionDemand(beforeAnyBurn.years.at(-1).annual.propellant).productionJ, 0);
+
+  assert.throws(() => propellantProductionDemand(1, 201), RangeError);
+  assert.throws(() => propellantProductionDemand(-1), RangeError);
+  assert.throws(() => propellantProductionDemand(1, 55, -1), RangeError);
 });

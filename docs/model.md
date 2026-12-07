@@ -238,3 +238,11 @@ The illustrative refining default is **22.85 kWh/kg of refined equivalent**, or 
 For an annual raw harvest M and usable ore fraction f, refining energy is **M × f × intensity × 3.6 × 10⁶ J/kWh**. The annual power comparison uses mining plus refining plus delivery joules once both independently entered process intensities are present. The refining term can still be inspected without those inputs. Refining demand does not change the mass or area trajectory.
 
 The offline slider ranges from 0 to 100 kWh/kg refined equivalent in steps of 0.01. URLs and version 1 snapshots preserve the chosen value. Earlier links and snapshots use the cited default.
+
+## Energy to produce modeled propellant
+
+The propellant production diagnostic counts the selected year’s actual consumed propellant in the slag-limited refining scenario. With annual consumed mass mₚ and intensity C in kWh/kg, its energy is **mₚ × C × 3.6 × 10⁶ J/kWh**. Zero consumption or zero intensity gives zero production energy.
+
+The default **55 kWh/kg** is a terrestrial energy scale taken from the 2022 system-status hydrogen figure in the [U.S. DOE PEM electrolysis targets](https://www.energy.gov/cmei/fuels/technical-targets-proton-exchange-membrane-electrolysis). It is an illustrative proxy with no assumed Mercury process, product identity or feedstock. The user can vary the intensity independently of the mass recovery assumption.
+
+The output is readable even with missing mining or delivery energy inputs. With a complete demand estimate, it enters the annual power comparison once, in addition to mining, refining and delivery. This energy estimate does not feed back into the slag allocation or the material trajectory.
