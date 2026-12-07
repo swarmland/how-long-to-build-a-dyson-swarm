@@ -15,6 +15,12 @@ function sphereArea(radius) {
 }
 export const targetArea = sphereArea(assumptionDefaults.radius);
 export const defaults = { doubling: 10, efficiency: 60, thickness: 100 };
+export const scenarioRanges = {
+  doubling: { min: 1, max: 50 },
+  efficiency: { min: 0, max: 100 },
+  thickness: { min: 1, max: 5000 },
+  ...physicalAssumptions
+};
 
 export function simulate({
   doubling, efficiency, thickness,
@@ -23,9 +29,10 @@ export function simulate({
   density = assumptionDefaults.density,
   radius = assumptionDefaults.radius
 } = defaults) {
-  if (!Number.isInteger(doubling) || doubling < 1 || doubling > 50 ||
-      !Number.isFinite(efficiency) || efficiency < 0 || efficiency > 100 ||
-      !Number.isFinite(thickness) || thickness < 1 || thickness > 5000) {
+  const { doubling: doublingRange, efficiency: efficiencyRange, thickness: thicknessRange } = scenarioRanges;
+  if (!Number.isInteger(doubling) || doubling < doublingRange.min || doubling > doublingRange.max ||
+      !Number.isFinite(efficiency) || efficiency < efficiencyRange.min || efficiency > efficiencyRange.max ||
+      !Number.isFinite(thickness) || thickness < thicknessRange.min || thickness > thicknessRange.max) {
     throw new RangeError('Scenario outside supported slider ranges');
   }
   const assumptions = { seedRate, usableMass, density, radius };

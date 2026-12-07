@@ -21,3 +21,9 @@ Open **Edit Scenario B** to choose an independent set of assumptions. Both curve
 Armstrong and Sandberg estimate a sphere area of 4.21 × 10²² m² at Mercury’s orbit. Allocating half of Mercury’s mass to reflective surfaces gives about 3.92 kg per square metre. Their 0.5 mm figure is an equivalent uniform iron thickness for that material budget. [Armstrong and Sandberg (2013), section 4.1](https://doi.org/10.1016/j.actaastro.2013.04.002)
 
 To compare that budget with this simulator’s aluminium film, divide 3.92 kg/m² by 2,700 kg/m³ and round to the nearest selectable thickness, 1,452 μm. Set delivery to 50% to allocate the same mass fraction to collectors. At depletion the simulator covers 99.904% of its target area. The small difference from full coverage reflects the rounded reference values and the simulator’s adopted planetary constants. This comparison checks geometry and material accounting. The paper models the construction timeline separately using energy feedback.
+
+## Completion-year sensitivity
+
+The sweep changes one input at a time around Scenario A. It tests 20% below and above the current value, rounds the step to the nearest whole control unit with a minimum of one unit, and clips each endpoint to the control's bounds. At a bound, one endpoint may equal the starting value.
+
+For a reachable baseline, inputs with an unreachable endpoint come first. Within each group the largest absolute completion-year change ranks first. For an unreachable baseline, inputs that reach the target at an endpoint come first, ordered by their earliest reachable year. Ties use control order. Unreachable endpoints have no completion year or year difference.
