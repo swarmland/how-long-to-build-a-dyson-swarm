@@ -1,3 +1,4 @@
+import { defaultAssistedLaunchPercent, launchWorkSource, mercuryLaunchAssistance } from './mercury-launch-assistance.js';
 import { swarmPowerTransfer, swarmTransferDefaults, swarmTransferSource } from './swarm-power-transfer.js';
 import { mercuryProcessPower, petawatt, projectedSolarAreaSource } from './mercury-power.js';
 import { slagPropellantTimeline } from './slag-propellant.js';
@@ -60,6 +61,13 @@ export const equationLabels = {
   mercuryDemand: 'Annual mining and delivery demand',
   mercuryEnergyShortfall: 'Annual energy shortfall',
   mercuryFlowShare: 'Share of planned flow supported',
+  launchStackMass: 'Planned surface-to-orbit handoff mass',
+  launchEscapeSpeed: 'Start-of-year Mercury surface escape speed',
+  launchDownstreamPropellant: 'Annual downstream heliocentric propellant',
+  launchLocalPropellant: 'Annual local rocket propellant',
+  launchPropellantSaved: 'Annual local rocket propellant saved',
+  launchIdealWork: 'Ideal annual assisted launch work',
+  launchAveragePower: 'Average ideal assisted launch power',
   specificTransferEnergy: 'Signed specific orbital energy change',
   deliveredTransferEnergy: 'Orbital energy change for cumulative delivered film',
   absorbedHeat: 'PV absorbed heat flux',
@@ -81,7 +89,7 @@ export const equationLabels = {
 
 export function equationAudit(settings, year, pvCoefficient = photovoltaicThermalDefaults.coefficientPercentPerK,
   shellCount = shellCountRange.value, planeAngle = planeChangeAngleRange.value, specificImpulse = specificImpulseRange.value,
-  slagBudget = slagPropellantTimeline(settings, { planeAngle, specificImpulse }), powerBudget) {
+  slagBudget = slagPropellantTimeline(settings, { planeAngle, specificImpulse }), powerBudget, launchAssistance) {
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model, sample, potential, coverageFraction } = auditAtYear(scenario, year);
   const { doubling, growth, initialRate, massLimit, usableMass, deliveryFraction,
@@ -102,12 +110,19 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   const slagRatio = slagBudget.maneuver.propellantDryRatio;
   const slagRecovery = slagBudget.recoveryPercent;
   const oreFraction = slagBudget.usableOrePercent;
-  const modeledYears = powerBudget?.swarm ? null : simulate(scenario).years;
+  const modeledYears = powerBudget?.swarm && launchAssistance ? null : simulate(scenario).years;
   const power = powerBudget ?? mercuryProcessPower(modeledYears, year);
   const swarm = powerBudget?.swarm ?? {
     ...swarmPowerTransfer(modeledYears, year, scenario.radius, shellCount), ...swarmTransferDefaults
   };
   const beamPW = power.beamedPowerW / petawatt;
+  const launch = launchAssistance ?? {
+    ...mercuryLaunchAssistance(modeledYears, year, {
+      annualFilmMass: year === 0 ? 0 : (sample.harvested - modeledYears[year - 1].harvested) * deliveryFraction,
+      radius: scenario.radius, planeAngle, specificImpulse
+    }),
+    assistedPercent: defaultAssistedLaunchPercent
+  };
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -193,6 +208,28 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       power.demandJ === 0 ? 'No process demand in this interval' : `min(1, ${power.availableJ} J ÷ ${power.demandJ} J)`,
       String(power.supportedFraction)
     ],
+    launchStackMass: [
+      `${launch.dryMass} kg planned film + ${launch.downstreamPropellant} kg downstream propellant`,
+      `${launch.wetStackMass} kg`
+    ],
+    launchEscapeSpeed: [`Surface escape speed at year ${Math.max(0, year - 1)}`, `${launch.escapeSpeed} m/s`],
+    launchDownstreamPropellant: [
+      `${launch.dryMass} kg × expm1(${heliocentricDeltaV} m/s ÷ ${propellant.exhaustSpeed} m/s)`,
+      `${launch.downstreamPropellant} kg`
+    ],
+    launchLocalPropellant: [
+      `${launch.wetStackMass} kg × (1 − ${launch.assistedPercent}%) × expm1(${launch.escapeSpeed} m/s ÷ ${propellant.exhaustSpeed} m/s)`,
+      `${launch.localRocketPropellant} kg`
+    ],
+    launchPropellantSaved: [
+      `${launch.assistedMass} kg × expm1(${launch.escapeSpeed} m/s ÷ ${propellant.exhaustSpeed} m/s)`,
+      `${launch.propellantSaved} kg`
+    ],
+    launchIdealWork: [`½ × ${launch.assistedMass} kg × (${launch.escapeSpeed} m/s)²`, `${launch.idealWorkJ} J`],
+    launchAveragePower: [
+      launch.seconds === 0 ? 'No elapsed interval' : `${launch.idealWorkJ} J ÷ ${launch.seconds} s`,
+      `${launch.averagePowerW} W`
+    ],
     specificTransferEnergy: [
       `${nominalSolarMassParameter} m³/s² × (${arrivalRadius} m − ${departureRadius} m) ÷ (2 × ${departureRadius} m × ${arrivalRadius} m)`,
       `${specificEnergyChange} J/kg`
@@ -237,10 +274,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -258,7 +295,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['Recoverable slag fraction', slagRecovery, '%'],
     ['Received beamed power', beamPW, 'PW'],
     ['Share of swarm power sent', swarm.allocationPercent, '%'],
-    ['End-to-end transfer efficiency', swarm.efficiencyPercent, '%']
+    ['End-to-end transfer efficiency', swarm.efficiencyPercent, '%'],
+    ['Mass-driver launch fraction', launch.assistedPercent, '%']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -289,6 +327,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA space-based solar power study](${swarmTransferSource}) for separating collection, conversion, transmission and delivery.`,
     `- [NASA projected solar input](${projectedSolarAreaSource}) for irradiance times the remnant disk area normal to sunlight.`,
     `- [MESSENGER feedstock proxy](${usableOreSource}) for the illustrative ore fraction. Slag recovery is a hypothetical scenario input.`,
+    `- [Kinetic-energy equation](${launchWorkSource}) for the ideal electrical lower bound on assisted Mercury ascent.`,
     `- [NASA Glenn ideal rocket equation](${rocketEquationSource}) and [NIST standard gravity](${standardGravitySource}) for the heliocentric propellant calculation.`,
     'The cumulative delivered film is the dry-mass equivalent. Surface escape, tanks, engines and trajectory losses are outside this ideal estimate.',
     `- [JPL plane-change equation 7-99](${planeChangeSource}) for a single equal-speed circular-orbit maneuver.`,

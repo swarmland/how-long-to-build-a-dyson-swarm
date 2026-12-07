@@ -121,13 +121,15 @@ function canonicalState(value) {
   const hasBeamedPower = Object.hasOwn(rawFlow, 'beamedPowerPW');
   const hasSwarmShare = Object.hasOwn(rawFlow, 'swarmShare');
   const hasSwarmEfficiency = Object.hasOwn(rawFlow, 'swarmEfficiency');
+  const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
   const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg',
     ...(hasShellCount ? ['shellCount'] : []),
     ...(hasOreFraction ? ['oreFraction'] : []),
     ...(hasSlagRecovery ? ['slagRecovery'] : []),
     ...(hasBeamedPower ? ['beamedPowerPW'] : []),
     ...(hasSwarmShare ? ['swarmShare'] : []),
-    ...(hasSwarmEfficiency ? ['swarmEfficiency'] : [])], 'Flow settings');
+    ...(hasSwarmEfficiency ? ['swarmEfficiency'] : []),
+    ...(hasAssistedLaunch ? ['assistedLaunchPercent'] : [])], 'Flow settings');
 
   return {
     scenarioA: a,
@@ -167,6 +169,7 @@ function canonicalState(value) {
         beamedPowerRange.max, 'Received beamed power') } : {}),
       ...(hasSwarmShare ? { swarmShare: integer(flow.swarmShare, 0, 100, 'Swarm power share') } : {}),
       ...(hasSwarmEfficiency ? { swarmEfficiency: integer(flow.swarmEfficiency, 0, 100, 'Swarm transfer efficiency') } : {}),
+      ...(hasAssistedLaunch ? { assistedLaunchPercent: integer(flow.assistedLaunchPercent, 0, 100, 'Assisted launch fraction') } : {}),
       miningJoulesPerKg: energy(flow.miningJoulesPerKg, 'Mining intensity'),
       deliveryJoulesPerKg: energy(flow.deliveryJoulesPerKg, 'Delivery intensity')
     }
