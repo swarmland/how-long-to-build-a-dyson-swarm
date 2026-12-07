@@ -1,0 +1,13 @@
+# Public simulator release candidate
+
+The next milestone is a public, documented release of the Mercury swarm simulator. This candidate packages the static files checked by CI. Its COMMIT file identifies the source revision.
+
+## Verify and run locally
+
+Extract the ZIP into an empty directory. In that directory run `sha256sum -c SHA256SUMS` (Linux) or `shasum -a 256 -c SHA256SUMS` (macOS). Start `python3 -m http.server 8000 --bind 127.0.0.1` and open http://localhost:8000/. The app uses local files and requires no account.
+
+The default build reaches its area target in model year 403. Open `/?doubling=20&efficiency=30&thickness=200` to reproduce year 826. Under “Year-by-year results”, download the CSV to inspect the annual mass and area values. Sources and assumptions are in “Model and sources”.
+
+## Next milestone acceptance
+
+After the chart milestone merges, build a candidate from the accepted commit and publish its verified files at a stable HTTPS address. From a fresh, signed-out browser, verify the default chart and the 826-year scenario, change each slider and download the annual data. Check the served file hashes against the release manifest. Record the public URL, source commit and verification results in the project. The CI artifact is the staging deliverable. Public release acceptance requires the live URL checks.

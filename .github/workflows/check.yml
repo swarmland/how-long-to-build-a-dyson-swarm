@@ -19,3 +19,23 @@ jobs:
         with:
           name: slider-demo
           path: test-results/*.webm
+      - name: Verify extracted release candidate
+        run: |
+          python3 scripts/package-release.py
+          bundle="release/mercury-swarm-${GITHUB_SHA}.zip"
+          cp "$bundle" "$RUNNER_TEMP/first-build.zip"
+          python3 scripts/package-release.py
+          cmp "$bundle" "$RUNNER_TEMP/first-build.zip"
+          mkdir -p "$RUNNER_TEMP/preview/swarm"
+          unzip -q "$bundle" -d "$RUNNER_TEMP/preview/swarm"
+          (cd "$RUNNER_TEMP/preview/swarm" && sha256sum -c SHA256SUMS && test "$(cat COMMIT)" = "$GITHUB_SHA")
+          python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/preview" &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          curl --retry 8 --retry-connrefused --fail --silent http://127.0.0.1:8000/swarm/ >/dev/null
+          node tests/release-smoke.js http://127.0.0.1:8000/swarm/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mercury-swarm-${{ github.sha }}
+          path: release/*.zip
+          if-no-files-found: error
