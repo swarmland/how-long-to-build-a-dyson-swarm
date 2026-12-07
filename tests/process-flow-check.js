@@ -87,6 +87,7 @@ export async function checkProcessFlows(page, address) {
   const audit = panel.locator('#equation-audit');
   await audit.locator('summary').click();
   const result = key => audit.locator('[data-equation-result="' + key + '"]');
+  await result('mercuryEnergyShortfall').filter({ hasText: / J/ }).waitFor({ state: 'visible' });
   const demand = await quantity(energy, 'total', 'J');
   const solarEnergy = 5.356723950164589e24;
   close(parseFloat(await result('mercuryEnergyShortfall').textContent()), demand - solarEnergy);
