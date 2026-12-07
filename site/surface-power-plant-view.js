@@ -1,15 +1,16 @@
+import { launcherCapitalRange, launcherCapitalSource, launcherCapitalTimeline } from './launcher-capital.js';
 import { renderSankey } from './sankey.js';
 import { surfacePlantMassRange, surfacePlantSource, surfacePowerPlantTimeline } from './surface-power-plant.js';
 
-const layers = [['harvested'], ['refined', 'slag'], ['capital', 'plant', 'delivered', 'undelivered']];
+const layers = [['harvested'], ['refined', 'slag'], ['capital', 'plant', 'launcher', 'delivered', 'undelivered']];
 const links = [
   ['harvested', 'refined'], ['harvested', 'slag'],
-  ['refined', 'capital'], ['refined', 'plant'], ['refined', 'delivered'], ['refined', 'undelivered']
+  ['refined', 'capital'], ['refined', 'plant'], ['refined', 'launcher'], ['refined', 'delivered'], ['refined', 'undelivered']
 ];
 
 export function surfacePowerPlantPanel(panel, query, changed) {
-  const slider = panel.querySelector('input');
-  const label = panel.querySelector('output');
+  const slider = panel.querySelector('#surface-plant-specific-mass');
+  const label = panel.querySelector('#surface-plant-value');
   const status = panel.querySelector('#surface-plant-status');
   const diagram = panel.querySelector('svg');
   const massFields = [...panel.querySelectorAll('[data-plant-mass]')];
@@ -26,13 +27,35 @@ export function surfacePowerPlantPanel(panel, query, changed) {
   panel.querySelector('#surface-plant-source').href = surfacePlantSource;
   slider.addEventListener('input', changed);
 
+  const launcherSlider = panel.querySelector('#launcher-capital-mass');
+  const launcherLabel = panel.querySelector('#launcher-capital-value');
+  const launcherStatus = panel.querySelector('#launcher-capital-status');
+  const launcherFields = [
+    ['target', panel.querySelector('#launcher-capital-required')],
+    ['installedMass', panel.querySelector('#launcher-capital-installed')],
+    ['unmetMass', panel.querySelector('#launcher-capital-gap')]
+  ];
+  const savedLauncherMass = query.get('launcher-capital-mass');
+  const parsedLauncherMass = Number(savedLauncherMass);
+  const launcherRange = launcherCapitalRange;
+  const launcherValue = savedLauncherMass?.trim() && Number.isInteger(parsedLauncherMass) &&
+    parsedLauncherMass >= launcherRange.min && parsedLauncherMass <= launcherRange.max && parsedLauncherMass % 1000 === 0
+    ? parsedLauncherMass : launcherRange.value;
+  Object.assign(launcherSlider, { min: launcherRange.min, max: launcherRange.max, value: launcherValue });
+  panel.querySelector('#launcher-capital-source').href = launcherCapitalSource;
+  launcherSlider.addEventListener('input', changed);
+  const kilograms = new Intl.NumberFormat('en-US');
+
   let previousFactory;
   let previousAnnual;
   let previousSlag;
   let previousOptions;
   let timeline;
+  let previousPowerTimeline;
+  let previousLauncherKey;
+  let launcherTimeline;
 
-  function render(year, factory, annual, slag, demandOptions) {
+  function render(year, factory, annual, slag, demandOptions, assistedPercent) {
     const specificMass = slider.valueAsNumber;
     const options = { ...demandOptions, specificMass };
     const key = JSON.stringify(options);
@@ -52,14 +75,41 @@ export function surfacePowerPlantPanel(panel, query, changed) {
     }
     status.textContent = row.averageKW === null ? 'Annual demand is unavailable. Enter valid mining and delivery intensities.' :
       row.unmetMass > 0 ? 'Refined material falls short of the required plant mass.' : 'Installed plant mass meets the selected year’s demand.';
-    renderSankey(diagram, row.annual, layers, links);
-    for (const element of massFields) element.textContent = row.annual[element.dataset.plantMass].toExponential() + ' kg';
-    return { row, specificMass };
+    const capitalMass = launcherSlider.valueAsNumber;
+    const launcherKey = capitalMass + '/' + assistedPercent;
+    if (previousPowerTimeline !== timeline || previousLauncherKey !== launcherKey) {
+      launcherTimeline = launcherCapitalTimeline(timeline, annual, { assistedPercent, capitalMass });
+      previousPowerTimeline = timeline;
+      previousLauncherKey = launcherKey;
+    }
+    const launcher = launcherTimeline.years[year];
+    launcherLabel.textContent = kilograms.format(capitalMass) + ' kg';
+    launcherSlider.setAttribute('aria-valuetext', kilograms.format(capitalMass) + ' kilograms');
+    for (const [field, element] of launcherFields) element.textContent = kilograms.format(launcher[field]) + ' kg';
+    if (assistedPercent === 0) {
+      launcherStatus.textContent = 'Launch assistance is off.';
+    } else if (capitalMass === 0) {
+      launcherStatus.textContent = 'Launcher capital mass is set to zero.';
+    } else if (launcher.target === 0) {
+      launcherStatus.textContent = 'The capital target starts with the first planned dispatch.';
+    } else if (launcher.unmetMass > 0) {
+      launcherStatus.textContent = 'Refined material falls short of the launcher capital target.';
+    } else {
+      launcherStatus.textContent = 'The launcher capital target is funded.';
+    }
+
+    renderSankey(diagram, launcher.annual, layers, links);
+    for (const element of massFields) element.textContent = launcher.annual[element.dataset.plantMass].toExponential() + ' kg';
+    return { row, specificMass, launcherBudget: { row: launcher, capitalMass } };
   }
 
   function specificMass() {
     return slider.valueAsNumber === defaultMass ? undefined : slider.valueAsNumber;
   }
 
-  return { render, specificMass };
+  function launcherMass() {
+    return launcherSlider.valueAsNumber === launcherRange.value ? undefined : launcherSlider.valueAsNumber;
+  }
+
+  return { render, specificMass, launcherMass };
 }

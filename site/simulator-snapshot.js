@@ -1,3 +1,4 @@
+import { launcherCapitalRange } from './launcher-capital.js';
 import { surfacePlantMassRange } from './surface-power-plant.js';
 import { factoryCapitalRange } from './factory-capital.js';
 import { propellantProductionRange } from './propellant-production.js';
@@ -128,6 +129,7 @@ function canonicalState(value) {
   const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
   const hasRefiningIntensity = Object.hasOwn(rawFlow, 'refiningIntensity');
   const hasPropellantProductionIntensity = Object.hasOwn(rawFlow, 'propellantProductionIntensity');
+  const hasLauncherCapitalMass = Object.hasOwn(rawFlow, 'launcherCapitalMass');
   const hasSurfacePlantMass = Object.hasOwn(rawFlow, 'surfacePlantMass');
   const hasCapitalRatio = Object.hasOwn(rawFlow, 'capitalRatio');
   const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg',
@@ -141,7 +143,11 @@ function canonicalState(value) {
     ...(hasRefiningIntensity ? ['refiningIntensity'] : []),
     ...(hasPropellantProductionIntensity ? ['propellantProductionIntensity'] : []),
     ...(hasCapitalRatio ? ['capitalRatio'] : []),
-    ...(hasSurfacePlantMass ? ['surfacePlantMass'] : [])], 'Flow settings');
+    ...(hasSurfacePlantMass ? ['surfacePlantMass'] : []),
+    ...(hasLauncherCapitalMass ? ['launcherCapitalMass'] : [])], 'Flow settings');
+  if (hasLauncherCapitalMass && (flow.launcherCapitalMass % 1000 !== 0)) {
+    throw new RangeError('Use launcher capital mass in 1,000 kg increments.');
+  }
   if (hasCapitalRatio && (!Number.isFinite(flow.capitalRatio) || flow.capitalRatio < factoryCapitalRange.min ||
       flow.capitalRatio > factoryCapitalRange.max || Number(flow.capitalRatio.toFixed(2)) !== flow.capitalRatio)) {
     throw new RangeError('Factory capital ratio must be a supported hundredth of kg per kg/year.');
@@ -195,6 +201,8 @@ function canonicalState(value) {
       ...(hasPropellantProductionIntensity ? { propellantProductionIntensity: integer(flow.propellantProductionIntensity,
         propellantProductionRange.min, propellantProductionRange.max, 'Propellant production intensity') } : {}),
       ...(hasCapitalRatio ? { capitalRatio: flow.capitalRatio } : {}),
+      ...(hasLauncherCapitalMass ? { launcherCapitalMass: integer(flow.launcherCapitalMass,
+        launcherCapitalRange.min, launcherCapitalRange.max, 'Launcher capital mass') } : {}),
       ...(hasSurfacePlantMass ? { surfacePlantMass: integer(flow.surfacePlantMass,
         surfacePlantMassRange.min, surfacePlantMassRange.max, 'Surface power plant specific mass') } : {}),
       miningJoulesPerKg: energy(flow.miningJoulesPerKg, 'Mining intensity'),

@@ -127,13 +127,13 @@ export async function checkOreRefining(page, address) {
   }
   const plant = panel.locator('#surface-plant');
   const specific = plant.getByRole('slider', { name: 'Surface power plant specific mass' });
-  const plantGraph = plant.getByRole('img', { name: 'Selected-year refining and surface power plant mass flows' });
+  const plantGraph = plant.getByRole('img', { name: 'Selected-year refining and equipment mass flows' });
   const plantValue = async key => parseFloat(await plant.locator('[data-plant-mass="' + key + '"]').textContent());
   const plantField = key => plant.locator('#surface-plant-' + key);
   const mining = page.locator('#flow-mining');
   const delivery = page.locator('#flow-delivery');
   assert.equal(await specific.inputValue(), '150');
-  assert.match(await plant.getByRole('link').getAttribute('href'), /^https:\/\/www\.nasa\.gov\//);
+  assert.match(await plant.getByRole('link', { name: 'NASA conceptual surface power requirements' }).getAttribute('href'), /^https:\/\/www\.nasa\.gov\//);
   await mining.fill('');
   assert.equal(await plantField('required').textContent(), 'Unavailable');
   assert.equal(await result('surfacePlantPower').textContent(), 'Unavailable');
@@ -176,6 +176,51 @@ export async function checkOreRefining(page, address) {
   for (const key of ['surfacePlantPower', 'surfacePlantRequired', 'surfacePlantReserved',
     'surfacePlantInstalled', 'surfacePlantGap', 'surfacePlantPartition', 'surfacePlantCumulative']) {
     assert.ok(plantReport.includes(await result(key).locator('..').textContent()));
+  }
+
+  const launcher = plant.locator('#launcher-capital');
+  const launcherMass = launcher.getByRole('slider', { name: 'Mass-driver capital mass' });
+  const assistance = page.locator('#mass-driver-share');
+  const launcherField = async key => Number((await launcher.locator('#launcher-capital-' + key).textContent())
+    .replaceAll(',', '').split(' ')[0]);
+  assert.equal(await launcherMass.inputValue(), '250000');
+  assert.match(await launcher.getByRole('link').getAttribute('href'), /19790024054.*page=225/);
+  await mining.fill('100000');
+  await rate.fill('1');
+  assert.equal(await plantValue('launcher'), 0);
+  assert.match(await launcher.locator('#launcher-capital-status').textContent(), /assistance is off/);
+  const noLauncher = await plantValue('delivered');
+  await assistance.fill('50');
+  close(await launcherField('installed'), 250000);
+  close(await plantValue('launcher'), 250000);
+  close(await plantValue('delivered'), noLauncher - 150000);
+  assert.equal(await plantGraph.locator('path').count(), 7);
+
+  await launcherMass.press('Home');
+  assert.equal(await launcherMass.inputValue(), '0');
+  assert.equal(await plantValue('launcher'), 0);
+  assert.equal(await plantValue('delivered'), noLauncher);
+  assert.equal(await plantGraph.locator('path[data-flow="launcher"]').count(), 0);
+
+  await launcherMass.press('End');
+  assert.equal(await launcherMass.inputValue(), '10000000');
+  const spent = await plantValue('launcher');
+  close(spent, await plantValue('refined') - await plantValue('capital') - await plantValue('plant'));
+  assert.ok(await launcherField('gap') > 0);
+  assert.equal(await plantValue('delivered'), 0);
+  close(spent + await plantValue('capital') + await plantValue('plant') +
+    await plantValue('slag'), await plantValue('harvested'));
+  close(parseFloat(await result('launcherCapitalReserved').textContent()), spent);
+  assert.equal(await page.locator('#flow-year-number').inputValue(), '1');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const launcherEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const launcherReport = await readFile(await (await launcherEvent).path(), 'utf8');
+  assert.ok(launcherReport.includes('Mass-driver capital mass | 10000000 | kg'));
+  assert.match(launcherReport, /NASA launcher capital mass proxy/);
+  for (const key of ['launcherCapitalTarget', 'launcherCapitalReserved', 'launcherCapitalInstalled',
+    'launcherCapitalGap', 'launcherCapitalPartition', 'launcherCapitalCumulative']) {
+    assert.ok(launcherReport.includes(await result(key).locator('..').textContent()));
   }
 
 }

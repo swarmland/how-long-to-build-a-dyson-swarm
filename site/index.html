@@ -123,6 +123,7 @@
 <p>Ideal launch work uses the kinetic energy at the start-of-year Mercury escape speed. <a id="launch-work-source">Kinetic-energy equation</a></p>
 <p>Refining energy applies to the annual aluminium-equivalent output. <a id="refining-audit-source">U.S. DOE terrestrial process-energy proxy</a></p>
 <p>Propellant production uses the selected year’s allocated consumed mass. <a id="propellant-production-audit-source">U.S. DOE hydrogen system-status proxy</a></p>
+<p>Launcher equipment is funded after factory equipment and surface power plants. <a id="launcher-capital-audit-source">NASA conceptual launcher capital mass</a></p>
 <p>Surface plant mass uses average annual process power and the refined material left after factory equipment. <a id="surface-plant-audit-source">NASA surface plant mass proxy</a></p>
 <p>Factory capital reserves come from this year’s refined output and add to previously installed equipment. <a id="factory-capital-audit-source">NASA factory capital proxy</a></p>
 <dl aria-label="Substituted simulator equations"></dl>
@@ -295,13 +296,26 @@
 <div><dt>Installed plant mass</dt><dd id="surface-plant-installed"></dd></div>
 <div><dt>Unfunded plant mass</dt><dd id="surface-plant-gap"></dd></div>
 </dl>
-<svg viewBox="0 0 462 196" role="img" aria-label="Selected-year refining and surface power plant mass flows"></svg>
+<section id="launcher-capital" aria-labelledby="launcher-capital-title">
+<h4 id="launcher-capital-title">Mass-driver capital</h4>
+<label>Mass-driver capital mass <input id="launcher-capital-mass" type="range" step="1000" aria-describedby="launcher-capital-value launcher-capital-method"></label>
+<output id="launcher-capital-value" for="launcher-capital-mass"></output>
+<p id="launcher-capital-method">The one-time cost starts with the first planned dispatch when launch assistance is enabled. Refined material left after factory and power equipment pays for the launcher. <a id="launcher-capital-source">NASA conceptual launcher mass, Table 3</a></p>
+<p id="launcher-capital-status" aria-live="polite"></p>
+<dl class="orbital-readout">
+<div><dt>Required launcher mass</dt><dd id="launcher-capital-required"></dd></div>
+<div><dt>Installed launcher mass</dt><dd id="launcher-capital-installed"></dd></div>
+<div><dt>Unfunded launcher mass</dt><dd id="launcher-capital-gap"></dd></div>
+</dl>
+</section>
+<svg viewBox="0 0 462 206" role="img" aria-label="Selected-year refining and equipment mass flows"></svg>
 <dl class="flow-values">
 <div><dt data-node="harvested">Raw harvested ore</dt><dd data-plant-mass="harvested"></dd></div>
 <div><dt data-node="refined">Refined material</dt><dd data-plant-mass="refined"></dd></div>
 <div><dt data-node="slag">Refining slag</dt><dd data-plant-mass="slag"></dd></div>
 <div><dt data-node="capital">New factory equipment</dt><dd data-plant-mass="capital"></dd></div>
 <div><dt data-node="plant">New surface power plant</dt><dd data-plant-mass="plant"></dd></div>
+<div><dt data-node="launcher">New mass-driver equipment</dt><dd data-plant-mass="launcher"></dd></div>
 <div><dt data-node="delivered">Delivered film</dt><dd data-plant-mass="delivered"></dd></div>
 <div><dt data-node="undelivered">Undelivered refined material</dt><dd data-plant-mass="undelivered"></dd></div>
 </dl>
