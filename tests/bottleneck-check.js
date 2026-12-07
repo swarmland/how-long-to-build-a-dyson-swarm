@@ -9,6 +9,7 @@ export async function checkBottlenecks(page, address) {
   await panel.getByText('Yearly material bottlenecks', { exact: true }).click();
   const chart = panel.getByRole('img');
   const milestones = panel.getByRole('table', { name: 'Scenario A coverage and depletion milestones' });
+  await milestones.getByRole('cell').first().waitFor({ state: 'visible' });
   const years = () => milestones.getByRole('cell').allTextContents();
   const year = panel.getByRole('spinbutton', { name: 'Inspect bottleneck year' });
   const readout = panel.locator('#bottleneck-readout');
