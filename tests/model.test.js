@@ -1,3 +1,4 @@
+import { mercurySurfaceEscape } from '../site/mercury-escape.js';
 import { shellShading } from '../site/shell-shading.js';
 import { circularReleaseBeta, criticalArealMass, radiationPressure } from '../site/radiation-pressure.js';
 import { collectorFilmMassPerArea } from '../site/model.js';
@@ -850,4 +851,35 @@ test('independent opaque shells intercept direct sunlight without exceeding the 
   assert.throws(() => shellShading(radius, areaTarget, 0), RangeError);
   assert.throws(() => shellShading(radius, areaTarget, 2.5), RangeError);
   assert.throws(() => shellShading(radius, areaTarget, 65), RangeError);
+});
+
+test('Mercury surface escape energy falls with whole-planet remnant mass', () => {
+  const initial = mercurySurfaceEscape(0);
+  assert.equal(initial.remainingMercury, mercuryMass);
+  assert.equal(initial.radius, 2439700);
+  assert.ok(Math.abs(initial.specificEnergy - 9030562.897077508) < 1e-7);
+  assert.ok(Math.abs(initial.speed - 4249.838325648991) < 1e-10);
+
+  const half = mercurySurfaceEscape(mercuryMass / 2);
+  assert.ok(Math.abs(half.radius - 1936391.1732434083) < 1e-7);
+  assert.ok(Math.abs(half.specificEnergy - 5688898.14321379) < 1e-7);
+  assert.ok(Math.abs(half.speed - 3373.0989144149894) < 1e-10);
+  assert.ok(Math.abs(half.radius / initial.radius - Math.cbrt(0.5)) < 1e-15);
+  assert.ok(Math.abs(half.specificEnergy / initial.specificEnergy - 0.5 ** (2 / 3)) < 1e-15);
+
+  for (const scenario of [{ efficiency: 0, radius: 30000 }, { efficiency: 100, radius: 115818 }]) {
+    const settings = { ...defaults, ...scenario, usableMass: 50 };
+    const result = simulate(settings);
+    const last = result.years.at(-1);
+    const geometry = shellGeometry(last, result.areaTarget, settings.usableMass);
+    assert.equal(geometry.remainingUsable, 0);
+    assert.equal(geometry.remainingMercury, half.remainingMercury);
+    assert.deepEqual(mercurySurfaceEscape(last.harvested), half);
+  }
+
+  const exhausted = { remainingMercury: 0, radius: 0, specificEnergy: 0, speed: 0 };
+  assert.deepEqual(mercurySurfaceEscape(simulate().years.at(-1).harvested), exhausted);
+  assert.deepEqual(mercurySurfaceEscape(mercuryMass * 1.01), exhausted);
+  assert.throws(() => mercurySurfaceEscape(-1), RangeError);
+  assert.throws(() => mercurySurfaceEscape(NaN), RangeError);
 });
