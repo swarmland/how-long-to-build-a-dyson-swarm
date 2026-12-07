@@ -1,3 +1,4 @@
+import { mercuryProcessPower, petawatt, projectedSolarAreaSource } from './mercury-power.js';
 import { slagPropellantTimeline } from './slag-propellant.js';
 import { usableOreSource } from './ore-refining.js';
 import { idealPropellant, rocketEquationSource, specificImpulseRange, standardGravity,
@@ -11,7 +12,7 @@ import { circularReleaseBeta, radiationMomentumSource, radiationPressure, radiat
 import { nasaThermalBalanceSource, photovoltaicThermal, photovoltaicThermalDefaults,
   pvwattsTemperatureSource, stefanBoltzmannSource } from './photovoltaic-thermal.js';
 import { hohmannEquationSource, hohmannTransfer, nominalSolarMassParameter } from './hohmann-transfer.js';
-import { assumptionDefaults, auditAtYear, defaults, mercuryMass, nominalSolarLuminosity, solarLuminositySource } from './model.js';
+import { assumptionDefaults, auditAtYear, defaults, mercuryMass, nominalSolarLuminosity, simulate, solarLuminositySource } from './model.js';
 
 export const equationLabels = {
   growth: 'Factory growth rate',
@@ -45,6 +46,13 @@ export const equationLabels = {
   slagBudgetPartition: 'Annual mined mass partition with propellant',
   slagCumulativeDelivered: 'Cumulative constrained film delivery',
   slagCumulativePartition: 'Cumulative mined mass partition with propellant',
+  mercuryProjectedDisk: 'Start-of-year Mercury projected disk',
+  mercuryLocalSolar: 'Mercury local solar power ceiling',
+  mercuryBeamedPower: 'Received beamed power',
+  mercuryAvailableEnergy: 'Available annual process energy',
+  mercuryDemand: 'Annual mining and delivery demand',
+  mercuryEnergyShortfall: 'Annual energy shortfall',
+  mercuryFlowShare: 'Share of planned flow supported',
   specificTransferEnergy: 'Signed specific orbital energy change',
   deliveredTransferEnergy: 'Orbital energy change for cumulative delivered film',
   absorbedHeat: 'PV absorbed heat flux',
@@ -66,7 +74,7 @@ export const equationLabels = {
 
 export function equationAudit(settings, year, pvCoefficient = photovoltaicThermalDefaults.coefficientPercentPerK,
   shellCount = shellCountRange.value, planeAngle = planeChangeAngleRange.value, specificImpulse = specificImpulseRange.value,
-  slagBudget = slagPropellantTimeline(settings, { planeAngle, specificImpulse })) {
+  slagBudget = slagPropellantTimeline(settings, { planeAngle, specificImpulse }), powerBudget) {
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model, sample, potential, coverageFraction } = auditAtYear(scenario, year);
   const { doubling, growth, initialRate, massLimit, usableMass, deliveryFraction,
@@ -87,6 +95,8 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   const slagRatio = slagBudget.maneuver.propellantDryRatio;
   const slagRecovery = slagBudget.recoveryPercent;
   const oreFraction = slagBudget.usableOrePercent;
+  const power = powerBudget ?? mercuryProcessPower(simulate(scenario).years, year);
+  const beamPW = power.beamedPowerW / petawatt;
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -146,6 +156,23 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       `${slagTotal.delivered} kg delivered + ${slagTotal.undelivered} kg undelivered + ${slagTotal.propellant} kg propellant + ${slagTotal.residualSlag} kg residual slag`,
       `${slagTotal.harvested} kg`
     ],
+    mercuryProjectedDisk: [`π × (${power.priorRadius} m)²`, `${power.diskArea} m²`],
+    mercuryLocalSolar: [`${power.diskArea} m² × ${power.irradiance} W/m²`, `${power.solarCeilingW} W`],
+    mercuryBeamedPower: [`${beamPW} PW × ${petawatt} W/PW`, `${power.beamedPowerW} W`],
+    mercuryAvailableEnergy: [
+      `(${power.solarCeilingW} W + ${power.beamedPowerW} W) × ${power.intervalSeconds} s`, `${power.availableJ} J`
+    ],
+    mercuryDemand: power.demandJ === null ? ['Mining and delivery intensities required', 'Unavailable'] : [
+      `${power.annualHarvest} kg × ${power.miningIntensity} J/kg + ${power.annualDelivery} kg × ${power.deliveryIntensity} J/kg`,
+      `${power.demandJ} J`
+    ],
+    mercuryEnergyShortfall: power.shortfallJ === null ? ['Calculated from annual demand', 'Unavailable'] : [
+      `max(0, ${power.demandJ} J − ${power.availableJ} J)`, `${power.shortfallJ} J`
+    ],
+    mercuryFlowShare: power.supportedFraction === null ? ['Calculated from annual demand', 'Unavailable'] : [
+      power.demandJ === 0 ? 'No process demand in this interval' : `min(1, ${power.availableJ} J ÷ ${power.demandJ} J)`,
+      String(power.supportedFraction)
+    ],
     specificTransferEnergy: [
       `${nominalSolarMassParameter} m³/s² × (${arrivalRadius} m − ${departureRadius} m) ÷ (2 × ${departureRadius} m × ${arrivalRadius} m)`,
       `${specificEnergyChange} J/kg`
@@ -190,10 +217,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -208,7 +235,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['Orbital plane-change angle', planeAngle, 'degrees'],
     ['Specific impulse', specificImpulse, 's'],
     ['Usable ore fraction', oreFraction, '%'],
-    ['Recoverable slag fraction', slagRecovery, '%']
+    ['Recoverable slag fraction', slagRecovery, '%'],
+    ['Received beamed power', beamPW, 'PW']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -236,6 +264,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA Mercury Fact Sheet](${mercuryRadiusSource}) for Mercury’s mass, mean radius and default orbital radius.`,
     `- [CODATA gravitational constant](${gravitationalConstantSource}) and the [Newtonian escape equation](${escapeEquationSource}) for the ideal surface escape estimate.`,
     `- [IAU 2015 Resolution B3](${solarLuminositySource}) for nominal solar luminosity and the nominal solar mass parameter.`,
+    `- [NASA projected solar input](${projectedSolarAreaSource}) for irradiance times the remnant disk area normal to sunlight.`,
     `- [MESSENGER feedstock proxy](${usableOreSource}) for the illustrative ore fraction. Slag recovery is a hypothetical scenario input.`,
     `- [NASA Glenn ideal rocket equation](${rocketEquationSource}) and [NIST standard gravity](${standardGravitySource}) for the heliocentric propellant calculation.`,
     'The cumulative delivered film is the dry-mass equivalent. Surface escape, tanks, engines and trajectory losses are outside this ideal estimate.',

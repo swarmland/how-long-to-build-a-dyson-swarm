@@ -1,3 +1,4 @@
+import { beamedPowerRange, mercuryProcessPower, petawatt } from './mercury-power.js';
 import { solarLuminositySource } from './model.js';
 import { opaqueShellSource, shellCountRange, shellShading } from './shell-shading.js';
 import { oreRefiningPanel } from './ore-refining-view.js';
@@ -23,7 +24,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   const equationAudit = equationAuditPanel(auditDisclosure, downloadFile);
   const geometry = shellGeometryPanel(panel.querySelector('#shell-geometry'));
   const ore = oreRefiningPanel(panel.querySelector('#ore-refining'), query, settings, optionalAuditInputs, () => {
-    equationAudit.render(selected, settings(), { ...optionalAuditInputs(), shellCount, slagBudget: ore.budget });
+    showYear();
     changed();
   });
   const range = panel.querySelector('#flow-year');
@@ -40,6 +41,15 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   Object.assign(shellCountInput, { min: minShells, max: maxShells, value: shellCount });
   panel.querySelector('#shell-shading-source').href = opaqueShellSource;
   panel.querySelector('#shell-luminosity-source').href = solarLuminositySource;
+  const beam = panel.querySelector('#beamed-power');
+  const beamValue = panel.querySelector('#beamed-power-value');
+  const beamStatus = panel.querySelector('#mercury-power-status');
+  const powerValues = Object.fromEntries(['solar', 'energy', 'shortfall', 'supported']
+    .map(key => [key, panel.querySelector('#mercury-power-' + key)]));
+  const { min: minBeam, max: maxBeam, value: defaultBeam } = beamedPowerRange;
+  const savedBeam = Number(query.get('beamed-power'));
+  let receivedPowerPW = Number.isInteger(savedBeam) && savedBeam >= minBeam && savedBeam <= maxBeam ? savedBeam : defaultBeam;
+  Object.assign(beam, { min: minBeam, max: maxBeam, value: receivedPowerPW });
   const mining = panel.querySelector('#flow-mining');
   const delivery = panel.querySelector('#flow-delivery');
   const massGroup = panel.querySelector('#flow-mass');
@@ -56,6 +66,22 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
   }), downloadCsv);
 
+  function showPower(power) {
+    beamValue.textContent = receivedPowerPW + ' PW';
+    beam.setAttribute('aria-valuetext', receivedPowerPW + ' petawatts');
+    powerValues.solar.textContent = (power.solarCeilingW / petawatt).toPrecision(5) + ' PW';
+    powerValues.energy.textContent = power.availableJ.toExponential(4) + ' J';
+    powerValues.shortfall.textContent = power.shortfallJ === null ? 'Unavailable' : power.shortfallJ.toExponential(4) + ' J';
+    powerValues.supported.textContent = power.supportedFraction === null ? 'Unavailable' : shellPercent.format(power.supportedFraction);
+    if (power.demandJ === null) {
+      beamStatus.textContent = 'Enter both process intensities to compare demand with the ceiling.';
+    } else if (power.shortfallJ > 0) {
+      beamStatus.textContent = 'Power-limited for the selected year.';
+    } else {
+      beamStatus.textContent = 'Demand is within the ideal power ceiling.';
+    }
+  }
+
   function showYear() {
     if (!model) return;
     range.value = selected;
@@ -69,23 +95,26 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     shellValues.transmitted.textContent = sunlight.transmittedWatts.toExponential(4) + ' W';
     shellValues.unshaded.textContent = sunlight.unshadedWatts.toExponential(4) + ' W';
     shellValues.multiplier.textContent = shellPercent.format(sunlight.shadingMultiplier);
-    equationAudit.render(selected, scenario, { ...optionalAuditInputs(), shellCount, slagBudget: ore.budget });
     ore.render(selected);
     const { mass } = flowAtYear(model.annual, selected);
     renderSankey(massDiagram, mass, massLayers, massLinks);
     showQuantities(massGroup, mass, 'kg');
 
+    const miningIntensity = readIntensity(mining);
+    const deliveryIntensity = readIntensity(delivery);
+    let demandJ = null;
     try {
       if (!mining.validity.valid || !delivery.validity.valid) {
         throw new RangeError('Enter nonnegative energy intensities.');
       }
       const { energy } = flowAtYear(model.annual, selected, {
-        miningJoulesPerKg: mining.value === '' ? null : mining.valueAsNumber,
-        deliveryJoulesPerKg: delivery.value === '' ? null : delivery.valueAsNumber
+        miningJoulesPerKg: miningIntensity,
+        deliveryJoulesPerKg: deliveryIntensity
       });
       energyGroup.hidden = energy === null;
       status.textContent = energy ? '' : 'Enter both intensities to calculate energy demand.';
       if (energy) {
+        demandJ = energy.total;
         renderSankey(energyDiagram, energy, energyLayers, energyLinks);
         showQuantities(energyGroup, energy, 'J');
       }
@@ -93,6 +122,12 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       energyGroup.hidden = true;
       status.textContent = error.message;
     }
+    const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, demandJ);
+    showPower(power);
+    equationAudit.render(selected, scenario, {
+      ...optionalAuditInputs(), shellCount, slagBudget: ore.budget,
+      powerBudget: { ...power, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
+    });
     energyReturns.render();
   }
 
@@ -128,6 +163,11 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     changed();
   });
   shellCountInput.addEventListener('blur', () => { shellCountInput.value = shellCount; });
+  beam.addEventListener('input', () => {
+    receivedPowerPW = beam.valueAsNumber;
+    showYear();
+    changed();
+  });
   for (const [input, key] of [[mining, 'flow-mining'], [delivery, 'flow-delivery']]) {
     const saved = query.get(key);
     if (saved !== null && saved.trim() !== '' && Number.isFinite(Number(saved)) && Number(saved) >= 0) {
@@ -153,6 +193,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       open: panel.open, auditOpen: auditDisclosure.open, year,
       ...ore.snapshot(),
       ...(shellCount === defaultShells ? {} : { shellCount }),
+      ...(receivedPowerPW === defaultBeam ? {} : { beamedPowerPW: receivedPowerPW }),
       miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
     };
   }
@@ -165,6 +206,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,
       'shell-count': shellCount === defaultShells ? undefined : shellCount,
+      'beamed-power': receivedPowerPW === defaultBeam ? undefined : receivedPowerPW,
       'flow-mining': readIntensity(mining) ?? undefined,
       'flow-delivery': readIntensity(delivery) ?? undefined
     };

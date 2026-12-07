@@ -119,6 +119,7 @@
 <p>The plane-change calculation assumes circular heliocentric orbits of the same radius. <a id="plane-change-audit-source">JPL plane-change equation 7-99</a></p>
 <p>The year’s cumulative delivered film is the dry-mass equivalent for the propellant estimate. The heliocentric budget excludes Mercury surface escape, vehicle dry mass and trajectory losses. <a id="rocket-equation-source">NASA Glenn ideal rocket equation</a> · <a id="standard-gravity-source">NIST standard gravity</a></p>
 <p>The slag budget uses a hypothetical recovery fraction from the ore refining panel. Its annual and cumulative mass allocations use the same capped harvest. <a id="slag-ore-source">MESSENGER feedstock proxy</a></p>
+<p>The solar ceiling uses Mercury’s nominal orbit, the remnant’s projected area and the selected year’s elapsed time. <a id="mercury-solar-area-source">NASA projected solar input</a></p>
 <dl aria-label="Substituted simulator equations"></dl>
 <p><code>expm1(x)</code> means <code>exp(x) − 1</code>.</p>
 <button id="download-equation-audit" type="button">Download Markdown audit report</button>
@@ -171,6 +172,19 @@
 </div>
 <p>These inputs estimate energy demand for the selected year. They leave the material timeline unchanged.</p>
 <p id="flow-status" role="status"></p>
+<section id="mercury-power" aria-labelledby="mercury-power-title">
+<h3 id="mercury-power-title">Mercury processing power ceiling</h3>
+<label>Received beamed power <input id="beamed-power" type="range" step="1" aria-describedby="beamed-power-value mercury-power-method"></label>
+<output id="beamed-power-value" for="beamed-power"></output>
+<p id="mercury-power-method">The local ceiling counts all sunlight hitting the remnant disk at the start of the year. Beamed power is the average already received at Mercury.</p>
+<dl class="orbital-readout">
+<div><dt>Local solar power ceiling</dt><dd id="mercury-power-solar"></dd></div>
+<div><dt>Available annual energy</dt><dd id="mercury-power-energy"></dd></div>
+<div><dt>Annual energy shortfall</dt><dd id="mercury-power-shortfall"></dd></div>
+<div><dt>Planned process flow supported</dt><dd id="mercury-power-supported"></dd></div>
+</dl>
+<p id="mercury-power-status" aria-live="polite"></p>
+</section>
 <section id="flow-energy" aria-labelledby="flow-energy-heading" hidden>
 <h3 id="flow-energy-heading">Process energy demand (J)</h3>
 <svg viewBox="0 0 462 166" role="img" aria-label="Sankey diagram for total energy demand split into mining and delivery"></svg>

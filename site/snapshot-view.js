@@ -33,6 +33,7 @@ function restoreParameters(state) {
     'shell-count': flow.shellCount,
     'ore-fraction': flow.oreFraction,
     'slag-recovery': flow.slagRecovery,
+    'beamed-power': flow.beamedPowerPW,
     'flow-mining': flow.miningJoulesPerKg,
     'flow-delivery': flow.deliveryJoulesPerKg
   };
