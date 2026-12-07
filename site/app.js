@@ -1,6 +1,7 @@
-import { simulate, defaults, targetArea } from './model.js';
+import { simulate, defaults, assumptionDefaults, physicalAssumptions } from './model.js';
 
-const settings = { ...defaults };
+const scenarioDefaults = { ...defaults, ...assumptionDefaults };
+const settings = { ...scenarioDefaults };
 const controls = document.querySelector('#controls');
 const canvas = document.querySelector('canvas');
 const reference = simulate(defaults);
@@ -23,7 +24,7 @@ function syncAddress() {
   const url = new URL(location.href);
   const params = fromDisk ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
   const parameters = { ...settings, year: inspectedYear, scale: scaleChoice.value };
-  const omitted = { ...defaults, year: 0, scale: 'log' };
+  const omitted = { ...scenarioDefaults, year: 0, scale: 'log' };
   for (const [name, value] of Object.entries(parameters)) {
     if (value === omitted[name]) params.delete(name);
     else params.set(name, value);
@@ -74,10 +75,22 @@ inspector.addEventListener('change', () => {
   updateInspection();
   chart();
 });
-for (const [key, title, min, max, unit] of [
+const mercurySource = 'https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html';
+const physicalControls = document.querySelector('#physical-controls');
+const advanced = [
+  ['seedRate', 'Initial harvest rate', 'million kg/year', 'Illustrative starting rate.'],
+  ['usableMass', 'Usable Mercury mass', '%', 'NASA Mercury mass', mercurySource],
+  ['density', 'Collector density', 'kg/m³', 'Royal Society of Chemistry aluminium density', 'https://periodic-table.rsc.org/element/13/Aluminium'],
+  ['radius', 'Collector orbital radius', 'thousand km', 'NASA Mercury semimajor axis', mercurySource]
+];
+for (const [key, title, min, max, unit, note, href] of [
   ['doubling', 'Factory doubling time', 1, 50, 'years'],
   ['efficiency', 'Launch efficiency', 0, 100, '%'],
-  ['thickness', 'Collector thickness', 1, 5000, 'μm']
+  ['thickness', 'Collector thickness', 1, 5000, 'μm'],
+  ...advanced.map(([key, title, unit, note, href]) => {
+    const { min, max } = physicalAssumptions[key];
+    return [key, title, min, max, unit, note, href];
+  })
 ]) {
   const group = document.createElement('div');
   group.className = 'scenario-control';
@@ -112,7 +125,15 @@ for (const [key, title, min, max, unit] of [
     if (exact.validity.valid) update(exact.valueAsNumber);
   };
   exact.onblur = () => { exact.value = settings[key]; };
-  controls.append(group);
+  if (note) {
+    const source = document.createElement(href ? 'a' : 'small');
+    source.textContent = note;
+    if (href) source.href = href;
+    group.append(source);
+    physicalControls.append(group);
+  } else {
+    controls.append(group);
+  }
 }
 
 function chart() {
@@ -126,24 +147,27 @@ function chart() {
   // Round the horizon up to an integral century.
   const referenceEnd = reference.years.at(-1);
   const horizon = Math.ceil(Math.max(last.year, referenceEnd.year) / 100) * 100;
-  const x = t => 48 + t / horizon * (width - 72);
-  const peak = Math.max(100, Math.max(last.area, referenceEnd.area) / targetArea * 100);
+  const peak = Math.max(100, 100 * last.area / current.areaTarget, 100 * referenceEnd.area / reference.areaTarget);
   const linear = scaleChoice.value === 'linear';
   const magnitude = 10 ** Math.floor(Math.log10(peak));
   const maxPercent = linear ? Math.ceil(peak / magnitude) * magnitude : 10 ** Math.ceil(Math.log10(peak));
   const ticks = linear ? [0, 1, 2, 3, 4].map(i => i * maxPercent / 4) :
-    [0, 1, 10, 100, 1000, 10000, 100000, 1000000].filter(p => p <= maxPercent);
+    [0, ...Array.from({ length: Math.round(Math.log10(maxPercent)) + 1 }, (_, i) => 10 ** i)];
   const y = p => {
     const fraction = linear ? p / maxPercent : Math.log1p(p) / Math.log1p(maxPercent);
     return height - 28 - fraction * (height - 42);
   };
   ctx.font = '12px sans-serif';
+  const tickLabels = ticks.map(p => p >= 1e6 ? p.toExponential() + '%' : p + '%');
+  const left = Math.ceil(Math.max(...tickLabels.map(label => ctx.measureText(label).width))) + 8;
+  const right = width - Math.ceil(ctx.measureText(String(horizon)).width / 2) - 4;
+  const x = t => left + t / horizon * (right - left);
   function gridLine(percent, color) {
     ctx.strokeStyle = color;
     ctx.beginPath(); ctx.moveTo(x(0), y(percent)); ctx.lineTo(x(horizon), y(percent)); ctx.stroke();
   }
-  for (const p of ticks) {
-    ctx.fillStyle = '#dce3df'; ctx.textAlign = 'right'; ctx.fillText(p + '%', 45, y(p) + 4);
+  for (const [i, p] of ticks.entries()) {
+    ctx.fillStyle = '#dce3df'; ctx.textAlign = 'right'; ctx.fillText(tickLabels[i], left - 4, y(p) + 4);
     gridLine(p, '#43515a');
   }
   gridLine(100, '#c19b65');
@@ -151,8 +175,8 @@ function chart() {
   for (const t of [0, horizon / 2, horizon]) ctx.fillText(t, x(t), height - 6);
   function drawSeries(series, color, dash, lineWidth) {
     ctx.beginPath();
-    for (const row of series.years) ctx.lineTo(x(row.year), y(100 * row.area / targetArea));
-    ctx.lineTo(x(horizon), y(100 * series.years.at(-1).area / targetArea));
+    for (const row of series.years) ctx.lineTo(x(row.year), y(100 * row.area / series.areaTarget));
+    ctx.lineTo(x(horizon), y(100 * series.years.at(-1).area / series.areaTarget));
     ctx.strokeStyle = color;
     ctx.setLineDash(dash);
     ctx.lineWidth = lineWidth;
@@ -163,7 +187,7 @@ function chart() {
   const row = current.years[inspectedYear];
   ctx.setLineDash([]);
   ctx.beginPath();
-  ctx.arc(x(row.year), y(100 * row.area / targetArea), 4, 0, 2 * Math.PI);
+  ctx.arc(x(row.year), y(100 * row.area / current.areaTarget), 4, 0, 2 * Math.PI);
   ctx.fillStyle = '#14222b';
   ctx.fill();
   ctx.strokeStyle = '#ffffff';
@@ -191,16 +215,19 @@ function render() {
       Math.abs(delta) + ' years ' + (delta < 0 ? 'earlier' : 'later') + ' than the default (' + reference.completionYear + ' years).';
   }
   document.querySelector('#comparison').textContent = comparison;
-  let coverage = targetPercent.format(last.area / targetArea);
-  if (coverage === '100%' && last.area !== targetArea) {
-    coverage = last.area < targetArea ? 'just under 100%' : 'just over 100%';
+  let coverage = targetPercent.format(last.area / current.areaTarget);
+  if (coverage === '100%' && last.area !== current.areaTarget) {
+    coverage = last.area < current.areaTarget ? 'just under 100%' : 'just over 100%';
   }
-  document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + coverage + ' of the target.';
+  const material = settings.usableMass === 100 ? 'Mercury' : 'Available Mercury material';
+  document.querySelector('#summary').textContent = material + ' is exhausted in year ' + last.year + ', yielding ' + coverage + ' of the target.';
   if (current.completionYear === null) {
     const explanation = settings.efficiency === 0
       ? 'At 0% launch efficiency, no collector material reaches orbit.'
-      : 'At this launch efficiency, the available mass can cover the target with film up to ' +
-        current.maxThicknessMicrons + ' μm thick.';
+      : current.maxThicknessMicrons < 1
+        ? 'The available mass cannot supply even the minimum 1 μm film.'
+        : 'At this launch efficiency, the available mass can cover the target with film up to ' +
+          current.maxThicknessMicrons + ' μm thick.';
     document.querySelector('#summary').textContent += ' ' + explanation;
   }
   inspectOutcome.textContent = current.completionYear === null ? 'Inspect depletion year' : 'Inspect first year at target';
