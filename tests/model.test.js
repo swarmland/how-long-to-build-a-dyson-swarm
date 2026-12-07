@@ -1,3 +1,4 @@
+import { energyReturn, modeledYearSeconds } from '../site/energy-return.js';
 import { seekCompletion } from '../site/goal-seek.js';
 import { shellGeometry } from '../site/shell-geometry.js';
 import { flowAtYear } from '../site/process-flows.js';
@@ -532,4 +533,58 @@ test('goal seek handles skipped years, plateaus, caps and validation', () => {
   assert.throws(() => seekCompletion({ thickness: NaN }, 'thickness', 444), RangeError);
   assert.throws(() => seekCompletion({}, 'unknown', 444), RangeError);
   assert.throws(() => seekCompletion({}, 'thickness', 444.5), RangeError);
+});
+
+test('energy return balances annual production and investment at known early years', () => {
+  const settings = { doubling: 1, efficiency: 100, thickness: 1, seedRate: 1000, density: 500 };
+  const result = energyReturn(settings, {
+    miningJoulesPerKg: 8, deliveryJoulesPerKg: 2,
+    usefulWattsPerSquareMeter: 24 * 0.0005 / 31536000
+  });
+  const firstHarvest = 1e9 / Math.log(2);
+  const close = (value, expected) => assert.ok(Math.abs(value - expected) <= Math.abs(expected) * 1e-12);
+  assert.equal(modeledYearSeconds, 31536000);
+  assert.deepEqual(result.years[0], {
+    year: 0, areaAtStart: 0, investedJ: 0, producedJ: 0, cumulativeInvestmentJ: 0,
+    cumulativeOutputJ: 0, netJ: 0, eroi: null
+  });
+  close(result.years[1].investedJ, 10 * firstHarvest);
+  close(result.years[1].producedJ, 0);
+  close(result.years[2].areaAtStart, firstHarvest / 0.0005);
+  close(result.years[2].cumulativeInvestmentJ, 30 * firstHarvest);
+  close(result.years[2].cumulativeOutputJ, 24 * firstHarvest);
+  close(result.years[2].netJ, -6 * firstHarvest);
+  close(result.years[2].eroi, 0.8);
+  close(result.years[3].cumulativeInvestmentJ, 70 * firstHarvest);
+  close(result.years[3].cumulativeOutputJ, 96 * firstHarvest);
+  assert.equal(result.paybackYear, 3);
+});
+
+test('energy payback can fall after depletion and distinguishes zero investment from zero output', () => {
+  const intensities = { miningJoulesPerKg: 5, deliveryJoulesPerKg: 1 };
+  const scenario = simulate(defaults);
+  const final = scenario.years.at(-1);
+  const totalInvestment = 5 * final.harvested + final.launched;
+  const areaYears = scenario.years.slice(0, -1).reduce((sum, row) => sum + row.area, 0);
+  const usefulWattsPerSquareMeter = totalInvestment / ((areaYears + final.area / 2) * 31536000);
+  const post = energyReturn({}, { ...intensities, usefulWattsPerSquareMeter, operatingYears: 2 });
+  assert.equal(post.depletionYear, final.year);
+  assert.equal(post.paybackYear, final.year + 1);
+  assert.ok(post.years.slice(1, final.year + 1).every(row => row.netJ < 0));
+  assert.equal(post.years[final.year + 1].areaAtStart, final.area);
+  assert.equal(post.years[final.year + 1].investedJ, 0);
+  assert.equal(post.years.at(-1).cumulativeInvestmentJ, post.years[final.year].cumulativeInvestmentJ);
+
+  const zeroOutput = energyReturn({}, { ...intensities, usefulWattsPerSquareMeter: 0 });
+  assert.equal(zeroOutput.paybackYear, null);
+  assert.equal(zeroOutput.years.at(-1).eroi, 0);
+  assert.ok(zeroOutput.years.at(-1).netJ < 0);
+  const zeroInvestment = energyReturn({}, {
+    miningJoulesPerKg: 0, deliveryJoulesPerKg: 0, usefulWattsPerSquareMeter: 1
+  });
+  assert.equal(zeroInvestment.paybackYear, null);
+  assert.equal(zeroInvestment.years.at(-1).eroi, null);
+  assert.ok(zeroInvestment.years.at(-1).netJ > 0);
+  assert.throws(() => energyReturn({}, { ...intensities, usefulWattsPerSquareMeter: 1, operatingYears: 1001 }), RangeError);
+  assert.throws(() => energyReturn({}, { ...intensities, usefulWattsPerSquareMeter: Infinity }), RangeError);
 });

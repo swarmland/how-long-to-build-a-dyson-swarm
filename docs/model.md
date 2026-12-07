@@ -94,3 +94,9 @@ Open **Simulator snapshots** to download a JSON snapshot or load a previously sa
 Goal-seek holds six Scenario A inputs constant and searches the selected control's whole-unit range. If the requested year is unattainable, it finds the nearest year at which the model reaches the collector target. For equally good outcomes it prefers the value closest to the current setting, then the lower value. If every setting leaves the collector target out of reach, the search reports an unreachable range.
 
 Open **Find a setting for a completion year** to run the search and apply a result to Scenario A. The ordinary chart then displays the resulting scenario.
+
+## Cumulative energy return and payback
+
+Annual investment is the existing modeled mining and delivery energy in joules. Annual useful output is the previous year's installed collector area times the entered useful output in watts per square metre, times 31,536,000 seconds per modeled 365-day year. Production begins the year after a collector is installed. After depletion, the final area continues producing over the selected operating period and modeled investment stays flat.
+
+Net energy is cumulative useful output minus cumulative investment. EROI is cumulative useful output divided by cumulative investment. The ratio is undefined at zero investment. Payback is the first whole year with positive cumulative investment and nonnegative net energy. The energy assumptions describe useful production and mining and delivery costs for the selected scenario.
