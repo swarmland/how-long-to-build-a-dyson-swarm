@@ -1,3 +1,4 @@
+import { surfacePlantMassRange } from './surface-power-plant.js';
 import { factoryCapitalRange } from './factory-capital.js';
 import { propellantProductionRange } from './propellant-production.js';
 import { refiningIntensityRange } from './refining-energy.js';
@@ -127,6 +128,7 @@ function canonicalState(value) {
   const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
   const hasRefiningIntensity = Object.hasOwn(rawFlow, 'refiningIntensity');
   const hasPropellantProductionIntensity = Object.hasOwn(rawFlow, 'propellantProductionIntensity');
+  const hasSurfacePlantMass = Object.hasOwn(rawFlow, 'surfacePlantMass');
   const hasCapitalRatio = Object.hasOwn(rawFlow, 'capitalRatio');
   const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg',
     ...(hasShellCount ? ['shellCount'] : []),
@@ -138,7 +140,8 @@ function canonicalState(value) {
     ...(hasAssistedLaunch ? ['assistedLaunchPercent'] : []),
     ...(hasRefiningIntensity ? ['refiningIntensity'] : []),
     ...(hasPropellantProductionIntensity ? ['propellantProductionIntensity'] : []),
-    ...(hasCapitalRatio ? ['capitalRatio'] : [])], 'Flow settings');
+    ...(hasCapitalRatio ? ['capitalRatio'] : []),
+    ...(hasSurfacePlantMass ? ['surfacePlantMass'] : [])], 'Flow settings');
   if (hasCapitalRatio && (!Number.isFinite(flow.capitalRatio) || flow.capitalRatio < factoryCapitalRange.min ||
       flow.capitalRatio > factoryCapitalRange.max || Number(flow.capitalRatio.toFixed(2)) !== flow.capitalRatio)) {
     throw new RangeError('Factory capital ratio must be a supported hundredth of kg per kg/year.');
@@ -192,6 +195,8 @@ function canonicalState(value) {
       ...(hasPropellantProductionIntensity ? { propellantProductionIntensity: integer(flow.propellantProductionIntensity,
         propellantProductionRange.min, propellantProductionRange.max, 'Propellant production intensity') } : {}),
       ...(hasCapitalRatio ? { capitalRatio: flow.capitalRatio } : {}),
+      ...(hasSurfacePlantMass ? { surfacePlantMass: integer(flow.surfacePlantMass,
+        surfacePlantMassRange.min, surfacePlantMassRange.max, 'Surface power plant specific mass') } : {}),
       miningJoulesPerKg: energy(flow.miningJoulesPerKg, 'Mining intensity'),
       deliveryJoulesPerKg: energy(flow.deliveryJoulesPerKg, 'Delivery intensity')
     }

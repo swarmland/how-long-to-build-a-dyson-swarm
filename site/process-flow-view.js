@@ -1,3 +1,4 @@
+import { surfacePowerPlantPanel } from './surface-power-plant-view.js';
 import { propellantProductionDemand, propellantProductionRange, propellantProductionSource } from './propellant-production.js';
 import { defaultUsableOrePercent } from './ore-refining.js';
 import { refiningEnergyDemand, refiningEnergySource, refiningIntensityRange } from './refining-energy.js';
@@ -29,6 +30,10 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   const equationAudit = equationAuditPanel(auditDisclosure, downloadFile);
   const geometry = shellGeometryPanel(panel.querySelector('#shell-geometry'));
   const ore = oreRefiningPanel(panel.querySelector('#ore-refining'), query, settings, optionalAuditInputs, () => {
+    showYear();
+    changed();
+  });
+  const surfacePlant = surfacePowerPlantPanel(panel.querySelector('#surface-plant'), query, () => {
     showYear();
     changed();
   });
@@ -217,7 +222,12 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, production.totalDemandJ, swarm.receivedWatts);
     const refiningAudit = { ...refining, usableOrePercent, intensityKWhPerKg, annualHarvest: mass.harvested };
     showPower(power, swarm, refiningAudit, production);
+    const plantBudget = surfacePlant.render(selected, ore.capitalBudget(), model.annual, slagBudget, {
+      miningJoulesPerKg: miningIntensity, deliveryJoulesPerKg: deliveryIntensity,
+      refiningIntensity: intensityKWhPerKg, propellantProductionIntensity: productionIntensity
+    });
     equationAudit.render(selected, scenario, {
+      plantBudget,
       ...diagnostics, shellCount, slagBudget: () => slagBudget, capitalBudget: ore.capitalBudget, launchAssistance: { ...launch, assistedPercent },
       powerBudget: { ...power, swarm, refining: refiningAudit, production, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
     });
@@ -283,10 +293,12 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
 
   function snapshot() {
     const end = outcome().years.at(-1).year;
+    const surfacePlantMass = surfacePlant.specificMass();
     const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
     return {
       open: panel.open, auditOpen: auditDisclosure.open, year,
       ...ore.snapshot(),
+      ...(surfacePlantMass === undefined ? {} : { surfacePlantMass }),
       ...(shellCount === defaultShells ? {} : { shellCount }),
       ...(receivedPowerPW === defaultBeam ? {} : { beamedPowerPW: receivedPowerPW }),
       ...(swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? {} : { swarmShare: swarmShare.valueAsNumber }),
@@ -303,6 +315,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'ore-fraction': oreFraction,
       'slag-recovery': slagRecovery,
       'capital-ratio': capitalRatio,
+      'surface-plant-mass': surfacePlant.specificMass(),
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,

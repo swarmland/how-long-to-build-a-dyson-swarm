@@ -1220,7 +1220,12 @@ test('surface plant mass reserves the remaining refined output once against inst
   assert.equal(unfunded.years[1].annual.delivered, 0);
   assert.equal(unfunded.years.at(-1).cumulative.harvested, mercuryMass / 2);
 
-  for (const timeline of [missing, zero, funded, unfunded]) {
+  const overflow = surfacePowerPlantTimeline(factory, annual, slag, { ...options, miningJoulesPerKg: 1e290 });
+  assert.ok(Number.isFinite(overflow.years[1].averageKW));
+  assert.equal(overflow.years.at(-1).averageKW, null);
+  assert.equal(overflow.years.at(-1).annual.plant, 0);
+
+  for (const timeline of [missing, zero, funded, unfunded, overflow]) {
     for (const [index, row] of timeline.years.entries()) {
       if (index > 0) assert.ok(row.installedMass >= timeline.years[index - 1].installedMass);
       for (const split of [row.annual, row.cumulative]) {
