@@ -1,3 +1,4 @@
+import { launcherCapitalRange, launcherCapitalTimeline } from '../site/launcher-capital.js';
 import { surfacePowerPlantTimeline } from '../site/surface-power-plant.js';
 import { factoryCapitalTimeline } from '../site/factory-capital.js';
 import { propellantProductionDemand } from '../site/propellant-production.js';
@@ -1234,4 +1235,67 @@ test('surface plant mass reserves the remaining refined output once against inst
       }
     }
   }
+});
+
+test('launcher capital starts with assisted dispatch and carries partial funding after other reserves', () => {
+  const flows = [
+    { harvested: 0, refined: 0, slag: 0, capital: 0, plant: 0 },
+    { harvested: 150, refined: 100, slag: 50, capital: 20, plant: 30 },
+    { harvested: 80, refined: 60, slag: 20, capital: 10, plant: 20 },
+    { harvested: 120, refined: 80, slag: 40, capital: 10, plant: 20 },
+    { harvested: 0, refined: 0, slag: 0, capital: 0, plant: 0 }
+  ];
+  const sum = { ...flows[0] };
+  const plant = {
+    years: flows.map((annual, year) => {
+      for (const key of Object.keys(sum)) sum[key] += annual[key];
+      return { year, annual, cumulative: { ...sum } };
+    }),
+    areaTarget: 25, depletionYear: 4, deliveryFraction: 0.5, filmMassPerArea: 2
+  };
+  const dispatch = [{ delivered: 0 }, { delivered: 20 }, { delivered: 20 }, { delivered: 20 }, { delivered: 0 }];
+  const options = { assistedPercent: 40, capitalMass: 70 };
+  const funded = launcherCapitalTimeline(plant, dispatch, options);
+  assert.equal(launcherCapitalRange.value, 250_000);
+  assert.deepEqual(funded.years.map(row => row.target), [0, 70, 70, 70, 70]);
+  assert.deepEqual(funded.years.map(row => row.annual.launcher), [0, 50, 20, 0, 0]);
+  assert.deepEqual(funded.years.map(row => row.installedMass), [0, 50, 70, 70, 70]);
+  assert.deepEqual(funded.years.map(row => row.unmetMass), [0, 20, 0, 0, 0]);
+  assert.deepEqual(funded.years.map(row => row.annual.delivered), [0, 0, 5, 25, 0]);
+  assert.equal(funded.completionYear, null);
+  assert.equal(funded.depletionYear, 4);
+  for (const row of funded.years) {
+    for (const split of [row.annual, row.cumulative]) {
+      assert.equal(split.harvested, split.slag + split.capital + split.plant + split.launcher +
+        split.delivered + split.undelivered);
+    }
+  }
+
+  const disabled = launcherCapitalTimeline(plant, dispatch);
+  const zero = launcherCapitalTimeline(plant, dispatch, { ...options, capitalMass: 0 });
+  const noDispatch = launcherCapitalTimeline(plant, dispatch.map(() => ({ delivered: 0 })), options);
+  assert.deepEqual(disabled.years, zero.years);
+  assert.deepEqual(disabled.years, noDispatch.years);
+  assert.deepEqual(disabled.years.map(row => row.annual.delivered), [0, 25, 15, 25, 0]);
+  assert.equal(disabled.completionYear, 3);
+  assert.throws(() => launcherCapitalTimeline(plant, dispatch, { ...options, capitalMass: -1 }), RangeError);
+  assert.throws(() => launcherCapitalTimeline(plant, dispatch, { ...options, assistedPercent: 101 }), RangeError);
+  assert.throws(() => launcherCapitalTimeline(plant, [], options), RangeError);
+});
+
+test('launcher zero capital exactly reproduces the surface power material trajectory', () => {
+  const settings = { ...defaults, usableMass: 50 };
+  const factory = factoryCapitalTimeline(settings);
+  const slag = slagPropellantTimeline(settings);
+  const { annual } = materialBottlenecks(settings);
+  const plant = surfacePowerPlantTimeline(factory, annual, slag, { miningJoulesPerKg: 1e5, deliveryJoulesPerKg: 0 });
+  const zero = launcherCapitalTimeline(plant, annual, { assistedPercent: 97, capitalMass: 0 });
+  const launcher = launcherCapitalTimeline(plant, annual, { assistedPercent: 97 });
+  assert.deepEqual(zero.years.map(row => row.area), plant.years.map(row => row.area));
+  assert.equal(zero.completionYear, plant.completionYear);
+  assert.equal(launcher.depletionYear, plant.depletionYear);
+  assert.equal(launcher.years.at(-1).cumulative.harvested, mercuryMass / 2);
+  assert.equal(launcher.years.at(-1).installedMass, launcherCapitalRange.value);
+  assert.equal(launcher.years[1].annual.launcher, launcherCapitalRange.value);
+  assert.equal(launcher.years[1].annual.delivered, plant.years[1].annual.delivered - 150_000);
 });
