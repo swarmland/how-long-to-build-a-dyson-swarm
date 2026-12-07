@@ -4,6 +4,7 @@ const settings = { ...defaults };
 const controls = document.querySelector('#controls');
 const canvas = document.querySelector('canvas');
 const reference = simulate(defaults);
+const targetPercent = new Intl.NumberFormat('en-US', { style: 'percent', maximumSignificantDigits: 4 });
 const query = new URLSearchParams(location.search);
 const scaleChoice = document.querySelector('#vertical-scale');
 scaleChoice.value = query.get('scale') === 'linear' ? 'linear' : 'log';
@@ -161,7 +162,18 @@ function render() {
       Math.abs(delta) + ' years ' + (delta < 0 ? 'earlier' : 'later') + ' than the default (' + reference.completionYear + ' years).';
   }
   document.querySelector('#comparison').textContent = comparison;
-  document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + (100 * last.area / targetArea).toLocaleString('en-US', {maximumFractionDigits:2}) + '% of the target.';
+  let coverage = targetPercent.format(last.area / targetArea);
+  if (coverage === '100%' && last.area !== targetArea) {
+    coverage = last.area < targetArea ? 'just under 100%' : 'just over 100%';
+  }
+  document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + coverage + ' of the target.';
+  if (current.completionYear === null) {
+    const explanation = settings.efficiency === 0
+      ? 'At 0% launch efficiency, no collector material reaches orbit.'
+      : 'At this launch efficiency, the available mass can cover the target with film up to ' +
+        current.maxThicknessMicrons + ' μm thick.';
+    document.querySelector('#summary').textContent += ' ' + explanation;
+  }
   inspector.max = last.year;
   inspectedYear = Math.min(inspectedYear, last.year);
   inspector.value = inspectedYear;
