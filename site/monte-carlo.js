@@ -1,4 +1,5 @@
 import { assumptionDefaults, defaults, scenarioRanges, simulate } from './model.js';
+import { completionHistogram, rankCompletionDrivers } from './completion-diagnostics.js';
 
 export const monteCarloDefaults = { uncertaintyPercent: 20, seed: 1, sampleCount: 256 };
 export const monteCarloLimits = { maxUncertaintyPercent: 100, maxSeed: 0xffffffff, maxSamples: 512 };
@@ -71,13 +72,13 @@ function atRanks(ordered, ranks) {
 export function runMonteCarlo(settings, options) {
   const run = prepareRun(settings, options);
   const inputs = drawScenarios(run);
-  const completionYears = [];
+  const outcomes = [];
   const samples = inputs.map(scenario => {
     const { years, completionYear, areaTarget } = simulate(scenario);
-    if (completionYear !== null) completionYears.push(completionYear);
+    outcomes.push(completionYear);
     return Float64Array.from(years, row => 100 * row.area / areaTarget);
   });
-  completionYears.sort((a, b) => a - b);
+  const completionYears = outcomes.filter(year => year !== null).sort((a, b) => a - b);
 
   const sampleCount = samples.length;
   const ranks = nearestRanks(sampleCount);
@@ -94,6 +95,8 @@ export function runMonteCarlo(settings, options) {
     years,
     completion: atRanks(completionYears, ranks),
     completedCount: completionYears.length,
+    histogram: completionHistogram(outcomes),
+    drivers: rankCompletionDrivers(inputs, outcomes, run.intervals.map(([key]) => key)),
     bounds: Object.fromEntries(run.intervals.map(([key, low, high]) => [key, [low, high]])),
     sampleCount
   };

@@ -1,3 +1,4 @@
+import { completionHistogram, spearmanCorrelation } from '../site/completion-diagnostics.js';
 import test from 'node:test';
 import { sweepCompletion } from '../site/sensitivity.js';
 import { runMonteCarlo, sampleScenarios } from '../site/monte-carlo.js';
@@ -205,4 +206,58 @@ test('Monte Carlo supports fixed and asymmetric bounds without changing the seed
     { usableMass: [20.5, 100] }, { unknown: [1, 2] }]) {
     assert.throws(() => sampleScenarios({}, { bounds: invalid }), RangeError);
   }
+});
+
+
+test('completion histogram uses contiguous inclusive bins and counts unreachable separately', () => {
+  assert.deepEqual(completionHistogram([null, 42, 42, null]),
+    { bins: [{ startYear: 42, endYear: 42, count: 2 }], unreachableCount: 2 });
+  assert.deepEqual(completionHistogram([null, null]), { bins: [], unreachableCount: 2 });
+
+  const outcomes = [20, 21, 22, 43, 44, null, null];
+  const { bins, unreachableCount } = completionHistogram(outcomes);
+  assert.equal(bins.length, 9);
+  assert.equal(bins[0].startYear, 20);
+  assert.equal(bins.at(-1).endYear, 44);
+  for (const [index, { startYear, endYear, count }] of bins.entries()) {
+    if (index > 0) assert.equal(startYear, bins[index - 1].endYear + 1);
+    assert.equal(count, outcomes.filter(year => year !== null && year >= startYear && year <= endYear).length);
+  }
+  assert.equal(bins.reduce((sum, bin) => sum + bin.count, unreachableCount), outcomes.length);
+});
+
+test('Spearman averages ties, orders unreachable after finite values, and handles constants', () => {
+  assert.equal(spearmanCorrelation([2, 3, 4], [6, 8, 10]), 1);
+  assert.equal(spearmanCorrelation([2, 3, 4], [10, 8, 6]), -1);
+  assert.equal(spearmanCorrelation([1, 1, 2, 3], [2, 1, null, null]), 8 / 9);
+  assert.equal(spearmanCorrelation([3, 3, 3], [2, 1, null]), null);
+  assert.equal(spearmanCorrelation([1, 2, 3], [null, null, null]), null);
+  assert.equal(spearmanCorrelation([1, 2, 3], [7, 7, 7]), null);
+});
+
+test('Monte Carlo diagnostics describe the same seeded samples as the percentile result', () => {
+  const options = { seed: 42, uncertaintyPercent: 20 };
+  const settings = { thickness: 1740 };
+  const result = runMonteCarlo(settings, options);
+  const outcomes = sampleScenarios(settings, options).map(scenario => simulate(scenario).completionYear);
+  assert.equal(result.completedCount, 95);
+  assert.equal(result.histogram.unreachableCount, 161);
+  assert.deepEqual(result.completion, { p10: 396, p50: null, p90: null });
+  for (const { startYear, endYear, count } of result.histogram.bins) {
+    assert.equal(count, outcomes.filter(year => year !== null && year >= startYear && year <= endYear).length);
+  }
+  // Reference coefficients computed by counting each sample's lower and tied values.
+  const expected = [
+    ['radius', 0.6311721674318821], ['density', 0.29277614058379503], ['efficiency', -0.26591958133550164],
+    ['thickness', 0.2572282945275333], ['doubling', 0.1630705144964699], ['seedRate', -0.05940918945357107],
+    ['usableMass', -0.03630509447178842]
+  ];
+  assert.deepEqual(result.drivers.map(driver => driver.key), expected.map(([key]) => key));
+  for (const [index, driver] of result.drivers.entries()) {
+    assert.ok(Math.abs(driver.rho - expected[index][1]) < 1e-12);
+  }
+  const fixed = runMonteCarlo({}, { seed: 42, uncertaintyPercent: 0, bounds: { thickness: [1740, 1741] } });
+  assert.deepEqual(fixed.histogram, { bins: [{ startYear: 444, endYear: 444, count: 120 }], unreachableCount: 136 });
+  assert.deepEqual(fixed.drivers[0], { key: 'thickness', rho: 1 });
+  assert.ok(fixed.drivers.slice(1).every(driver => driver.rho === null));
 });

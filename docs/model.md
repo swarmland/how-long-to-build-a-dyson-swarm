@@ -37,3 +37,10 @@ For each year, the sweep sorts coverage as a percentage of each sample's own tar
 Completion-year percentiles include every sample. Runs that never reach their target rank after every finite completion year. A percentile in that part of the distribution is unreachable. The fraction that reaches the target is reported separately.
 
 **Download Monte Carlo data (CSV)** saves one row per year with unrounded coverage percentiles. Each row also includes the completion-year percentiles, seed, spread, total and reachable counts, and the effective min/max pair for all seven inputs. A completion percentile beyond the reachable runs is written as `unreachable`.
+
+
+### Completion histogram and rank correlation
+
+Finite completion years are grouped into up to twelve contiguous, inclusive year intervals. Bins include both the first and last observed finite completion year. Unreachable runs are counted separately.
+
+The driver ranking uses [Spearman's rank-order correlation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.spearmanr.html) on the points in the same seeded run. Equal values receive their average rank. Unreachable outcomes share a rank after all finite completion years. A positive coefficient means larger settings tend to go with later or unreachable completion. A negative coefficient indicates the reverse. Fixed inputs and identical outcomes yield an unavailable coefficient. Drivers are ordered by absolute coefficient, with ties in control order.
