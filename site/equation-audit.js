@@ -1,3 +1,5 @@
+import { circularReleaseBeta, radiationMomentumSource, radiationPressure, radiationPressureSource,
+  speedOfLight, speedOfLightSource } from './radiation-pressure.js';
 import { nasaThermalBalanceSource, photovoltaicThermal, photovoltaicThermalDefaults,
   pvwattsTemperatureSource, stefanBoltzmannSource } from './photovoltaic-thermal.js';
 import { hohmannEquationSource, hohmannTransfer, nominalSolarMassParameter } from './hohmann-transfer.js';
@@ -22,6 +24,12 @@ export const equationLabels = {
   absorbedHeat: 'PV absorbed heat flux',
   photovoltaicTemperature: 'PV equilibrium temperature',
   photovoltaicPower: 'PV relative DC power',
+  radiationPressure: 'Solar radiation pressure',
+  radiationAcceleration: 'Outward radiation acceleration',
+  solarGravity: 'Inward solar gravitational acceleration',
+  radiationBeta: 'Radiation-pressure ratio β',
+  releaseEnergy: 'Specific energy after circular-speed release',
+  releaseStatus: 'Circular-speed release classification',
   coverage: 'Target coverage'
 };
 
@@ -36,6 +44,7 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   const thermal = photovoltaicThermal(scenario.radius, pvCoefficient);
   const { heatAbsorptance, emissivity, radiatingFaces, stefanBoltzmann, referenceTemperatureK } =
     photovoltaicThermalDefaults;
+  const radiation = radiationPressure(scenario.radius, filmMassPerArea);
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -64,6 +73,18 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       `max(0, 1 + (${pvCoefficient} ÷ 100) K⁻¹ × (${thermal.equilibriumTemperatureK} K − ${referenceTemperatureK} K)) × 100%`,
       `${thermal.powerMultiplier * 100}%`
     ],
+    radiationPressure: [`${incidentIrradiance} W/m² ÷ ${speedOfLight} m/s`, `${radiation.pressure} N/m²`],
+    radiationAcceleration: [`${radiation.pressure} N/m² ÷ ${filmMassPerArea} kg/m²`, `${radiation.radiationAcceleration} m/s²`],
+    solarGravity: [`${nominalSolarMassParameter} m³/s² ÷ (${orbitalRadiusMeters} m)²`, `${radiation.solarGravity} m/s²`],
+    radiationBeta: [
+      `${radiation.radiationAcceleration} m/s² ÷ ${radiation.solarGravity} m/s²`,
+      String(radiation.beta)
+    ],
+    releaseEnergy: [
+      `(${radiation.beta} − ${circularReleaseBeta}) × ${nominalSolarMassParameter} m³/s² ÷ ${orbitalRadiusMeters} m`,
+      `${radiation.releaseSpecificEnergy} J/kg`
+    ],
+    releaseStatus: [`Bound below β = ${circularReleaseBeta}, marginal at equality, unbound above`, radiation.releaseStatus],
     coverage: [`(${sample.area} m² ÷ ${areaTarget} m²) in percent`, `${coverageFraction * 100}%`]
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
@@ -112,6 +133,9 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient })
     `- [NASA spacecraft thermal balance](${nasaThermalBalanceSource}) for the steady-state radiative balance of the two-sided sheet.`,
     `- [PVWatts temperature correction](${pvwattsTemperatureSource}) for the relative DC factor at equal irradiance and a 25 °C reference.`,
     `- [CODATA Stefan–Boltzmann constant](${stefanBoltzmannSource}) for the radiative flux constant.`,
+    `- [Burns, Lamy and Soter on radiative forces](${radiationPressureSource}) for β as radiation force divided by gravity.`,
+    `- [NASA solar-sail momentum model](${radiationMomentumSource}) for the radiation force on a Sun-facing sheet.`,
+    `- [CODATA speed of light](${speedOfLightSource}) for the incident momentum per unit energy.`,
     'The thermal calculation uses illustrative optical properties and a fixed net absorbed heat fraction.',
     '- [Royal Society of Chemistry aluminium reference](https://periodic-table.rsc.org/element/13/Aluminium) for the default film density.',
     '- [Model equations and assumptions](https://github.com/swarmland/how-long-to-build-a-dyson-swarm/blob/main/docs/model.md).',
