@@ -242,6 +242,26 @@ test('built chart responds to each input', async () => {
     await rows.first().waitFor({state:'visible'});
     assert.equal(await rows.count(), 445);
     assert.equal(await rows.last().locator('td').first().textContent(), '444');
+    await page.goto(root);
+    await page.getByText('Physical assumptions', { exact: true }).click();
+    const settings = { ...defaults };
+    for (const [id, value] of Object.entries({ seedRate: 2000, usableMass: 20, density: 5400, radius: 100000 })) {
+      const before = await getChart();
+      await page.locator('#' + id).fill(String(value));
+      settings[id] = value;
+      const result = simulate(settings);
+      assert.equal(await page.locator('#result').textContent(),
+        result.completionYear === null ? 'Unreachable' : result.completionYear + ' years');
+      assert.notEqual(await getChart(), before);
+      assert.equal(new URL(page.url()).searchParams.get(id), String(value));
+    }
+    const updated = await getChart();
+    await page.reload();
+    assert.equal(await getChart(), updated);
+    await page.getByText('Physical assumptions', { exact: true }).click();
+    assert.equal(await page.locator('#usableMass').inputValue(), '20');
+    assert.equal(await page.locator('#radius').inputValue(), '100000');
+    assert.match(await page.locator('#summary').textContent(), /Available Mercury material/);
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

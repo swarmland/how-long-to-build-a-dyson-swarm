@@ -59,3 +59,30 @@ test('target crossing on adjacent sides of the Mercury mass limit', () => {
   assert.equal(cases, 10050);
   console.log('Verified', cases, 'mass-limit and zero-delivery scenarios.');
 });
+
+
+test('physical assumptions change only their intended model quantities', () => {
+  const baseline = simulate();
+  const fasterStart = simulate({ ...defaults, seedRate: 2000 });
+  assert.equal(fasterStart.years[1].harvested, 2 * baseline.years[1].harvested);
+  assert.equal(fasterStart.years.at(-1).harvested, mercuryMass);
+
+  const lessMaterial = simulate({ ...defaults, usableMass: 50 });
+  assert.equal(lessMaterial.years[1].harvested, baseline.years[1].harvested);
+  assert.equal(lessMaterial.years.at(-1).harvested, mercuryMass / 2);
+  assert.ok(lessMaterial.years.length < baseline.years.length);
+
+  const dense = simulate({ ...defaults, density: 5400 });
+  assert.equal(dense.years[10].launched, baseline.years[10].launched);
+  assert.equal(dense.years[10].area, baseline.years[10].area / 2);
+
+  const farther = simulate({ ...defaults, radius: 115818 });
+  assert.equal(farther.areaTarget, 4 * targetArea);
+  assert.deepEqual(farther.years, baseline.years);
+  assert.ok(farther.completionYear > baseline.completionYear);
+  assert.throws(() => simulate({ ...defaults, usableMass: 101 }), RangeError);
+  assert.throws(() => simulate({ ...defaults, seedRate: 0 }), RangeError);
+  const slow = simulate({ ...defaults, doubling: 50, seedRate: 100 });
+  assert.equal(slow.years.at(-1).harvested, mercuryMass);
+  assert.ok(slow.years.length > 2104);
+});
