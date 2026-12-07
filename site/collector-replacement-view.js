@@ -5,7 +5,7 @@ import { collectorEnergyRange, collectorEnergySource, collectorRecyclingEnergy }
 import { rocketEquationSource, standardGravity } from './ideal-propellant.js';
 import { joulesPerKilowattHour } from './refining-energy.js';
 import { maxOperatingYears, modeledYearSeconds } from './energy-return.js';
-import { electricStationkeepingIsp, electricStationkeepingSource, jetEnergySource, stationkeepingEnergy, stationkeepingSystemEfficiency, thrusterEfficiency, thrusterMassRange, thrusterMassSource } from './stationkeeping-energy.js';
+import { electricStationkeepingIsp, electricStationkeepingSource, jetEnergySource, stationkeepingEnergy, thrusterEfficiencyRange, thrusterMassRange, thrusterMassSource } from './stationkeeping-energy.js';
 import { renderSankey, showQuantities } from './sankey.js';
 
 function drawFilm(group, quantities, root, branches) {
@@ -43,6 +43,10 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   const stationkeepingIspValue = panel.querySelector('#stationkeeping-isp-value');
   const thrusterMass = panel.querySelector('#thruster-specific-mass');
   const thrusterMassValue = panel.querySelector('#thruster-specific-mass-value');
+  const efficiency = panel.querySelector('#thruster-efficiency');
+  const efficiencyValue = panel.querySelector('#thruster-efficiency-value');
+  const heatGroup = panel.querySelector('#thruster-heat');
+  const heatDiagram = heatGroup.querySelector('svg');
   const kilograms = new Intl.NumberFormat('en-US');
   const energyGroup = panel.querySelector('#collector-orbital-energy');
   const energyStatus = panel.querySelector('#collector-orbital-energy-status');
@@ -75,6 +79,8 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   setSharedSlider(stationkeepingIsp, electricStationkeepingIsp, query.get('stationkeeping-isp'));
   panel.querySelector('#thruster-mass-source').href = thrusterMassSource;
   setSharedSlider(thrusterMass, thrusterMassRange, query.get('thruster-mass'));
+  panel.querySelector('#thruster-efficiency-source').href = thrusterMassSource;
+  setSharedSlider(efficiency, thrusterEfficiencyRange, query.get('thruster-efficiency'));
   panel.querySelector('#collector-recycling-energy-source').href = collectorEnergySource;
   horizon.max = maxOperatingYears;
 
@@ -87,12 +93,17 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
 
   function showEnergy(row) {
     const budget = collectorRecyclingEnergy(row, scenarioRadius, powerSettings);
-    const electric = stationkeepingEnergy(row, budget, timeline.stationkeepingIsp);
+    const electric = stationkeepingEnergy(row, budget, timeline.stationkeepingIsp, efficiency.valueAsNumber);
     const sinks = ['mercury', 'draw', 'stationkeepingEnergy', 'remaining'];
     const energies = { intercepted: budget.interceptedJ, mercury: budget.mercuryJ, draw: budget.drawJ,
       stationkeepingEnergy: electric.drawJ, remaining: electric.remainingJ };
     renderSankey(energyDiagram, energies, [['intercepted'], sinks], sinks.map(key => ['intercepted', key]));
     showQuantities(energyGroup, energies, 'J');
+    const heatSinks = ['jet', 'thrusterHeat', 'processingHeat'];
+    const heat = { input: electric.drawJ, jet: electric.usefulJetJ, thrusterHeat: electric.thrusterHeatJ,
+      processingHeat: electric.processingHeatJ };
+    renderSankey(heatDiagram, heat, [['input'], heatSinks], heatSinks.map(key => ['input', key]));
+    showQuantities(heatGroup, heat, 'J');
     energyStatus.textContent = budget.shortfallJ > 0 ? 'Local swarm energy falls short of recycling demand.' :
       budget.demandJ === 0 ? 'No recycling energy is required in this interval.' :
         'Local swarm energy meets recycling demand in this interval.';
@@ -112,11 +123,19 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
     values.stationkeepingExhaust.textContent = standardGravity + ' m/s² × ' + timeline.stationkeepingIsp + ' s = ' +
       electric.exhaustSpeed + ' m/s';
     values.stationkeepingElectricDemand.textContent = '½ × ' + row.stationkeepingDrawKg + ' kg × (' +
-      electric.exhaustSpeed + ' m/s)² ÷ ' + stationkeepingSystemEfficiency + ' = ' + electric.demandJ + ' J';
+      electric.exhaustSpeed + ' m/s)² ÷ ' + electric.systemEfficiency + ' = ' + electric.demandJ + ' J';
     values.stationkeepingElectricDraw.textContent = 'min(' + electric.availableJ + ' J, ' + electric.demandJ + ' J) = ' + electric.drawJ + ' J';
     values.stationkeepingElectricShortfall.textContent = electric.demandJ + ' J − ' + electric.drawJ + ' J = ' + electric.shortfallJ + ' J';
     values.stationkeepingPower.textContent = budget.intervalSeconds === 0 ? '0 W (no operating interval)' :
       electric.drawJ + ' J ÷ ' + budget.intervalSeconds + ' s = ' + electric.averageDrawWatts + ' W';
+    values.systemEfficiency.textContent = electric.upstreamEfficiency + ' × ' + electric.efficiency + ' = ' + electric.systemEfficiency;
+    values.terminalEnergy.textContent = electric.drawJ + ' J × ' + electric.upstreamEfficiency + ' = ' + electric.terminalJ + ' J';
+    values.jetEnergy.textContent = electric.terminalJ + ' J × ' + electric.efficiency + ' = ' + electric.usefulJetJ + ' J';
+    values.thrusterHeat.textContent = electric.terminalJ + ' J − ' + electric.usefulJetJ + ' J = ' + electric.thrusterHeatJ + ' J';
+    values.processingHeat.textContent = electric.drawJ + ' J − ' + electric.terminalJ + ' J = ' + electric.processingHeatJ + ' J';
+    values.thermalPower.textContent = budget.intervalSeconds === 0 ? '0 W (no operating interval)' :
+      '(' + electric.thrusterHeatJ + ' J + ' + electric.processingHeatJ + ' J) ÷ ' + budget.intervalSeconds +
+      ' s = ' + electric.averageHeatWatts + ' W';
     values.orbitalBalance.textContent = budget.mercuryJ + ' J Mercury allocation + ' + budget.drawJ + ' J recycling + ' +
       electric.drawJ + ' J stationkeeping + ' + electric.remainingJ + ' J unused = ' + budget.interceptedJ + ' J intercepted';
   }
@@ -164,7 +183,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       ' kg = ' + row.stationkeepingShortfallKg + ' kg';
     const { thruster } = row;
     values.thrusterPower.textContent = '½ × ' + row.stationkeepingDrawKg + ' kg × (' + timeline.stationkeepingExhaustSpeed +
-      ' m/s)² ÷ (' + thrusterEfficiency + ' × ' + modeledYearSeconds + ' s × 1000 W/kW) = ' + thruster.terminalKW + ' kW';
+      ' m/s)² ÷ (' + timeline.terminalEfficiency + ' × ' + modeledYearSeconds + ' s × 1000 W/kW) = ' + thruster.terminalKW + ' kW';
     values.thrusterTarget.textContent = thruster.terminalKW + ' kW × ' + timeline.thrusterSpecificMass +
       ' kg/kW = ' + thruster.targetKg + ' kg';
     values.thrusterReserve.textContent = 'min(' + (afterTransmitterKg - row.stationkeepingDrawKg) + ' kg, max(0, ' +
@@ -210,12 +229,14 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
     stationkeepingIsp.setAttribute('aria-valuetext', stationkeepingIsp.value + ' seconds');
     thrusterMassValue.textContent = thrusterMass.value + ' kg/kW input';
     thrusterMass.setAttribute('aria-valuetext', thrusterMass.value + ' kilograms per terminal kilowatt');
+    efficiencyValue.textContent = efficiency.value + '%';
+    efficiency.setAttribute('aria-valuetext', efficiency.value + ' percent terminal efficiency');
     const options = {
       lossPercent: rate.valueAsNumber, operatingYears: horizon.valueAsNumber,
       recoveryPercent: recovery.valueAsNumber, plantCapitalKg: plantMass.valueAsNumber,
       transmitterSpecificMass: transmitter.valueAsNumber, busPercent: bus.valueAsNumber,
       stationkeepingDeltaV: stationkeeping.valueAsNumber, stationkeepingIsp: stationkeepingIsp.valueAsNumber,
-      thrusterSpecificMass: thrusterMass.valueAsNumber, ...swarm
+      thrusterSpecificMass: thrusterMass.valueAsNumber, thrusterEfficiencyPercent: efficiency.valueAsNumber, ...swarm
     };
     const settings = getSettings();
     powerSettings = { ...swarm, intensityKWhPerKg: intensity.valueAsNumber };
@@ -262,6 +283,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       'Orbital transmitter specific mass ' + timeline.transmitterSpecificMass + ' kg/kW',
       'Stationkeeping delta-v ' + timeline.stationkeepingDeltaV + ' m/s per year at Isp ' + timeline.stationkeepingIsp + ' s',
       'Thruster specific mass ' + timeline.thrusterSpecificMass + ' kg/kW input',
+      'Thruster terminal efficiency ' + efficiency.value + '%',
       'Collector structural support ' + timeline.busPercent + '% of the expansion package',
       'Orbital recycling energy intensity ' + powerSettings.intensityKWhPerKg + ' kWh/kg recovered',
       'Swarm geometry ' + powerSettings.shellCount + ' shell(s), Mercury allocation ' + powerSettings.allocationPercent + '%',
@@ -287,7 +309,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   });
 
   for (const control of [horizon, rate, recovery, intensity, plantMass, transmitter]) control.addEventListener('input', render);
-  for (const control of [bus, stationkeeping, stationkeepingIsp, thrusterMass]) control.addEventListener('input', () => {
+  for (const control of [bus, stationkeeping, stationkeepingIsp, thrusterMass, efficiency]) control.addEventListener('input', () => {
     syncAddress();
     render();
   });
@@ -309,6 +331,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
     'collector-support': bus.valueAsNumber === collectorBusRange.value ? undefined : bus.valueAsNumber,
     'stationkeeping-dv': stationkeeping.valueAsNumber === stationkeepingRange.value ? undefined : stationkeeping.valueAsNumber,
     'stationkeeping-isp': stationkeepingIsp.valueAsNumber === electricStationkeepingIsp.value ? undefined : stationkeepingIsp.valueAsNumber,
-    'thruster-mass': thrusterMass.valueAsNumber === thrusterMassRange.value ? undefined : thrusterMass.valueAsNumber
+    'thruster-mass': thrusterMass.valueAsNumber === thrusterMassRange.value ? undefined : thrusterMass.valueAsNumber,
+    'thruster-efficiency': efficiency.valueAsNumber === thrusterEfficiencyRange.value ? undefined : efficiency.valueAsNumber
   }) };
 }
