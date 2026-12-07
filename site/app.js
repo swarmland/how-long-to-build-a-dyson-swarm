@@ -1,3 +1,4 @@
+import { heliocentricPropellant, specificImpulseRange } from './ideal-propellant.js';
 import { planeChange, planeChangeAngleRange, planeChangeSource } from './plane-change.js';
 import { circularReleaseBeta, radiationPressure, radiationPressureSource } from './radiation-pressure.js';
 import { nasaThermalBalanceSource, photovoltaicThermal, photovoltaicThermalDefaults,
@@ -70,10 +71,28 @@ Object.assign(planeSlider, { min: minPlaneAngle, max: maxPlaneAngle, value: plan
 planeSlider.addEventListener('input', () => {
   planeAngle = planeSlider.valueAsNumber;
   renderPlaneChange();
+  renderOrbitalPropellant();
   processFlows.render();
   syncAddress();
 });
 document.querySelector('#plane-change-source').href = planeChangeSource;
+const ispSlider = document.querySelector('#specific-impulse');
+const ispDisplay = document.querySelector('#specific-impulse-value');
+const propellantDeltaV = document.querySelector('#orbital-propellant-delta-v');
+const wetDryRatio = document.querySelector('#orbital-wet-dry-ratio');
+const propellantPerKg = document.querySelector('#orbital-propellant-per-kg');
+const { min: minIsp, max: maxIsp, value: defaultIsp } = specificImpulseRange;
+const savedIsp = Number(query.get('isp'));
+let specificImpulse = Number.isInteger(savedIsp) && savedIsp >= minIsp && savedIsp <= maxIsp
+  ? savedIsp
+  : defaultIsp;
+Object.assign(ispSlider, { min: minIsp, max: maxIsp, value: specificImpulse });
+ispSlider.addEventListener('input', () => {
+  specificImpulse = ispSlider.valueAsNumber;
+  renderOrbitalPropellant();
+  processFlows.render();
+  syncAddress();
+});
 const scaleChoice = document.querySelector('#vertical-scale');
 scaleChoice.value = query.get('scale') === 'linear' ? 'linear' : 'log';
 scaleChoice.addEventListener('change', () => {
@@ -93,10 +112,11 @@ function syncAddress() {
     ...settings, ...monteCarlo.shareParameters(), ...parameterGrid.shareParameters(), ...processFlows.shareParameters(),
     'pv-coefficient': pvCoefficient,
     'plane-angle': planeAngle,
+    isp: specificImpulse,
     year: inspectedYear, scale: scaleChoice.value, 'annual-open': annualResults.open ? 1 : undefined,
     'sensitivity-open': sensitivity.open ? 1 : undefined
   };
-  const omitted = { ...scenarioDefaults, 'pv-coefficient': pvCoefficientDefault, 'plane-angle': defaultPlaneAngle,
+  const omitted = { ...scenarioDefaults, 'pv-coefficient': pvCoefficientDefault, 'plane-angle': defaultPlaneAngle, isp: defaultIsp,
     year: 0, scale: 'log', compare: 0, mc: 0,
     'mc-spread': monteCarloDefaults.uncertaintyPercent, 'mc-seed': monteCarloDefaults.seed };
   parameters.compare = Number(comparing);
@@ -484,8 +504,18 @@ function renderPlaneChange() {
   planeDeltaV.textContent = deltaV.toFixed(2) + ' m/s';
 }
 
+function renderOrbitalPropellant() {
+  const propellant = heliocentricPropellant(settings.radius, planeAngle, specificImpulse);
+  ispDisplay.textContent = specificImpulse + ' s';
+  ispSlider.setAttribute('aria-valuetext', specificImpulse + ' seconds');
+  propellantDeltaV.textContent = propellant.totalDeltaV.toFixed(2) + ' m/s';
+  wetDryRatio.textContent = String(Number(propellant.wetDryRatio.toPrecision(6)));
+  propellantPerKg.textContent = Number(propellant.propellantDryRatio.toPrecision(6)) + ' kg/kg';
+}
+
 function render() {
   current = simulate(settings);
+  renderOrbitalPropellant();
   renderPvThermal();
   renderPlaneChange();
   const { areaTarget: shellArea, incidentIrradiance } = orbitalEnvironment(settings.radius);
@@ -558,13 +588,14 @@ const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query
 const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
 const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
-  downloadFile, syncAddress, downloadCsv, () => ({ pvCoefficient, planeAngle }));
+  downloadFile, syncAddress, downloadCsv, () => ({ pvCoefficient, planeAngle, specificImpulse }));
 const collectorReplacement = collectorReplacementPanel(document.querySelector('#collector-replacement'), () => settings);
 const goalSeek = goalSeekPanel(document.querySelector('#goal-seek'), controlFields, () => settings, applyScenarioA);
 snapshotTools(document.querySelector('#snapshot-tools'), () => ({
   scenarioA: settings,
   ...(pvCoefficient === pvCoefficientDefault ? {} : { pvCoefficient }),
   ...(planeAngle === defaultPlaneAngle ? {} : { planeAngle }),
+  ...(specificImpulse === defaultIsp ? {} : { specificImpulse }),
   scenarioB: secondarySettings,
   comparing,
   year: inspectedYear,

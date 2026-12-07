@@ -1,3 +1,4 @@
+import { specificImpulseRange } from './ideal-propellant.js';
 import { planeChangeAngleRange } from './plane-change.js';
 import { shellCountRange } from './shell-shading.js';
 import { validPvTemperatureCoefficient } from './photovoltaic-thermal.js';
@@ -79,10 +80,12 @@ function canonicalState(value) {
   const raw = object(value, 'Snapshot state');
   const hasPvCoefficient = Object.hasOwn(raw, 'pvCoefficient');
   const hasPlaneAngle = Object.hasOwn(raw, 'planeAngle');
+  const hasSpecificImpulse = Object.hasOwn(raw, 'specificImpulse');
   const state = shape(value, [
     'scenarioA', 'scenarioB', 'comparing', 'year', 'scale', 'annualOpen', 'sensitivityOpen', 'monteCarlo', 'grid', 'flow',
     ...(hasPvCoefficient ? ['pvCoefficient'] : []),
-    ...(hasPlaneAngle ? ['planeAngle'] : [])
+    ...(hasPlaneAngle ? ['planeAngle'] : []),
+    ...(hasSpecificImpulse ? ['specificImpulse'] : [])
   ], 'Snapshot state');
   if (hasPvCoefficient && !validPvTemperatureCoefficient(state.pvCoefficient)) {
     throw new RangeError('PV temperature coefficient must be between −1 and 0 %/K in hundredths.');
@@ -112,6 +115,8 @@ function canonicalState(value) {
     ...(hasPvCoefficient ? { pvCoefficient: state.pvCoefficient } : {}),
     ...(hasPlaneAngle ? { planeAngle: integer(state.planeAngle, planeChangeAngleRange.min,
       planeChangeAngleRange.max, 'Plane-change angle') } : {}),
+    ...(hasSpecificImpulse ? { specificImpulse: integer(state.specificImpulse, specificImpulseRange.min,
+      specificImpulseRange.max, 'Specific impulse') } : {}),
     scenarioB: b,
     comparing,
     year: integer(state.year, 0, Math.max(depletionA, depletionB), 'Chart year'),
