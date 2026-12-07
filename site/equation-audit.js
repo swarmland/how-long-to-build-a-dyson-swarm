@@ -1,3 +1,4 @@
+import { propellantProductionDemand, propellantProductionSource } from './propellant-production.js';
 import { joulesPerKilowattHour, refiningEnergyDemand, refiningEnergySource, refiningIntensityRange } from './refining-energy.js';
 import { defaultAssistedLaunchPercent, launchWorkSource, mercuryLaunchAssistance } from './mercury-launch-assistance.js';
 import { swarmPowerTransfer, swarmTransferDefaults, swarmTransferSource } from './swarm-power-transfer.js';
@@ -62,7 +63,9 @@ export const equationLabels = {
   annualRefinedMass: 'Annual refined aluminium-equivalent mass',
   refiningIntensity: 'Refining and smelting intensity in SI',
   refiningEnergy: 'Annual refining and smelting demand',
-  mercuryDemand: 'Annual mining, refining and delivery demand',
+  propellantProductionIntensity: 'Propellant production intensity in SI',
+  propellantProductionEnergy: 'Annual propellant production demand',
+  mercuryDemand: 'Combined annual process demand',
   mercuryEnergyShortfall: 'Annual energy shortfall',
   mercuryFlowShare: 'Share of planned flow supported',
   launchStackMass: 'Planned surface-to-orbit handoff mass',
@@ -131,6 +134,7 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
     ...refiningEnergyDemand(slagYear.harvested, oreFraction), usableOrePercent: oreFraction,
     intensityKWhPerKg: refiningIntensityRange.value, annualHarvest: slagYear.harvested
   };
+  const production = powerBudget?.production ?? propellantProductionDemand(slagYear.propellant);
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -210,8 +214,14 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       `${refining.intensityKWhPerKg} kWh/kg × ${joulesPerKilowattHour} J/kWh`, `${refining.intensityJPerKg} J/kg`
     ],
     refiningEnergy: [`${refining.refinedMass} kg × ${refining.intensityJPerKg} J/kg`, `${refining.refiningJ} J`],
+    propellantProductionIntensity: [
+      `${production.intensityKWhPerKg} kWh/kg × ${joulesPerKilowattHour} J/kWh`, `${production.intensityJPerKg} J/kg`
+    ],
+    propellantProductionEnergy: [
+      `${production.propellantMass} kg allocated propellant × ${production.intensityJPerKg} J/kg`, `${production.productionJ} J`
+    ],
     mercuryDemand: power.demandJ === null ? ['Mining and delivery intensities required', 'Unavailable'] : [
-      `${power.annualHarvest} kg × ${power.miningIntensity} J/kg + ${refining.refiningJ} J + ${power.annualDelivery} kg × ${power.deliveryIntensity} J/kg`,
+      `${power.annualHarvest} kg × ${power.miningIntensity} J/kg + ${refining.refiningJ} J + ${power.annualDelivery} kg × ${power.deliveryIntensity} J/kg + ${production.productionJ} J`,
       `${power.demandJ} J`
     ],
     mercuryEnergyShortfall: power.shortfallJ === null ? ['Calculated from annual demand', 'Unavailable'] : [
@@ -287,10 +297,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -310,7 +320,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['Share of swarm power sent', swarm.allocationPercent, '%'],
     ['End-to-end transfer efficiency', swarm.efficiencyPercent, '%'],
     ['Mass-driver launch fraction', launch.assistedPercent, '%'],
-    ['Refining and smelting intensity', refining.intensityKWhPerKg, 'kWh/kg refined']
+    ['Refining and smelting intensity', refining.intensityKWhPerKg, 'kWh/kg refined'],
+    ['Propellant production intensity', production.intensityKWhPerKg, 'kWh/kg propellant']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -341,6 +352,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA space-based solar power study](${swarmTransferSource}) for separating collection, conversion, transmission and delivery.`,
     `- [NASA projected solar input](${projectedSolarAreaSource}) for irradiance times the remnant disk area normal to sunlight.`,
     `- [MESSENGER feedstock proxy](${usableOreSource}) for the illustrative ore fraction. Slag recovery is a hypothetical scenario input.`,
+    `- [U.S. DOE hydrogen system-status proxy](${propellantProductionSource}) for the illustrative propellant production energy scale.`,
     `- [U.S. DOE terrestrial process-energy proxy](${refiningEnergySource}) for the refining and smelting terms per kilogram of aluminium output.`,
     `- [Kinetic-energy equation](${launchWorkSource}) for the ideal electrical lower bound on assisted Mercury ascent.`,
     `- [NASA Glenn ideal rocket equation](${rocketEquationSource}) and [NIST standard gravity](${standardGravitySource}) for the heliocentric propellant calculation.`,

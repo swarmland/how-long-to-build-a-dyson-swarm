@@ -38,6 +38,7 @@ function restoreParameters(state) {
     'swarm-efficiency': flow.swarmEfficiency,
     'assisted-launch': flow.assistedLaunchPercent,
     'refining-intensity': flow.refiningIntensity,
+    'propellant-production-intensity': flow.propellantProductionIntensity,
     'flow-mining': flow.miningJoulesPerKg,
     'flow-delivery': flow.deliveryJoulesPerKg
   };

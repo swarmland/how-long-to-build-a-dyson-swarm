@@ -246,3 +246,5 @@ The propellant production diagnostic counts the selected year’s actual consume
 The default **55 kWh/kg** is a terrestrial energy scale taken from the 2022 system-status hydrogen figure in the [U.S. DOE PEM electrolysis targets](https://www.energy.gov/cmei/fuels/technical-targets-proton-exchange-membrane-electrolysis). It is an illustrative proxy with no assumed Mercury process, product identity or feedstock. The user can vary the intensity independently of the mass recovery assumption.
 
 The output is readable even with missing mining or delivery energy inputs. With a complete demand estimate, it enters the annual power comparison once, in addition to mining, refining and delivery. This energy estimate does not feed back into the slag allocation or the material trajectory.
+
+The offline control accepts whole production intensities from 0 to 200 kWh/kg. Share links and optional version 1 snapshot state retain nondefault settings, while existing inputs use the illustrative 55 kWh/kg value.

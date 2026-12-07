@@ -122,6 +122,7 @@
 <p>The solar ceiling uses Mercury’s nominal orbit, the remnant’s projected area and the selected year’s elapsed time. <a id="mercury-solar-area-source">NASA projected solar input</a></p>
 <p>Ideal launch work uses the kinetic energy at the start-of-year Mercury escape speed. <a id="launch-work-source">Kinetic-energy equation</a></p>
 <p>Refining energy applies to the annual aluminium-equivalent output. <a id="refining-audit-source">U.S. DOE terrestrial process-energy proxy</a></p>
+<p>Propellant production uses the selected year’s allocated consumed mass. <a id="propellant-production-audit-source">U.S. DOE hydrogen system-status proxy</a></p>
 <dl aria-label="Substituted simulator equations"></dl>
 <p><code>expm1(x)</code> means <code>exp(x) − 1</code>.</p>
 <button id="download-equation-audit" type="button">Download Markdown audit report</button>
@@ -175,6 +176,9 @@
 <label>Refining and smelting intensity <input id="refining-intensity" type="range" step="0.01" aria-describedby="refining-intensity-value refining-intensity-method"></label>
 <output id="refining-intensity-value" for="refining-intensity"></output>
 <p id="refining-intensity-method">Mining uses raw ore kilograms, refining uses aluminium-equivalent output, and delivery uses planned film kilograms. The refining default is a terrestrial process-energy proxy. <a id="refining-intensity-source">U.S. DOE refining and smelting energy table</a></p>
+<label>Propellant production intensity <input id="propellant-production-intensity" type="range" step="1" aria-describedby="propellant-production-value propellant-production-method"></label>
+<output id="propellant-production-value" for="propellant-production-intensity"></output>
+<p id="propellant-production-method">The estimate uses propellant consumed in the selected year’s slag budget. The default is a terrestrial hydrogen-production benchmark used as an energy proxy. <a id="propellant-production-source">U.S. DOE system energy benchmark</a></p>
 <p id="flow-status" role="status"></p>
 <section id="mercury-power" aria-labelledby="mercury-power-title">
 <h3 id="mercury-power-title">Mercury processing power ceiling</h3>
@@ -194,6 +198,7 @@
 <div><dt>Swarm power received at Mercury</dt><dd id="swarm-power-received"></dd></div>
 <div><dt>Available annual energy</dt><dd id="mercury-power-energy"></dd></div>
 <div><dt>Refining and smelting demand</dt><dd id="mercury-refining-energy"></dd></div>
+<div><dt>Propellant production demand</dt><dd id="mercury-propellant-production-energy"></dd></div>
 <div><dt>Combined process demand</dt><dd id="mercury-total-energy-demand"></dd></div>
 <div><dt>Annual energy shortfall</dt><dd id="mercury-power-shortfall"></dd></div>
 <div><dt>Planned process flow supported</dt><dd id="mercury-power-supported"></dd></div>

@@ -1,3 +1,4 @@
+import { propellantProductionDemand, propellantProductionRange, propellantProductionSource } from './propellant-production.js';
 import { defaultUsableOrePercent } from './ore-refining.js';
 import { refiningEnergyDemand, refiningEnergySource, refiningIntensityRange } from './refining-energy.js';
 import { defaultAssistedLaunchPercent, mercuryLaunchAssistance } from './mercury-launch-assistance.js';
@@ -84,6 +85,15 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     savedRefining >= minRefining && savedRefining <= maxRefining ? savedRefining : defaultRefining;
   Object.assign(refiningSlider, { min: minRefining, max: maxRefining, value: initialRefining });
   panel.querySelector('#refining-intensity-source').href = refiningEnergySource;
+  const propellantSlider = panel.querySelector('#propellant-production-intensity');
+  const propellantLabel = panel.querySelector('#propellant-production-value');
+  const propellantReadout = panel.querySelector('#mercury-propellant-production-energy');
+  const { min: minProduction, max: maxProduction, value: defaultProduction } = propellantProductionRange;
+  const savedProduction = Number(query.get('propellant-production-intensity'));
+  const initialProduction = query.has('propellant-production-intensity') && Number.isInteger(savedProduction) &&
+    savedProduction >= minProduction && savedProduction <= maxProduction ? savedProduction : defaultProduction;
+  Object.assign(propellantSlider, { min: minProduction, max: maxProduction, value: initialProduction });
+  panel.querySelector('#propellant-production-source').href = propellantProductionSource;
   const mining = panel.querySelector('#flow-mining');
   const delivery = panel.querySelector('#flow-delivery');
   const massGroup = panel.querySelector('#flow-mass');
@@ -100,7 +110,10 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
   }), downloadCsv);
 
-  function showPower(power, swarm, refining) {
+  function showPower(power, swarm, refining, production) {
+    propellantLabel.textContent = production.intensityKWhPerKg + ' kWh/kg propellant';
+    propellantSlider.setAttribute('aria-valuetext', production.intensityKWhPerKg + ' kilowatt-hours per kilogram');
+    propellantReadout.textContent = production.productionJ.toExponential(4) + ' J';
     refiningLabel.textContent = refining.intensityKWhPerKg.toFixed(2) + ' kWh/kg refined';
     refiningSlider.setAttribute('aria-valuetext', refining.intensityKWhPerKg + ' kilowatt-hours per refined kilogram');
     refiningReadout.textContent = refining.refiningJ.toExponential(4) + ' J';
@@ -191,12 +204,22 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       status.textContent = error.message;
       refining = refiningEnergyDemand(mass.harvested, usableOrePercent, intensityKWhPerKg);
     }
-    const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, refining.totalDemandJ, swarm.receivedWatts);
+    const slagBudget = ore.budget();
+    const propellantMass = slagBudget.years[selected].annual.propellant;
+    const productionIntensity = propellantSlider.valueAsNumber;
+    let production;
+    try {
+      production = propellantProductionDemand(propellantMass, productionIntensity, refining.totalDemandJ);
+    } catch (error) {
+      status.textContent = error.message;
+      production = propellantProductionDemand(propellantMass, productionIntensity);
+    }
+    const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, production.totalDemandJ, swarm.receivedWatts);
     const refiningAudit = { ...refining, usableOrePercent, intensityKWhPerKg, annualHarvest: mass.harvested };
-    showPower(power, swarm, refiningAudit);
+    showPower(power, swarm, refiningAudit, production);
     equationAudit.render(selected, scenario, {
-      ...diagnostics, shellCount, slagBudget: ore.budget, launchAssistance: { ...launch, assistedPercent },
-      powerBudget: { ...power, swarm, refining: refiningAudit, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
+      ...diagnostics, shellCount, slagBudget: () => slagBudget, launchAssistance: { ...launch, assistedPercent },
+      powerBudget: { ...power, swarm, refining: refiningAudit, production, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
     });
     energyReturns.render();
   }
@@ -233,7 +256,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     changed();
   });
   shellCountInput.addEventListener('blur', () => { shellCountInput.value = shellCount; });
-  for (const input of [beam, swarmShare, swarmEfficiency, launchShare, refiningSlider]) {
+  for (const input of [beam, swarmShare, swarmEfficiency, launchShare, refiningSlider, propellantSlider]) {
     input.addEventListener('input', () => {
       receivedPowerPW = beam.valueAsNumber;
       showYear();
@@ -270,6 +293,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       ...(swarmEfficiency.valueAsNumber === swarmTransferDefaults.efficiencyPercent ? {} : { swarmEfficiency: swarmEfficiency.valueAsNumber }),
       ...(launchShare.valueAsNumber === defaultAssistedLaunchPercent ? {} : { assistedLaunchPercent: launchShare.valueAsNumber }),
       ...(refiningSlider.valueAsNumber === defaultRefining ? {} : { refiningIntensity: refiningSlider.valueAsNumber }),
+      ...(propellantSlider.valueAsNumber === defaultProduction ? {} : { propellantProductionIntensity: propellantSlider.valueAsNumber }),
       miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
     };
   }
@@ -287,6 +311,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'swarm-efficiency': swarmEfficiency.valueAsNumber === swarmTransferDefaults.efficiencyPercent ? undefined : swarmEfficiency.valueAsNumber,
       'assisted-launch': launchShare.valueAsNumber === defaultAssistedLaunchPercent ? undefined : launchShare.valueAsNumber,
       'refining-intensity': refiningSlider.valueAsNumber === defaultRefining ? undefined : refiningSlider.valueAsNumber,
+      'propellant-production-intensity': propellantSlider.valueAsNumber === defaultProduction ? undefined : propellantSlider.valueAsNumber,
       'flow-mining': readIntensity(mining) ?? undefined,
       'flow-delivery': readIntensity(delivery) ?? undefined
     };
