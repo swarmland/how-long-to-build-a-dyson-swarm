@@ -589,7 +589,7 @@ const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid
 const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
 const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
   downloadFile, syncAddress, downloadCsv, () => ({ pvCoefficient, planeAngle, specificImpulse }));
-const collectorReplacement = collectorReplacementPanel(document.querySelector('#collector-replacement'), () => settings);
+const collectorReplacement = collectorReplacementPanel(document.querySelector('#collector-replacement'), () => settings, downloadFile);
 const goalSeek = goalSeekPanel(document.querySelector('#goal-seek'), controlFields, () => settings, applyScenarioA);
 snapshotTools(document.querySelector('#snapshot-tools'), () => ({
   scenarioA: settings,

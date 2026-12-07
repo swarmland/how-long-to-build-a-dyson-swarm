@@ -392,22 +392,49 @@
 <div class="replacement-controls">
 <label>Annual collector loss <input id="collector-loss" type="range" min="0" max="100" step="0.1" aria-describedby="collector-loss-value"></label>
 <output id="collector-loss-value" for="collector-loss"></output>
+<label>In-orbit collector film recovery <input id="collector-film-recovery" type="range" step="0.1" aria-describedby="collector-film-recovery-value collector-film-recovery-method"></label>
+<output id="collector-film-recovery-value" for="collector-film-recovery"></output>
 <label>Operating years after depletion <input id="replacement-operating-years" type="number" min="0" step="1" value="100" required></label>
 </div>
 <p>The illustrative default uses the upper end of the annual short-circuit current decline measured on the ISS P6 solar arrays as an effective-area proxy. <a id="collector-loss-source">NASA P6 degradation measurements</a></p>
+<p id="collector-film-recovery-method">Recovered film offsets replacement before newly delivered material. The starting yield is a terrestrial photovoltaic recycling proxy. <a id="collector-film-recovery-source">JRC photovoltaic recycling study</a></p>
 <p id="replacement-status" role="status"></p>
 <div id="replacement-results" hidden>
 <label class="inspect">Inspect replacement year <input id="replacement-inspect-year" type="number" min="0" step="1" required></label>
 <p data-replacement-value="coverage"></p>
+<div class="collector-film-flows">
+<section id="collector-retired-film" aria-labelledby="collector-retired-heading">
+<h4 id="collector-retired-heading">Retired film</h4>
+<svg viewBox="0 0 462 166" role="img" aria-label="Selected-year retired collector film flows"></svg>
+<dl class="flow-values">
+<div><dt data-node="retired">Equivalent lost film</dt><dd data-flow-value="retired"></dd></div>
+<div><dt data-node="recovered">Recovered film</dt><dd data-flow-value="recovered"></dd></div>
+<div><dt data-node="residue">Unrecovered film</dt><dd data-flow-value="residue"></dd></div>
+</dl>
+</section>
+<section id="collector-virgin-film" aria-labelledby="collector-virgin-heading">
+<h4 id="collector-virgin-heading">Newly delivered film</h4>
+<svg viewBox="0 0 462 166" role="img" aria-label="Selected-year virgin collector film flows"></svg>
+<dl class="flow-values">
+<div><dt data-node="delivered">Delivered film</dt><dd data-flow-value="delivered"></dd></div>
+<div><dt data-node="replacement">Virgin replacement</dt><dd data-flow-value="replacement"></dd></div>
+<div><dt data-node="expansion">Virgin expansion</dt><dd data-flow-value="expansion"></dd></div>
+</dl>
+</section>
+</div>
 <h4>Replacement mass audit for the selected year</h4>
 <dl class="replacement-audit">
 <dt>Film areal mass</dt><dd data-replacement-value="film"></dd>
 <dt>Lost effective area</dt><dd data-replacement-value="loss"></dd>
 <dt>Replacement need</dt><dd data-replacement-value="need"></dd>
-<dt>Replacement film</dt><dd data-replacement-value="replacement"></dd>
+<dt>Recovered replacement film</dt><dd data-replacement-value="recovered"></dd>
+<dt>Unrecovered film</dt><dd data-replacement-value="residue"></dd>
+<dt>Virgin replacement film</dt><dd data-replacement-value="replacement"></dd>
+<dt>Unfunded replacement</dt><dd data-replacement-value="unfunded"></dd>
 <dt>Expansion film</dt><dd data-replacement-value="expansion"></dd>
 <dt>Active collector area</dt><dd data-replacement-value="active"></dd>
 </dl>
+<p><button id="download-collector-replacement" type="button">Download collector replacement audit</button></p>
 </div>
 </details>
 <details id="goal-seek"><summary>Find a setting for a completion year</summary>
