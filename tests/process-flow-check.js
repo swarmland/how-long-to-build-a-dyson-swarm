@@ -38,6 +38,10 @@ export async function checkProcessFlows(page, address) {
   assert.match(await panel.getByRole('link', { name: 'U.S. DOE refining and smelting energy table' }).getAttribute('href'), /energy\.gov/);
   assert.equal(await powerShortfall.textContent(), 'Unavailable');
   assert.match(await powerStatus.textContent(), /Enter both process intensities/);
+  const ore = panel.locator('#ore-refining');
+  await ore.locator('summary').click();
+  await ore.getByRole('slider', { name: 'Capital recycling energy intensity' }).press('Home');
+  await ore.locator('summary').click();
 
   await mining.fill('2');
   assert.equal(await energy.isVisible(), false);
@@ -206,7 +210,6 @@ export async function checkProcessFlows(page, address) {
   for (const key of ['annualRefinedMass','refiningIntensity','refiningEnergy','mercuryDemand','mercuryEnergyShortfall']) {
     assert.ok(refineryReport.includes(await result(key).locator('..').textContent()));
   }
-  const ore = panel.locator('#ore-refining');
   await ore.locator('summary').click();
   await ore.getByRole('slider', { name: 'Usable ore fraction' }).fill('0');
   assert.equal(await result('refiningEnergy').textContent(), '0 J');

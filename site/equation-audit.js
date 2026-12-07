@@ -1,3 +1,4 @@
+import { capitalRecyclingDemand, capitalRecyclingEnergySource } from './capital-recycling-energy.js';
 import { capitalLifetimeSource, capitalLifetimeTimeline, capitalRecoveryRange, capitalRecoverySource } from './capital-lifetime.js';
 import { launcherCapitalSource, launcherCapitalTimeline } from './launcher-capital.js';
 import { modeledYearSeconds } from './energy-return.js';
@@ -102,6 +103,9 @@ export const equationLabels = {
   refiningEnergy: 'Annual refining and smelting demand',
   propellantProductionIntensity: 'Propellant production intensity in SI',
   propellantProductionEnergy: 'Annual propellant production demand',
+  recyclingEnergyIntensity: 'Capital recycling intensity in SI',
+  recyclingEnergyMass: 'Recovered output used for the energy estimate',
+  recyclingEnergyAnnual: 'Annual capital recycling demand',
   mercuryDemand: 'Combined annual process demand',
   mercuryEnergyShortfall: 'Annual energy shortfall',
   mercuryFlowShare: 'Share of planned flow supported',
@@ -196,6 +200,7 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
     `${harvested} kg`
   ];
   const { row: equipment, lifetime: equipmentLifetime, seedMass, recoveryPercent: equipmentRecoveryPercent } = equipmentBudget;
+  const recycling = powerBudget?.recycling ?? capitalRecyclingDemand(equipment.recovery.recovered);
   const equipmentPartition = ({ harvested, slag, capital, plant, launcher, replacement, delivered, undelivered }) => [
     `${slag} kg slag + ${capital} kg factory capital + ${plant} kg surface plant + ${launcher} kg launcher + ${replacement} kg virgin replacement + ${delivered} kg delivered + ${undelivered} kg undelivered`,
     `${harvested} kg`
@@ -290,8 +295,17 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
     propellantProductionEnergy: [
       `${production.propellantMass} kg allocated propellant × ${production.intensityJPerKg} J/kg`, `${production.productionJ} J`
     ],
+    recyclingEnergyIntensity: [
+      `${recycling.intensityKWhPerKg} kWh/kg × ${joulesPerKilowattHour} J/kWh`, `${recycling.intensityJPerKg} J/kg`
+    ],
+    recyclingEnergyMass: [
+      `${equipment.retired} kg retired × ${equipmentRecoveryPercent}% recovered`, `${recycling.recoveredMass} kg`
+    ],
+    recyclingEnergyAnnual: [
+      `${recycling.recoveredMass} kg × ${recycling.intensityJPerKg} J/kg`, `${recycling.recyclingJ} J`
+    ],
     mercuryDemand: power.demandJ === null ? ['Mining and delivery intensities required', 'Unavailable'] : [
-      `${power.annualHarvest} kg × ${power.miningIntensity} J/kg + ${refining.refiningJ} J + ${power.annualDelivery} kg × ${power.deliveryIntensity} J/kg + ${production.productionJ} J`,
+      `${power.annualHarvest} kg × ${power.miningIntensity} J/kg + ${refining.refiningJ} J + ${power.annualDelivery} kg × ${power.deliveryIntensity} J/kg + ${production.productionJ} J + ${recycling.recyclingJ} J`,
       `${power.demandJ} J`
     ],
     mercuryEnergyShortfall: power.shortfallJ === null ? ['Calculated from annual demand', 'Unavailable'] : [
@@ -455,10 +469,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio: factory.capitalRatio, plantSpecificMass, launcherMass, equipmentLifetime, equipmentRecoveryPercent };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio: factory.capitalRatio, plantSpecificMass, launcherMass, equipmentLifetime, equipmentRecoveryPercent, recycling };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio, plantSpecificMass, launcherMass, equipmentLifetime, equipmentRecoveryPercent }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio, plantSpecificMass, launcherMass, equipmentLifetime, equipmentRecoveryPercent, recycling }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -484,7 +498,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['Surface power plant specific mass', plantSpecificMass, 'kg/kW'],
     ['Mass-driver capital mass', launcherMass, 'kg'],
     ['Capital equipment lifetime', equipmentLifetime, 'years'],
-    ['Capital equipment recovery yield', equipmentRecoveryPercent, '%']
+    ['Capital equipment recovery yield', equipmentRecoveryPercent, '%'],
+    ['Capital recycling energy intensity', recycling.intensityKWhPerKg, 'kWh/kg recovered']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -516,6 +531,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA projected solar input](${projectedSolarAreaSource}) for irradiance times the remnant disk area normal to sunlight.`,
     `- [MESSENGER feedstock proxy](${usableOreSource}) for the illustrative ore fraction. Slag recovery is a hypothetical scenario input.`,
     `- [U.S. DOE hydrogen system-status proxy](${propellantProductionSource}) for the illustrative propellant production energy scale.`,
+    `- [European Commission JRC secondary aluminium energy inventory](${capitalRecyclingEnergySource}) for the illustrative energy-equivalent intensity.`,
     `- [European Commission JRC scrap yield proposal](${capitalRecoverySource}) for the illustrative sorted aluminium recovery yield.`,
     `- [NASA capital lifetime proxy](${capitalLifetimeSource}) for the illustrative ten-year equipment lifetime.`,
     `- [NASA launcher capital mass proxy](${launcherCapitalSource}) for the conceptual 250-tonne launcher line item in Table 3.`,

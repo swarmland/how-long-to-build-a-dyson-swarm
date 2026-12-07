@@ -1,3 +1,4 @@
+import { capitalRecyclingEnergyRange } from './capital-recycling-energy.js';
 import { capitalLifetimeRange, capitalRecoveryRange } from './capital-lifetime.js';
 import { launcherCapitalRange } from './launcher-capital.js';
 import { surfacePlantMassRange } from './surface-power-plant.js';
@@ -130,6 +131,7 @@ function canonicalState(value) {
   const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
   const hasRefiningIntensity = Object.hasOwn(rawFlow, 'refiningIntensity');
   const hasPropellantProductionIntensity = Object.hasOwn(rawFlow, 'propellantProductionIntensity');
+  const hasCapitalRecyclingIntensity = Object.hasOwn(rawFlow, 'capitalRecyclingIntensity');
   const hasCapitalRecovery = Object.hasOwn(rawFlow, 'capitalRecovery');
   const hasCapitalLifetime = Object.hasOwn(rawFlow, 'capitalLifetime');
   const hasLauncherCapitalMass = Object.hasOwn(rawFlow, 'launcherCapitalMass');
@@ -149,7 +151,13 @@ function canonicalState(value) {
     ...(hasSurfacePlantMass ? ['surfacePlantMass'] : []),
     ...(hasLauncherCapitalMass ? ['launcherCapitalMass'] : []),
     ...(hasCapitalLifetime ? ['capitalLifetime'] : []),
-    ...(hasCapitalRecovery ? ['capitalRecovery'] : [])], 'Flow settings');
+    ...(hasCapitalRecovery ? ['capitalRecovery'] : []),
+    ...(hasCapitalRecyclingIntensity ? ['capitalRecyclingIntensity'] : [])], 'Flow settings');
+  if (hasCapitalRecyclingIntensity && (!Number.isFinite(flow.capitalRecyclingIntensity) ||
+      flow.capitalRecyclingIntensity < capitalRecyclingEnergyRange.min || flow.capitalRecyclingIntensity > capitalRecyclingEnergyRange.max ||
+      Number(flow.capitalRecyclingIntensity.toFixed(3)) !== flow.capitalRecyclingIntensity)) {
+    throw new RangeError('Unsupported capital recycling energy intensity.');
+  }
   if (hasLauncherCapitalMass && (flow.launcherCapitalMass % 1000 !== 0)) {
     throw new RangeError('Use launcher capital mass in 1,000 kg increments.');
   }
@@ -206,6 +214,7 @@ function canonicalState(value) {
       ...(hasPropellantProductionIntensity ? { propellantProductionIntensity: integer(flow.propellantProductionIntensity,
         propellantProductionRange.min, propellantProductionRange.max, 'Propellant production intensity') } : {}),
       ...(hasCapitalRatio ? { capitalRatio: flow.capitalRatio } : {}),
+      ...(hasCapitalRecyclingIntensity ? { capitalRecyclingIntensity: flow.capitalRecyclingIntensity } : {}),
       ...(hasCapitalRecovery ? { capitalRecovery: integer(flow.capitalRecovery,
         capitalRecoveryRange.min, capitalRecoveryRange.max, 'Capital recovery yield') } : {}),
       ...(hasCapitalLifetime ? { capitalLifetime: integer(flow.capitalLifetime,

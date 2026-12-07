@@ -1,3 +1,4 @@
+import { capitalRecyclingEnergyPanel } from './capital-recycling-energy-view.js';
 import { surfacePowerPlantPanel } from './surface-power-plant-view.js';
 import { propellantProductionDemand, propellantProductionRange, propellantProductionSource } from './propellant-production.js';
 import { defaultUsableOrePercent } from './ore-refining.js';
@@ -37,6 +38,11 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     showYear();
     changed();
   });
+  const recyclingEnergy = capitalRecyclingEnergyPanel(panel.querySelector('#capital-recycling-energy'), query, () => {
+    showYear();
+    changed();
+  });
+  const recyclingReadout = panel.querySelector('#mercury-recycling-energy');
   const range = panel.querySelector('#flow-year');
   const number = panel.querySelector('#flow-year-number');
   const shellCountInput = panel.querySelector('#shell-count');
@@ -115,10 +121,11 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
   }), downloadCsv);
 
-  function showPower(power, swarm, refining, production) {
+  function showPower(power, swarm, refining, production, recycling) {
     propellantLabel.textContent = production.intensityKWhPerKg + ' kWh/kg propellant';
     propellantSlider.setAttribute('aria-valuetext', production.intensityKWhPerKg + ' kilowatt-hours per kilogram');
     propellantReadout.textContent = production.productionJ.toExponential(4) + ' J';
+    recyclingReadout.textContent = recycling.recyclingJ.toExponential(4) + ' J';
     refiningLabel.textContent = refining.intensityKWhPerKg.toFixed(2) + ' kWh/kg refined';
     refiningSlider.setAttribute('aria-valuetext', refining.intensityKWhPerKg + ' kilowatt-hours per refined kilogram');
     refiningReadout.textContent = refining.refiningJ.toExponential(4) + ' J';
@@ -219,17 +226,19 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       status.textContent = error.message;
       production = propellantProductionDemand(propellantMass, productionIntensity);
     }
-    const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, production.totalDemandJ, swarm.receivedWatts);
     const refiningAudit = { ...refining, usableOrePercent, intensityKWhPerKg, annualHarvest: mass.harvested };
-    showPower(power, swarm, refiningAudit, production);
     const plantBudget = surfacePlant.render(selected, ore.capitalBudget(), model.annual, slagBudget, {
       miningJoulesPerKg: miningIntensity, deliveryJoulesPerKg: deliveryIntensity,
       refiningIntensity: intensityKWhPerKg, propellantProductionIntensity: productionIntensity
     }, assistedPercent);
+    const recoveredMass = plantBudget.replacementBudget.row.recovery.recovered;
+    const recycling = recyclingEnergy.render(recoveredMass, production.totalDemandJ);
+    const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, recycling.totalDemandJ, swarm.receivedWatts);
+    showPower(power, swarm, refiningAudit, production, recycling);
     equationAudit.render(selected, scenario, {
       plantBudget,
       ...diagnostics, shellCount, slagBudget: () => slagBudget, capitalBudget: ore.capitalBudget, launchAssistance: { ...launch, assistedPercent },
-      powerBudget: { ...power, swarm, refining: refiningAudit, production, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
+      powerBudget: { ...power, swarm, refining: refiningAudit, production, recycling, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
     });
     energyReturns.render();
   }
@@ -297,6 +306,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const launcherCapitalMass = surfacePlant.launcherMass();
     const capitalLifetime = surfacePlant.capitalLifetime();
     const capitalRecovery = surfacePlant.capitalRecovery();
+    const capitalRecyclingIntensity = recyclingEnergy.snapshot();
     const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
     return {
       open: panel.open, auditOpen: auditDisclosure.open, year,
@@ -305,6 +315,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       ...(launcherCapitalMass === undefined ? {} : { launcherCapitalMass }),
       ...(capitalLifetime === undefined ? {} : { capitalLifetime }),
       ...(capitalRecovery === undefined ? {} : { capitalRecovery }),
+      ...(capitalRecyclingIntensity === undefined ? {} : { capitalRecyclingIntensity }),
       ...(shellCount === defaultShells ? {} : { shellCount }),
       ...(receivedPowerPW === defaultBeam ? {} : { beamedPowerPW: receivedPowerPW }),
       ...(swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? {} : { swarmShare: swarmShare.valueAsNumber }),
@@ -325,6 +336,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'launcher-capital-mass': surfacePlant.launcherMass(),
       'capital-lifetime': surfacePlant.capitalLifetime(),
       'capital-recovery': surfacePlant.capitalRecovery(),
+      'capital-recycling-intensity': recyclingEnergy.snapshot(),
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,

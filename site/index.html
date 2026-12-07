@@ -123,6 +123,7 @@
 <p>Ideal launch work uses the kinetic energy at the start-of-year Mercury escape speed. <a id="launch-work-source">Kinetic-energy equation</a></p>
 <p>Refining energy applies to the annual aluminium-equivalent output. <a id="refining-audit-source">U.S. DOE terrestrial process-energy proxy</a></p>
 <p>Propellant production uses the selected year’s allocated consumed mass. <a id="propellant-production-audit-source">U.S. DOE hydrogen system-status proxy</a></p>
+<p>Capital recycling demand adds an energy-equivalent cost per recovered kilogram. <a id="capital-recycling-energy-audit-source">European Commission secondary aluminium energy inventory</a></p>
 <p>Recovered equipment funds replacement first. The mined-material partition counts the remaining virgin replacement. <a id="capital-recovery-audit-source">European Commission scrap yield proposal</a></p>
 <p>The replacement budget groups capital equipment by commissioning year and funds retirements from remaining refined material. <a id="capital-lifetime-audit-source">NASA conceptual equipment lifetime</a></p>
 <p>Launcher equipment is funded after factory equipment and surface power plants. <a id="launcher-capital-audit-source">NASA conceptual launcher capital mass</a></p>
@@ -204,6 +205,7 @@
 <div><dt>Available annual energy</dt><dd id="mercury-power-energy"></dd></div>
 <div><dt>Refining and smelting demand</dt><dd id="mercury-refining-energy"></dd></div>
 <div><dt>Propellant production demand</dt><dd id="mercury-propellant-production-energy"></dd></div>
+<div><dt>Capital recycling demand</dt><dd id="mercury-recycling-energy"></dd></div>
 <div><dt>Combined process demand</dt><dd id="mercury-total-energy-demand"></dd></div>
 <div><dt>Annual energy shortfall</dt><dd id="mercury-power-shortfall"></dd></div>
 <div><dt>Planned process flow supported</dt><dd id="mercury-power-supported"></dd></div>
@@ -334,6 +336,22 @@
 <div><dt data-node="recovered">Recovered into replacement</dt><dd data-flow-value="recovered"></dd></div>
 <div><dt data-node="residue">Unrecovered residue</dt><dd data-flow-value="residue"></dd></div>
 </dl>
+</section>
+<section id="capital-recycling-energy" aria-labelledby="capital-recycling-energy-title">
+<h4 id="capital-recycling-energy-title">Capital recycling energy</h4>
+<label>Capital recycling energy intensity <input id="capital-recycling-intensity" type="range" step="0.001" aria-describedby="capital-recycling-intensity-value capital-recycling-energy-method"></label>
+<output id="capital-recycling-intensity-value" for="capital-recycling-intensity"></output>
+<p id="capital-recycling-energy-method">The energy-equivalent proxy combines heat and electricity per kilogram of recovered output. This cost contributes to the annual process power comparison. <a id="capital-recycling-energy-source">European Commission secondary aluminium energy inventory</a></p>
+<dl class="orbital-readout"><div><dt>Recycling demand this year</dt><dd id="capital-recycling-energy-value"></dd></div></dl>
+<p id="capital-recycling-energy-status">Enter mining and delivery intensities to show combined process demand.</p>
+<div id="capital-recycling-energy-breakdown" hidden>
+<svg viewBox="0 0 462 166" role="img" aria-label="Selected-year process demand and recycling energy flows"></svg>
+<dl class="flow-values">
+<div><dt data-node="total">Combined process demand</dt><dd data-flow-value="total"></dd></div>
+<div><dt data-node="baseline">Other process demand</dt><dd data-flow-value="baseline"></dd></div>
+<div><dt data-node="recycling">Capital recycling demand</dt><dd data-flow-value="recycling"></dd></div>
+</dl>
+</div>
 </section>
 <svg viewBox="0 0 462 216" role="img" aria-label="Selected-year refining and equipment mass flows"></svg>
 <dl class="flow-values">
