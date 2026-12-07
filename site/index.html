@@ -121,6 +121,7 @@
 <p>The slag budget uses a hypothetical recovery fraction from the ore refining panel. Its annual and cumulative mass allocations use the same capped harvest. <a id="slag-ore-source">MESSENGER feedstock proxy</a></p>
 <p>The solar ceiling uses Mercury’s nominal orbit, the remnant’s projected area and the selected year’s elapsed time. <a id="mercury-solar-area-source">NASA projected solar input</a></p>
 <p>Ideal launch work uses the kinetic energy at the start-of-year Mercury escape speed. <a id="launch-work-source">Kinetic-energy equation</a></p>
+<p>Refining energy applies to the annual aluminium-equivalent output. <a id="refining-audit-source">U.S. DOE terrestrial process-energy proxy</a></p>
 <dl aria-label="Substituted simulator equations"></dl>
 <p><code>expm1(x)</code> means <code>exp(x) − 1</code>.</p>
 <button id="download-equation-audit" type="button">Download Markdown audit report</button>
@@ -171,7 +172,9 @@
 <label>Mining intensity (J/kg) <input id="flow-mining" type="number" min="0" step="any"></label>
 <label>Delivery intensity (J/kg) <input id="flow-delivery" type="number" min="0" step="any"></label>
 </div>
-<p>These inputs estimate energy demand for the selected year. They leave the material timeline unchanged.</p>
+<label>Refining and smelting intensity <input id="refining-intensity" type="range" step="0.01" aria-describedby="refining-intensity-value refining-intensity-method"></label>
+<output id="refining-intensity-value" for="refining-intensity"></output>
+<p id="refining-intensity-method">Mining uses raw ore kilograms, refining uses aluminium-equivalent output, and delivery uses planned film kilograms. The refining default is a terrestrial process-energy proxy. <a id="refining-intensity-source">U.S. DOE refining and smelting energy table</a></p>
 <p id="flow-status" role="status"></p>
 <section id="mercury-power" aria-labelledby="mercury-power-title">
 <h3 id="mercury-power-title">Mercury processing power ceiling</h3>
@@ -190,6 +193,8 @@
 <div><dt>Swarm transfer losses</dt><dd id="swarm-power-loss"></dd></div>
 <div><dt>Swarm power received at Mercury</dt><dd id="swarm-power-received"></dd></div>
 <div><dt>Available annual energy</dt><dd id="mercury-power-energy"></dd></div>
+<div><dt>Refining and smelting demand</dt><dd id="mercury-refining-energy"></dd></div>
+<div><dt>Combined process demand</dt><dd id="mercury-total-energy-demand"></dd></div>
 <div><dt>Annual energy shortfall</dt><dd id="mercury-power-shortfall"></dd></div>
 <div><dt>Planned process flow supported</dt><dd id="mercury-power-supported"></dd></div>
 </dl>

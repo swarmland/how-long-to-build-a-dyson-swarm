@@ -1,3 +1,4 @@
+import { refiningEnergySource } from './refining-energy.js';
 import { launchWorkSource } from './mercury-launch-assistance.js';
 import { projectedSolarAreaSource } from './mercury-power.js';
 import { usableOreSource } from './ore-refining.js';
@@ -16,6 +17,7 @@ export function equationAuditPanel(panel, downloadFile) {
   panel.querySelector('#slag-ore-source').href = usableOreSource;
   panel.querySelector('#mercury-solar-area-source').href = projectedSolarAreaSource;
   panel.querySelector('#launch-work-source').href = launchWorkSource;
+  panel.querySelector('#refining-audit-source').href = refiningEnergySource;
   const list = panel.querySelector('dl');
   const chosenYear = panel.querySelector('#equation-year');
   const cap = panel.querySelector('#equation-cap');

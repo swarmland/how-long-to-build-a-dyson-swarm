@@ -236,3 +236,5 @@ Mining applies to kilograms of raw ore harvested. Refining and smelting apply to
 The illustrative refining default is **22.85 kWh/kg of refined equivalent**, or **82.26 MJ/kg**. It adds 7.27 kWh/kg for alumina refining and 15.58 kWh/kg for aluminium smelting from the [U.S. DOE historical process-energy table](https://www.energy.gov/documents/altheoreticalpdf#page=113), both expressed per kg of primary aluminium output. This is a proxy from terrestrial processing. The model does not assume that the same process or intensity would apply to Mercury ore.
 
 For an annual raw harvest M and usable ore fraction f, refining energy is **M × f × intensity × 3.6 × 10⁶ J/kWh**. The annual power comparison uses mining plus refining plus delivery joules once both independently entered process intensities are present. The refining term can still be inspected without those inputs. Refining demand does not change the mass or area trajectory.
+
+The offline slider ranges from 0 to 100 kWh/kg refined equivalent in steps of 0.01. URLs and version 1 snapshots preserve the chosen value. Earlier links and snapshots use the cited default.

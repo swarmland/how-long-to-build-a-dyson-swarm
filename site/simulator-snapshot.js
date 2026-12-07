@@ -1,3 +1,4 @@
+import { refiningIntensityRange } from './refining-energy.js';
 import { beamedPowerRange } from './mercury-power.js';
 import { specificImpulseRange } from './ideal-propellant.js';
 import { planeChangeAngleRange } from './plane-change.js';
@@ -122,6 +123,7 @@ function canonicalState(value) {
   const hasSwarmShare = Object.hasOwn(rawFlow, 'swarmShare');
   const hasSwarmEfficiency = Object.hasOwn(rawFlow, 'swarmEfficiency');
   const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
+  const hasRefiningIntensity = Object.hasOwn(rawFlow, 'refiningIntensity');
   const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg',
     ...(hasShellCount ? ['shellCount'] : []),
     ...(hasOreFraction ? ['oreFraction'] : []),
@@ -129,7 +131,13 @@ function canonicalState(value) {
     ...(hasBeamedPower ? ['beamedPowerPW'] : []),
     ...(hasSwarmShare ? ['swarmShare'] : []),
     ...(hasSwarmEfficiency ? ['swarmEfficiency'] : []),
-    ...(hasAssistedLaunch ? ['assistedLaunchPercent'] : [])], 'Flow settings');
+    ...(hasAssistedLaunch ? ['assistedLaunchPercent'] : []),
+    ...(hasRefiningIntensity ? ['refiningIntensity'] : [])], 'Flow settings');
+  if (hasRefiningIntensity && (!Number.isFinite(flow.refiningIntensity) ||
+      flow.refiningIntensity < refiningIntensityRange.min || flow.refiningIntensity > refiningIntensityRange.max ||
+      Number(flow.refiningIntensity.toFixed(2)) !== flow.refiningIntensity)) {
+    throw new RangeError('Refining intensity must be a supported hundredth of kWh per refined kilogram.');
+  }
 
   return {
     scenarioA: a,
@@ -170,6 +178,7 @@ function canonicalState(value) {
       ...(hasSwarmShare ? { swarmShare: integer(flow.swarmShare, 0, 100, 'Swarm power share') } : {}),
       ...(hasSwarmEfficiency ? { swarmEfficiency: integer(flow.swarmEfficiency, 0, 100, 'Swarm transfer efficiency') } : {}),
       ...(hasAssistedLaunch ? { assistedLaunchPercent: integer(flow.assistedLaunchPercent, 0, 100, 'Assisted launch fraction') } : {}),
+      ...(hasRefiningIntensity ? { refiningIntensity: flow.refiningIntensity } : {}),
       miningJoulesPerKg: energy(flow.miningJoulesPerKg, 'Mining intensity'),
       deliveryJoulesPerKg: energy(flow.deliveryJoulesPerKg, 'Delivery intensity')
     }

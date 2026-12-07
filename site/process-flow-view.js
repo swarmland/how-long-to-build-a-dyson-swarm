@@ -1,3 +1,5 @@
+import { defaultUsableOrePercent } from './ore-refining.js';
+import { refiningEnergyDemand, refiningEnergySource, refiningIntensityRange } from './refining-energy.js';
 import { defaultAssistedLaunchPercent, mercuryLaunchAssistance } from './mercury-launch-assistance.js';
 import { swarmPowerTransfer, swarmTransferDefaults, swarmTransferSource } from './swarm-power-transfer.js';
 import { beamedPowerRange, mercuryProcessPower, petawatt } from './mercury-power.js';
@@ -71,6 +73,17 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   const savedBeam = Number(query.get('beamed-power'));
   let receivedPowerPW = Number.isInteger(savedBeam) && savedBeam >= minBeam && savedBeam <= maxBeam ? savedBeam : defaultBeam;
   Object.assign(beam, { min: minBeam, max: maxBeam, value: receivedPowerPW });
+  const refiningSlider = panel.querySelector('#refining-intensity');
+  const refiningLabel = panel.querySelector('#refining-intensity-value');
+  const refiningReadout = panel.querySelector('#mercury-refining-energy');
+  const totalDemandReadout = panel.querySelector('#mercury-total-energy-demand');
+  const { min: minRefining, max: maxRefining, value: defaultRefining } = refiningIntensityRange;
+  const rawRefining = query.get('refining-intensity');
+  const savedRefining = Number(rawRefining);
+  const initialRefining = rawRefining?.trim() && Number.isFinite(savedRefining) &&
+    savedRefining >= minRefining && savedRefining <= maxRefining ? savedRefining : defaultRefining;
+  Object.assign(refiningSlider, { min: minRefining, max: maxRefining, value: initialRefining });
+  panel.querySelector('#refining-intensity-source').href = refiningEnergySource;
   const mining = panel.querySelector('#flow-mining');
   const delivery = panel.querySelector('#flow-delivery');
   const massGroup = panel.querySelector('#flow-mass');
@@ -87,7 +100,11 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
   }), downloadCsv);
 
-  function showPower(power, swarm) {
+  function showPower(power, swarm, refining) {
+    refiningLabel.textContent = refining.intensityKWhPerKg.toFixed(2) + ' kWh/kg refined';
+    refiningSlider.setAttribute('aria-valuetext', refining.intensityKWhPerKg + ' kilowatt-hours per refined kilogram');
+    refiningReadout.textContent = refining.refiningJ.toExponential(4) + ' J';
+    totalDemandReadout.textContent = power.demandJ === null ? 'Unavailable' : power.demandJ.toExponential(4) + ' J';
     swarmShareValue.textContent = swarm.allocationPercent + '%';
     swarmEfficiencyValue.textContent = swarm.efficiencyPercent + '%';
     for (const [key, field] of Object.entries(swarmValues)) field.textContent = swarm[key + 'Watts'].toExponential(4) + ' W';
@@ -143,7 +160,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
 
     const miningIntensity = readIntensity(mining);
     const deliveryIntensity = readIntensity(delivery);
-    let demandJ = null;
+    let baseDemandJ = null;
     try {
       if (!mining.validity.valid || !delivery.validity.valid) {
         throw new RangeError('Enter nonnegative energy intensities.');
@@ -155,7 +172,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       energyGroup.hidden = energy === null;
       status.textContent = energy ? '' : 'Enter both intensities to calculate energy demand.';
       if (energy) {
-        demandJ = energy.total;
+        baseDemandJ = energy.total;
         renderSankey(energyDiagram, energy, energyLayers, energyLinks);
         showQuantities(energyGroup, energy, 'J');
       }
@@ -165,11 +182,21 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     }
     const transferOptions = { allocationPercent: swarmShare.valueAsNumber, efficiencyPercent: swarmEfficiency.valueAsNumber };
     const swarm = { ...swarmPowerTransfer(simulation.years, selected, scenario.radius, shellCount, transferOptions), ...transferOptions };
-    const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, demandJ, swarm.receivedWatts);
-    showPower(power, swarm);
+    const usableOrePercent = ore.snapshot().oreFraction ?? defaultUsableOrePercent;
+    const intensityKWhPerKg = refiningSlider.valueAsNumber;
+    let refining;
+    try {
+      refining = refiningEnergyDemand(mass.harvested, usableOrePercent, intensityKWhPerKg, baseDemandJ);
+    } catch (error) {
+      status.textContent = error.message;
+      refining = refiningEnergyDemand(mass.harvested, usableOrePercent, intensityKWhPerKg);
+    }
+    const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, refining.totalDemandJ, swarm.receivedWatts);
+    const refiningAudit = { ...refining, usableOrePercent, intensityKWhPerKg, annualHarvest: mass.harvested };
+    showPower(power, swarm, refiningAudit);
     equationAudit.render(selected, scenario, {
       ...diagnostics, shellCount, slagBudget: ore.budget, launchAssistance: { ...launch, assistedPercent },
-      powerBudget: { ...power, swarm, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
+      powerBudget: { ...power, swarm, refining: refiningAudit, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
     });
     energyReturns.render();
   }
@@ -206,7 +233,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     changed();
   });
   shellCountInput.addEventListener('blur', () => { shellCountInput.value = shellCount; });
-  for (const input of [beam, swarmShare, swarmEfficiency, launchShare]) {
+  for (const input of [beam, swarmShare, swarmEfficiency, launchShare, refiningSlider]) {
     input.addEventListener('input', () => {
       receivedPowerPW = beam.valueAsNumber;
       showYear();
@@ -242,6 +269,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       ...(swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? {} : { swarmShare: swarmShare.valueAsNumber }),
       ...(swarmEfficiency.valueAsNumber === swarmTransferDefaults.efficiencyPercent ? {} : { swarmEfficiency: swarmEfficiency.valueAsNumber }),
       ...(launchShare.valueAsNumber === defaultAssistedLaunchPercent ? {} : { assistedLaunchPercent: launchShare.valueAsNumber }),
+      ...(refiningSlider.valueAsNumber === defaultRefining ? {} : { refiningIntensity: refiningSlider.valueAsNumber }),
       miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
     };
   }
@@ -258,6 +286,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'swarm-share': swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? undefined : swarmShare.valueAsNumber,
       'swarm-efficiency': swarmEfficiency.valueAsNumber === swarmTransferDefaults.efficiencyPercent ? undefined : swarmEfficiency.valueAsNumber,
       'assisted-launch': launchShare.valueAsNumber === defaultAssistedLaunchPercent ? undefined : launchShare.valueAsNumber,
+      'refining-intensity': refiningSlider.valueAsNumber === defaultRefining ? undefined : refiningSlider.valueAsNumber,
       'flow-mining': readIntensity(mining) ?? undefined,
       'flow-delivery': readIntensity(delivery) ?? undefined
     };
