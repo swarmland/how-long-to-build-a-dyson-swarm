@@ -1,3 +1,4 @@
+import { mercuryLaunchAssistance } from '../site/mercury-launch-assistance.js';
 import { swarmPowerTransfer } from '../site/swarm-power-transfer.js';
 import { mercuryProcessPower } from '../site/mercury-power.js';
 import { allocateSlagPropellant, slagPropellantTimeline } from '../site/slag-propellant.js';
@@ -1058,4 +1059,42 @@ test('swarm energy allocation feeds Mercury with explicit end-to-end losses', ()
   assert.equal(supplied.swarmReceivedW, partial.receivedWatts);
   assert.throws(() => swarmPowerTransfer(rows, 2, radius, 2, { allocationPercent: -1 }), RangeError);
   assert.throws(() => swarmPowerTransfer(rows, 2, radius, 2, { efficiencyPercent: 101 }), RangeError);
+});
+
+test('assisted Mercury shipments trade surface propellant for ideal electrical work', () => {
+  const rows = [{ harvested: 0 }, { harvested: mercuryMass / 2 }, { harvested: mercuryMass }];
+  const options = { annualFilmMass: 125, radius: 57909, planeAngle: 0, specificImpulse: 350 };
+  const rocket = mercuryLaunchAssistance(rows, 1, options);
+  const partial = mercuryLaunchAssistance(rows, 1, { ...options, assistedPercent: 40 });
+  const assisted = mercuryLaunchAssistance(rows, 1, { ...options, assistedPercent: 100 });
+  assert.equal(rocket.wetStackMass, 125);
+  assert.equal(rocket.idealWorkJ, 0);
+  assert.equal(rocket.propellantSaved, 0);
+  assert.ok(rocket.localRocketPropellant > 0);
+  assert.equal(assisted.localRocketPropellant, 0);
+  assert.equal(assisted.propellantSaved, rocket.localRocketPropellant);
+  assert.ok(Math.abs(assisted.idealWorkJ - 125 * 9030562.897077508) < 1e-6);
+  assert.equal(partial.assistedMass, 50);
+  assert.equal(partial.propellantSaved, rocket.localRocketPropellant * 0.4);
+  assert.ok(partial.localRocketPropellant < rocket.localRocketPropellant);
+  assert.equal(partial.idealWorkJ, 50 * 9030562.897077508);
+  assert.equal(partial.averagePowerW, partial.idealWorkJ / 31536000);
+
+  const later = mercuryLaunchAssistance(rows, 2, { ...options, assistedPercent: 100 });
+  assert.ok(Math.abs(later.idealWorkJ / assisted.idealWorkJ - 0.5 ** (2 / 3)) < 1e-15);
+  const startup = mercuryLaunchAssistance(rows, 0, { ...options, assistedPercent: 100 });
+  assert.equal(startup.idealWorkJ, 0);
+  assert.equal(startup.averagePowerW, 0);
+  assert.equal(startup.localRocketPropellant, 0);
+  const depleted = mercuryLaunchAssistance([...rows, rows[2]], 3, { ...options, assistedPercent: 50 });
+  assert.equal(depleted.idealWorkJ, 0);
+  assert.equal(depleted.localRocketPropellant, 0);
+
+  const orbitalOptions = { ...options, radius: 115818, planeAngle: 30, specificImpulse: 2000 };
+  const pureRocket = mercuryLaunchAssistance(rows, 1, orbitalOptions);
+  const withAssist = mercuryLaunchAssistance(rows, 1, { ...orbitalOptions, assistedPercent: 100 });
+  assert.ok(pureRocket.downstreamPropellant > 0);
+  assert.equal(withAssist.downstreamPropellant, pureRocket.downstreamPropellant);
+  assert.equal(withAssist.wetStackMass, withAssist.dryMass + withAssist.downstreamPropellant);
+  assert.throws(() => mercuryLaunchAssistance(rows, 1, { ...options, assistedPercent: 101 }), RangeError);
 });
