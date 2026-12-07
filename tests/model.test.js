@@ -1,3 +1,4 @@
+import { capitalLifetimeRange, capitalLifetimeTimeline } from '../site/capital-lifetime.js';
 import { launcherCapitalRange, launcherCapitalTimeline } from '../site/launcher-capital.js';
 import { surfacePowerPlantTimeline } from '../site/surface-power-plant.js';
 import { factoryCapitalTimeline } from '../site/factory-capital.js';
@@ -1298,4 +1299,61 @@ test('launcher zero capital exactly reproduces the surface power material trajec
   assert.equal(launcher.years.at(-1).installedMass, launcherCapitalRange.value);
   assert.equal(launcher.years[1].annual.launcher, launcherCapitalRange.value);
   assert.equal(launcher.years[1].annual.delivered, plant.years[1].annual.delivered - 150_000);
+});
+
+test('equipment cohorts retire at their exact lifetime and repeat after replacement', () => {
+  const available = [0, 0, 4, 6, 2, 10, 0];
+  const totals = { harvested: 0, refined: 0, slag: 0, capital: 0, plant: 0, launcher: 0 };
+  const launcher = {
+    years: available.map((remaining, year) => {
+      const growth = year === 1 ? 1 : 0;
+      const refined = remaining + 3 * growth;
+      const annual = { harvested: refined * 2, refined, slag: refined, capital: growth, plant: growth, launcher: growth };
+      for (const key of Object.keys(totals)) totals[key] += annual[key];
+      return { year, annual, cumulative: { ...totals } };
+    }),
+    areaTarget: 5, depletionYear: 6, deliveryFraction: 0.5, filmMassPerArea: 1
+  };
+
+  assert.equal(capitalLifetimeRange.value, 10);
+  const budget = capitalLifetimeTimeline(launcher, 10, 2);
+  assert.deepEqual(budget.years.map(row => row.retired), [0, 0, 10, 3, 4, 6, 2]);
+  assert.deepEqual(budget.years.map(row => row.commissioned), [10, 3, 4, 6, 2, 10, 0]);
+  assert.deepEqual(budget.years.map(row => row.annual.replacement), available);
+  assert.deepEqual(budget.years.map(row => row.backlog), [0, 0, 6, 3, 5, 1, 3]);
+  assert.deepEqual(budget.years.map(row => row.activeMass), [10, 13, 7, 10, 8, 12, 10]);
+  assert.equal(budget.depletionYear, 6);
+  assert.equal(budget.completionYear, null);
+  for (const { annual, cumulative } of budget.years) {
+    for (const mass of [annual, cumulative]) {
+      assert.equal(mass.harvested, mass.slag + mass.capital + mass.plant + mass.launcher + mass.replacement +
+        mass.delivered + mass.undelivered);
+    }
+  }
+  const disabled = capitalLifetimeTimeline(launcher, 10, 0);
+  assert.ok(disabled.years.every(row => row.retired === 0 && row.annual.replacement === 0 && row.backlog === 0));
+  assert.deepEqual(disabled.years.map(row => row.activeMass), [10, 13, 13, 13, 13, 13, 13]);
+  assert.equal(disabled.completionYear, 3);
+  const fullyFunded = capitalLifetimeTimeline(launcher, 4, 2);
+  assert.deepEqual(fullyFunded.years.slice(2, 4).map(row => row.annual.replacement), [4, 3]);
+  assert.deepEqual(fullyFunded.years.slice(2, 4).map(row => row.backlog), [0, 0]);
+  assert.throws(() => capitalLifetimeTimeline(launcher, 10, 1.5), RangeError);
+  assert.throws(() => capitalLifetimeTimeline(launcher, -1), RangeError);
+});
+
+test('the zero-lifetime toggle reproduces the existing equipment budget for a Mercury scenario', () => {
+  const settings = { ...defaults, usableMass: 50 };
+  const factory = factoryCapitalTimeline(settings);
+  const slag = slagPropellantTimeline(settings);
+  const { annual } = materialBottlenecks(settings);
+  const plant = surfacePowerPlantTimeline(factory, annual, slag, { miningJoulesPerKg: 1e5, deliveryJoulesPerKg: 0 });
+  const launcher = launcherCapitalTimeline(plant, annual, { assistedPercent: 30 });
+  const unaged = capitalLifetimeTimeline(launcher, factory.seedCapital, 0);
+  const aged = capitalLifetimeTimeline(launcher, factory.seedCapital);
+  assert.deepEqual(unaged.years.map(row => row.area), launcher.years.map(row => row.area));
+  assert.equal(unaged.completionYear, launcher.completionYear);
+  assert.equal(aged.years[10].retired, factory.seedCapital);
+  assert.ok(aged.years[10].annual.replacement > 0);
+  assert.equal(aged.years.at(-1).cumulative.harvested, mercuryMass / 2);
+  assert.equal(aged.depletionYear, launcher.depletionYear);
 });
