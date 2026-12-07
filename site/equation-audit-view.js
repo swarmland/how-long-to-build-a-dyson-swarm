@@ -1,6 +1,10 @@
+import { escapeEquationSource, gravitationalConstantSource, mercuryRadiusSource } from './mercury-escape.js';
 import { auditMarkdown, equationAudit, equationLabels } from './equation-audit.js';
 
 export function equationAuditPanel(panel, downloadFile) {
+  panel.querySelector('#escape-radius-source').href = mercuryRadiusSource;
+  panel.querySelector('#escape-gravity-source').href = gravitationalConstantSource;
+  panel.querySelector('#escape-equation-source').href = escapeEquationSource;
   const list = panel.querySelector('dl');
   const chosenYear = panel.querySelector('#equation-year');
   const cap = panel.querySelector('#equation-cap');

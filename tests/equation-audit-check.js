@@ -39,6 +39,8 @@ export async function checkEquationAudit(page, address) {
     for (const input of inputs) assert.ok(report.includes(input));
     assert.ok(report.includes(await cap.textContent()));
     assert.match(report, /NASA Mercury Fact Sheet/);
+    assert.match(report, /CODATA gravitational constant/);
+    assert.match(report, /Newtonian escape equation/);
     assert.match(report, /IAU 2015 Resolution B3/);
     assert.match(report, /JPL Hohmann transfer equations/);
     assert.match(report, /NASA spacecraft thermal balance/);
@@ -52,6 +54,10 @@ export async function checkEquationAudit(page, address) {
 
   await audit.getByText('444', { exact: true }).waitFor({ state: 'visible' });
   await checkYear({}, 444);
+  assert.equal(await result('mercuryEscapeEnergy').textContent(), '0 J/kg');
+  assert.equal(await result('mercuryEscapeSpeed').textContent(), '0 m/s');
+  assert.match(await result('mercuryEscapeEnergy').locator('..').textContent(), /zero remaining mass/);
+  assert.match(await audit.getByRole('link', { name: 'NASA Mercury mean radius' }).getAttribute('href'), /mercuryfact/);
   assert.match(await cap.textContent(), /at the usable Mercury limit/);
   assert.match(await result('potential').locator('..').textContent(), /expm1\(.*444 yr/);
   assert.match(await result('harvested').locator('..').textContent(), /min\(/);
@@ -176,6 +182,9 @@ export async function checkEquationAudit(page, address) {
   await shellCount.fill('1');
   await scrubber.press('Home');
   await checkYear({}, 0);
+  close(await numeric('mercuryRemnantRadius'), 2439700);
+  close(await numeric('mercuryEscapeEnergy'), 9030562.897077508);
+  close(await numeric('mercuryEscapeSpeed'), 4249.838325648991);
   assert.equal(await numeric('interceptedSunlight'), 0);
   assert.equal(await numeric('transmittedSunlight'), 3.828e26);
   assert.equal(await numeric('shadingMultiplier'), 1);
@@ -197,5 +206,9 @@ export async function checkEquationAudit(page, address) {
   await scrubber.press('End');
   const { model } = auditAtYear({ ...defaults, ...zeroDelivery }, 0);
   await checkYear(zeroDelivery, model.depletionYear);
+  close(await numeric('mercuryRemnantRadius'), 1936391.1732434083);
+  close(await numeric('mercuryEscapeEnergy'), 5688898.14321379);
+  close(await numeric('mercuryEscapeSpeed'), 3373.0989144149894);
+  await checkReport(model.depletionYear, ['| Usable Mercury | 50 | % |']);
   assert.match(await cap.textContent(), /at the usable Mercury limit/);
 }
