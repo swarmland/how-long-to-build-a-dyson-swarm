@@ -228,3 +228,11 @@ For a shipment share f moved by a mass driver, the ideal lower bound on electric
 The unassisted share uses the [NASA Glenn ideal rocket equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ideal-rocket-equation/) with the selected specific impulse, giving **(1−f) × m_handoff × expm1(vₑₛ꜀/(g₀ Isp))** kg of local propellant. Compare it with the all-rocket local case to determine propellant saved. The separate heliocentric requirement stays the same for both paths. The calculation leaves the material trajectory and separately specified process demand independent.
 
 The offline flow panel accepts whole percentages for the assisted launch share and saves nondefault values in shares and optional version 1 snapshot state. Older inputs use zero assisted launch.
+
+## Mining, refining and delivery energy per kilogram
+
+Mining applies to kilograms of raw ore harvested. Refining and smelting apply to the fraction of that ore classified as refined aluminium-equivalent mass. Delivery uses kilograms of planned film. The three terms have distinct mass bases.
+
+The illustrative refining default is **22.85 kWh/kg of refined equivalent**, or **82.26 MJ/kg**. It adds 7.27 kWh/kg for alumina refining and 15.58 kWh/kg for aluminium smelting from the [U.S. DOE historical process-energy table](https://www.energy.gov/documents/altheoreticalpdf#page=113), both expressed per kg of primary aluminium output. This is a proxy from terrestrial processing. The model does not assume that the same process or intensity would apply to Mercury ore.
+
+For an annual raw harvest M and usable ore fraction f, refining energy is **M × f × intensity × 3.6 × 10⁶ J/kWh**. The annual power comparison uses mining plus refining plus delivery joules once both independently entered process intensities are present. The refining term can still be inspected without those inputs. Refining demand does not change the mass or area trajectory.
