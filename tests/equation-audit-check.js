@@ -46,6 +46,7 @@ export async function checkEquationAudit(page, address) {
     assert.match(report, /CODATA Stefan–Boltzmann constant/);
     assert.match(report, /Burns, Lamy and Soter on radiative forces/);
     assert.match(report, /NASA solar-sail momentum model/);
+    assert.match(report, /Huston and Wright on opaque coverage/);
     assert.match(report, /Royal Society of Chemistry aluminium reference/);
   };
 
@@ -150,8 +151,34 @@ export async function checkEquationAudit(page, address) {
   await page.locator('#density').fill('2700');
   await page.locator('#thickness').fill('100');
 
+  const shellCount = flows.getByRole('spinbutton', { name: 'Collector shells' });
+  const intercepted = flows.locator('#shell-shading-intercepted');
+  const transmitted = flows.locator('#shell-shading-transmitted');
+  assert.equal(await shellCount.inputValue(), '1');
+  assert.equal(await intercepted.textContent(), '3.8280e+26 W');
+  assert.equal(await transmitted.textContent(), '0.0000e+0 W');
+  assert.ok(await numeric('unshadedSunlight') > 3.828e26);
+  assert.match(await flows.getByRole('link', { name: 'Huston and Wright on opaque coverage' }).getAttribute('href'), /iopscience/);
+  await exact.fill('403');
+  await shellCount.fill('2');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const { areaTarget } = auditAtYear(defaults, 403).model;
+  const cover = auditAtYear(defaults, 403).sample.area / (2 * areaTarget);
+  const expectedIntercepted = 3.828e26 * (1 - (1 - cover) ** 2);
+  close(await numeric('shellCover'), cover);
+  close(await numeric('interceptedSunlight'), expectedIntercepted);
+  close(await numeric('transmittedSunlight'), 3.828e26 - expectedIntercepted);
+  assert.equal(await intercepted.textContent(), expectedIntercepted.toExponential(4) + ' W');
+  await checkReport(403, ['| Collector shells | 2 | count |']);
+  const urlWithShells = new URL(page.url());
+  const shellParams = urlWithShells.protocol === 'file:' ? new URLSearchParams(urlWithShells.hash.slice(1)) : urlWithShells.searchParams;
+  assert.equal(shellParams.get('shell-count'), '2');
+  await shellCount.fill('1');
   await scrubber.press('Home');
   await checkYear({}, 0);
+  assert.equal(await numeric('interceptedSunlight'), 0);
+  assert.equal(await numeric('transmittedSunlight'), 3.828e26);
+  assert.equal(await numeric('shadingMultiplier'), 1);
   assert.match(await cap.textContent(), /below the usable Mercury limit/);
   await exact.fill('350');
   await page.locator('#usableMass').fill('50');

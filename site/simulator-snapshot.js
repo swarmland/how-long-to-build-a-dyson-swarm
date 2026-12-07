@@ -1,3 +1,4 @@
+import { shellCountRange } from './shell-shading.js';
 import { validPvTemperatureCoefficient } from './photovoltaic-thermal.js';
 import { assumptionDefaults, auditAtYear, defaults, scenarioRanges } from './model.js';
 import { isSamplingInterval, monteCarloLimits } from './monte-carlo.js';
@@ -98,7 +99,9 @@ function canonicalState(value) {
   const horizontal = axis(grid.horizontal);
   const vertical = axis(grid.vertical);
   if (horizontal.key === vertical.key) throw new RangeError('Heatmap axes must use different inputs.');
-  const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg'], 'Flow settings');
+  const hasShellCount = Object.hasOwn(object(state.flow, 'Flow settings'), 'shellCount');
+  const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg',
+    ...(hasShellCount ? ['shellCount'] : [])], 'Flow settings');
 
   return {
     scenarioA: a,
@@ -127,6 +130,7 @@ function canonicalState(value) {
       open: flag(flow.open, 'Flow disclosure'),
       auditOpen: flag(flow.auditOpen, 'Audit disclosure'),
       year: integer(flow.year, 0, depletionA, 'Flow year'),
+      ...(hasShellCount ? { shellCount: integer(flow.shellCount, shellCountRange.min, shellCountRange.max, 'Collector shell count') } : {}),
       miningJoulesPerKg: energy(flow.miningJoulesPerKg, 'Mining intensity'),
       deliveryJoulesPerKg: energy(flow.deliveryJoulesPerKg, 'Delivery intensity')
     }

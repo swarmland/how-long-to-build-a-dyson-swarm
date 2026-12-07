@@ -1,3 +1,5 @@
+import { solarLuminositySource } from './model.js';
+import { opaqueShellSource, shellCountRange, shellShading } from './shell-shading.js';
 import { oreRefiningPanel } from './ore-refining-view.js';
 import { renderSankey, showQuantities } from './sankey.js';
 import { energyReturnPanel } from './energy-return-view.js';
@@ -23,6 +25,18 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   const ore = oreRefiningPanel(panel.querySelector('#ore-refining'), settings);
   const range = panel.querySelector('#flow-year');
   const number = panel.querySelector('#flow-year-number');
+  const shellCountInput = panel.querySelector('#shell-count');
+  const shellValues = Object.fromEntries(['cover', 'intercepted', 'transmitted', 'unshaded', 'multiplier']
+    .map(key => [key, panel.querySelector('#shell-shading-' + key)]));
+  const shellPercent = new Intl.NumberFormat('en-US', { style: 'percent', maximumSignificantDigits: 5 });
+  const { min: minShells, max: maxShells, value: defaultShells } = shellCountRange;
+  const savedShells = Number(query.get('shell-count'));
+  let shellCount = Number.isInteger(savedShells) && savedShells >= minShells && savedShells <= maxShells
+    ? savedShells
+    : defaultShells;
+  Object.assign(shellCountInput, { min: minShells, max: maxShells, value: shellCount });
+  panel.querySelector('#shell-shading-source').href = opaqueShellSource;
+  panel.querySelector('#shell-luminosity-source').href = solarLuminositySource;
   const mining = panel.querySelector('#flow-mining');
   const delivery = panel.querySelector('#flow-delivery');
   const massGroup = panel.querySelector('#flow-mass');
@@ -43,8 +57,16 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     if (!model) return;
     range.value = selected;
     number.value = selected;
-    geometry.render(outcome(), selected, settings());
-    equationAudit.render(selected, settings(), pvCoefficient());
+    const simulation = outcome();
+    const scenario = settings();
+    geometry.render(simulation, selected, scenario);
+    const sunlight = shellShading(scenario.radius, simulation.years[selected].area, shellCount);
+    shellValues.cover.textContent = shellPercent.format(sunlight.coverPerShell);
+    shellValues.intercepted.textContent = sunlight.interceptedWatts.toExponential(4) + ' W';
+    shellValues.transmitted.textContent = sunlight.transmittedWatts.toExponential(4) + ' W';
+    shellValues.unshaded.textContent = sunlight.unshadedWatts.toExponential(4) + ' W';
+    shellValues.multiplier.textContent = shellPercent.format(sunlight.shadingMultiplier);
+    equationAudit.render(selected, scenario, pvCoefficient(), shellCount);
     ore.render(selected);
     const { mass } = flowAtYear(model.annual, selected);
     renderSankey(massDiagram, mass, massLayers, massLinks);
@@ -96,6 +118,13 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     });
   }
   number.addEventListener('blur', () => { number.value = selected; });
+  shellCountInput.addEventListener('input', () => {
+    if (!shellCountInput.validity.valid) return;
+    shellCount = shellCountInput.valueAsNumber;
+    showYear();
+    changed();
+  });
+  shellCountInput.addEventListener('blur', () => { shellCountInput.value = shellCount; });
   for (const [input, key] of [[mining, 'flow-mining'], [delivery, 'flow-delivery']]) {
     const saved = query.get(key);
     if (saved !== null && saved.trim() !== '' && Number.isFinite(Number(saved)) && Number(saved) >= 0) {
@@ -119,6 +148,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
     return {
       open: panel.open, auditOpen: auditDisclosure.open, year,
+      ...(shellCount === defaultShells ? {} : { shellCount }),
       miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
     };
   }
@@ -127,6 +157,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,
+      'shell-count': shellCount === defaultShells ? undefined : shellCount,
       'flow-mining': readIntensity(mining) ?? undefined,
       'flow-delivery': readIntensity(delivery) ?? undefined
     };

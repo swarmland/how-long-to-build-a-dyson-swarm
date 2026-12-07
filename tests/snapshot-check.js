@@ -51,6 +51,7 @@ export async function checkSnapshots(page, address) {
   await open(page, '#process-flows');
   await page.locator('#remaining-mercury').filter({ hasText: /kg/ }).waitFor({ state: 'visible' });
   await page.locator('#flow-year-number').fill('350');
+  await page.getByRole('spinbutton', { name: 'Collector shells' }).fill('3');
   await page.locator('#flow-mining').fill('0');
   await open(page, '#equation-audit');
   await page.locator('#equation-audit').getByText('350', { exact: true }).waitFor({ state: 'visible' });
@@ -68,7 +69,7 @@ export async function checkSnapshots(page, address) {
   assert.equal(expected.monteCarlo.year, 300);
   assert.deepEqual(expected.grid.horizontal, { key: 'thickness', min: 1740, max: 1741 });
   assert.deepEqual(expected.flow, {
-    open: true, auditOpen: true, year: 350, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
+    open: true, auditOpen: true, year: 350, shellCount: 3, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
   });
 
   const fresh = await page.context().browser().newPage({ offline: address.startsWith('file:') });
@@ -103,6 +104,7 @@ export async function checkSnapshots(page, address) {
     assert.equal(await fresh.locator('#mc-year').inputValue(), '300');
     assert.equal(await fresh.locator('#grid-table td').count(), 4);
     assert.equal(await fresh.locator('#flow-mining').inputValue(), '0');
+    assert.equal(await fresh.getByRole('spinbutton', { name: 'Collector shells' }).inputValue(), '3');
     assert.equal(await fresh.locator('#flow-delivery').inputValue(), '');
     assert.equal(await fresh.locator('#annual-results').getAttribute('open'), '');
     assert.equal(await fresh.locator('#sensitivity').getAttribute('open'), '');
@@ -110,11 +112,13 @@ export async function checkSnapshots(page, address) {
     assert.equal(await downloadSnapshot(fresh), text);
     const legacy = JSON.parse(text);
     delete legacy.state.pvCoefficient;
+    delete legacy.state.flow.shellCount;
     await file.setInputFiles({
       name: 'legacy-snapshot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy))
     });
     await fresh.waitForFunction(() => document.querySelector('#pv-temperature-coefficient').value === '-0.4');
     assert.equal(await fresh.locator('#orbital-pv-multiplier').textContent(), '16.54%');
+    assert.equal(await fresh.getByRole('spinbutton', { name: 'Collector shells' }).inputValue(), '1');
     assert.deepEqual(errors, []);
   } finally {
     await fresh.close();

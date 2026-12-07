@@ -28,6 +28,7 @@ function restoreParameters(state) {
     flow: Number(flow.open),
     'flow-audit-open': Number(flow.auditOpen),
     'flow-year': flow.year,
+    'shell-count': flow.shellCount,
     'flow-mining': flow.miningJoulesPerKg,
     'flow-delivery': flow.deliveryJoulesPerKg
   };
