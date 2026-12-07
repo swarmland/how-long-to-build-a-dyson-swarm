@@ -1,11 +1,12 @@
+import { capitalLifetimeRange, capitalLifetimeSource, capitalLifetimeTimeline } from './capital-lifetime.js';
 import { launcherCapitalRange, launcherCapitalSource, launcherCapitalTimeline } from './launcher-capital.js';
 import { renderSankey } from './sankey.js';
 import { surfacePlantMassRange, surfacePlantSource, surfacePowerPlantTimeline } from './surface-power-plant.js';
 
-const layers = [['harvested'], ['refined', 'slag'], ['capital', 'plant', 'launcher', 'delivered', 'undelivered']];
+const layers = [['harvested'], ['refined', 'slag'], ['capital', 'plant', 'launcher', 'replacement', 'delivered', 'undelivered']];
 const links = [
   ['harvested', 'refined'], ['harvested', 'slag'],
-  ['refined', 'capital'], ['refined', 'plant'], ['refined', 'launcher'], ['refined', 'delivered'], ['refined', 'undelivered']
+  ['refined', 'capital'], ['refined', 'plant'], ['refined', 'launcher'], ['refined', 'replacement'], ['refined', 'delivered'], ['refined', 'undelivered']
 ];
 
 export function surfacePowerPlantPanel(panel, query, changed) {
@@ -44,6 +45,22 @@ export function surfacePowerPlantPanel(panel, query, changed) {
   Object.assign(launcherSlider, { min: launcherRange.min, max: launcherRange.max, value: launcherValue });
   panel.querySelector('#launcher-capital-source').href = launcherCapitalSource;
   launcherSlider.addEventListener('input', changed);
+  const lifetimeSlider = panel.querySelector('#capital-lifetime-years');
+  const lifetimeLabel = panel.querySelector('#capital-lifetime-value');
+  const lifetimeFields = {
+    retired: panel.querySelector('#capital-lifetime-retired'),
+    funded: panel.querySelector('#capital-lifetime-funded'),
+    backlog: panel.querySelector('#capital-lifetime-backlog'),
+    active: panel.querySelector('#capital-lifetime-active')
+  };
+  const lifetimeRange = capitalLifetimeRange;
+  const rawLifetime = query.get('capital-lifetime');
+  const parsedLifetime = Number(rawLifetime);
+  const initialLifetime = rawLifetime?.trim() && Number.isInteger(parsedLifetime) &&
+    parsedLifetime >= lifetimeRange.min && parsedLifetime <= lifetimeRange.max ? parsedLifetime : lifetimeRange.value;
+  Object.assign(lifetimeSlider, { min: lifetimeRange.min, max: lifetimeRange.max, value: initialLifetime });
+  panel.querySelector('#capital-lifetime-source').href = capitalLifetimeSource;
+  lifetimeSlider.addEventListener('input', changed);
   const kilograms = new Intl.NumberFormat('en-US');
 
   let previousFactory;
@@ -54,6 +71,9 @@ export function surfacePowerPlantPanel(panel, query, changed) {
   let previousPowerTimeline;
   let previousLauncherKey;
   let launcherTimeline;
+  let previousLauncherTimeline;
+  let previousLifetime;
+  let equipmentTimeline;
 
   function render(year, factory, annual, slag, demandOptions, assistedPercent) {
     const specificMass = slider.valueAsNumber;
@@ -98,9 +118,24 @@ export function surfacePowerPlantPanel(panel, query, changed) {
       launcherStatus.textContent = 'The launcher capital target is funded.';
     }
 
-    renderSankey(diagram, launcher.annual, layers, links);
-    for (const element of massFields) element.textContent = launcher.annual[element.dataset.plantMass].toExponential() + ' kg';
-    return { row, specificMass, launcherBudget: { row: launcher, capitalMass } };
+    const lifetime = lifetimeSlider.valueAsNumber;
+    if (previousLauncherTimeline !== launcherTimeline || previousLifetime !== lifetime) {
+      equipmentTimeline = capitalLifetimeTimeline(launcherTimeline, factory.seedCapital, lifetime);
+      previousLauncherTimeline = launcherTimeline;
+      previousLifetime = lifetime;
+    }
+    const equipment = equipmentTimeline.years[year];
+    const lifetimeText = lifetime === 0 ? 'No scheduled retirement' : lifetime + (lifetime === 1 ? ' year' : ' years');
+    lifetimeLabel.textContent = lifetimeText;
+    lifetimeSlider.setAttribute('aria-valuetext', lifetimeText);
+    lifetimeFields.retired.textContent = equipment.retired.toExponential() + ' kg';
+    lifetimeFields.funded.textContent = equipment.annual.replacement.toExponential() + ' kg';
+    lifetimeFields.backlog.textContent = equipment.backlog.toExponential() + ' kg';
+    lifetimeFields.active.textContent = equipment.activeMass.toExponential() + ' kg';
+    renderSankey(diagram, equipment.annual, layers, links);
+    for (const element of massFields) element.textContent = equipment.annual[element.dataset.plantMass].toExponential() + ' kg';
+    return { row, specificMass, launcherBudget: { row: launcher, capitalMass },
+      replacementBudget: { row: equipment, lifetime, seedMass: factory.seedCapital } };
   }
 
   function specificMass() {
@@ -111,5 +146,9 @@ export function surfacePowerPlantPanel(panel, query, changed) {
     return launcherSlider.valueAsNumber === launcherRange.value ? undefined : launcherSlider.valueAsNumber;
   }
 
-  return { render, specificMass, launcherMass };
+  function capitalLifetime() {
+    return lifetimeSlider.valueAsNumber === lifetimeRange.value ? undefined : lifetimeSlider.valueAsNumber;
+  }
+
+  return { render, specificMass, launcherMass, capitalLifetime };
 }

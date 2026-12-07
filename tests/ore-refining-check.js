@@ -223,4 +223,44 @@ export async function checkOreRefining(page, address) {
     assert.ok(launcherReport.includes(await result(key).locator('..').textContent()));
   }
 
+  const equipment = plant.locator('#capital-lifetime');
+  const lifetime = equipment.getByRole('slider', { name: 'Capital equipment lifetime' });
+  const equipmentMass = async key => parseFloat(await equipment.locator('#capital-lifetime-' + key).textContent());
+  assert.equal(await lifetime.inputValue(), '10');
+  assert.match(await equipment.getByRole('link').getAttribute('href'), /nasa\.gov.*artemis-concept-awards/);
+  await launcherMass.fill('250000');
+  await rate.fill('50');
+  const initialEquipment = (await plantValue('capital')) + (await plantValue('plant')) + (await plantValue('launcher'));
+  const seedMass = 0.84 * 1e9 * 0.50;
+  await lifetime.press('Home');
+  assert.equal(await lifetime.inputValue(), '0');
+  assert.equal(await equipmentMass('retired'), 0);
+  assert.equal(await plantValue('replacement'), 0);
+  assert.equal(await plantGraph.locator('path[data-flow="replacement"]').count(), 0);
+  const filmBeforeReplacement = await plantValue('delivered');
+  await lifetime.fill('1');
+  close(await equipmentMass('retired'), seedMass);
+  close(await equipmentMass('funded'), seedMass);
+  close(await equipmentMass('active'), seedMass + initialEquipment);
+  close(await plantValue('delivered'), filmBeforeReplacement - seedMass * 0.60);
+  assert.equal(await plantGraph.locator('path').count(), 8);
+
+  await mining.fill('1000000000000');
+  close(await equipmentMass('retired'), seedMass);
+  close(await equipmentMass('backlog'), seedMass);
+  assert.equal(await equipmentMass('funded'), 0);
+  assert.equal(await plantValue('delivered'), 0);
+  close(parseFloat(await result('equipmentBacklog').textContent()), seedMass);
+  assert.equal(await page.locator('#flow-year-number').inputValue(), '1');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const equipmentEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const equipmentReport = await readFile(await (await equipmentEvent).path(), 'utf8');
+  assert.ok(equipmentReport.includes('Capital equipment lifetime | 1 | years'));
+  assert.match(equipmentReport, /NASA capital lifetime proxy/);
+  for (const key of ['equipmentRetired', 'equipmentReplacement', 'equipmentBacklog',
+    'equipmentCommissioned', 'equipmentActive', 'equipmentPartition', 'equipmentCumulative']) {
+    assert.ok(equipmentReport.includes(await result(key).locator('..').textContent()));
+  }
+
 }

@@ -1,3 +1,4 @@
+import { capitalLifetimeRange } from './capital-lifetime.js';
 import { launcherCapitalRange } from './launcher-capital.js';
 import { surfacePlantMassRange } from './surface-power-plant.js';
 import { factoryCapitalRange } from './factory-capital.js';
@@ -129,6 +130,7 @@ function canonicalState(value) {
   const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
   const hasRefiningIntensity = Object.hasOwn(rawFlow, 'refiningIntensity');
   const hasPropellantProductionIntensity = Object.hasOwn(rawFlow, 'propellantProductionIntensity');
+  const hasCapitalLifetime = Object.hasOwn(rawFlow, 'capitalLifetime');
   const hasLauncherCapitalMass = Object.hasOwn(rawFlow, 'launcherCapitalMass');
   const hasSurfacePlantMass = Object.hasOwn(rawFlow, 'surfacePlantMass');
   const hasCapitalRatio = Object.hasOwn(rawFlow, 'capitalRatio');
@@ -144,7 +146,8 @@ function canonicalState(value) {
     ...(hasPropellantProductionIntensity ? ['propellantProductionIntensity'] : []),
     ...(hasCapitalRatio ? ['capitalRatio'] : []),
     ...(hasSurfacePlantMass ? ['surfacePlantMass'] : []),
-    ...(hasLauncherCapitalMass ? ['launcherCapitalMass'] : [])], 'Flow settings');
+    ...(hasLauncherCapitalMass ? ['launcherCapitalMass'] : []),
+    ...(hasCapitalLifetime ? ['capitalLifetime'] : [])], 'Flow settings');
   if (hasLauncherCapitalMass && (flow.launcherCapitalMass % 1000 !== 0)) {
     throw new RangeError('Use launcher capital mass in 1,000 kg increments.');
   }
@@ -201,6 +204,8 @@ function canonicalState(value) {
       ...(hasPropellantProductionIntensity ? { propellantProductionIntensity: integer(flow.propellantProductionIntensity,
         propellantProductionRange.min, propellantProductionRange.max, 'Propellant production intensity') } : {}),
       ...(hasCapitalRatio ? { capitalRatio: flow.capitalRatio } : {}),
+      ...(hasCapitalLifetime ? { capitalLifetime: integer(flow.capitalLifetime,
+        capitalLifetimeRange.min, capitalLifetimeRange.max, 'Capital equipment lifetime') } : {}),
       ...(hasLauncherCapitalMass ? { launcherCapitalMass: integer(flow.launcherCapitalMass,
         launcherCapitalRange.min, launcherCapitalRange.max, 'Launcher capital mass') } : {}),
       ...(hasSurfacePlantMass ? { surfacePlantMass: integer(flow.surfacePlantMass,
