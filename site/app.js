@@ -4,6 +4,7 @@ const settings = { ...defaults };
 const controls = document.querySelector('#controls');
 const canvas = document.querySelector('canvas');
 const reference = simulate(defaults);
+const targetPercent = new Intl.NumberFormat('en-US', { style: 'percent', maximumSignificantDigits: 4 });
 const query = new URLSearchParams(location.search);
 const scaleChoice = document.querySelector('#vertical-scale');
 scaleChoice.value = query.get('scale') === 'linear' ? 'linear' : 'log';
@@ -161,9 +162,8 @@ function render() {
       Math.abs(delta) + ' years ' + (delta < 0 ? 'earlier' : 'later') + ' than the default (' + reference.completionYear + ' years).';
   }
   document.querySelector('#comparison').textContent = comparison;
-  const roundedCoverage = (100 * last.area / targetArea).toLocaleString('en-US', { maximumFractionDigits: 2 });
-  let coverage = roundedCoverage + '%';
-  if (roundedCoverage === '100' && last.area !== targetArea) {
+  let coverage = targetPercent.format(last.area / targetArea);
+  if (coverage === '100%' && last.area !== targetArea) {
     coverage = last.area < targetArea ? 'just under 100%' : 'just over 100%';
   }
   document.querySelector('#summary').textContent = 'Mercury is exhausted in year ' + last.year + ', yielding ' + coverage + ' of the target.';
