@@ -314,4 +314,48 @@ export async function checkOreRefining(page, address) {
     assert.ok(recyclingReport.includes(await result(key).locator('..').textContent()));
   }
 
+  const energy = plant.locator('#capital-recycling-energy');
+  const intensity = energy.getByRole('slider', { name: 'Capital recycling energy intensity' });
+  const energyReadout = energy.locator('#capital-recycling-energy-value');
+  const energyFlow = energy.getByRole('img', { name: 'Selected-year process demand and recycling energy flows' });
+  const energyValue = async key => parseFloat(await energy.locator('[data-flow-value="' + key + '"]').textContent());
+  const powerStatus = page.locator('#mercury-power-status');
+  assert.equal(await intensity.inputValue(), '1.202');
+  assert.match(await energy.getByRole('link').getAttribute('href'), /JRC134682.*page=82/);
+  const recovered = await recycledMass('recovered');
+  const expectedRecyclingJ = recovered * 4_327_200;
+  close(parseFloat(await energyReadout.textContent()), expectedRecyclingJ);
+  await lifetime.press('Home');
+  assert.equal(parseFloat(await energyReadout.textContent()), 0);
+  await lifetime.fill('1');
+  close(parseFloat(await energyReadout.textContent()), expectedRecyclingJ);
+  await delivery.fill('');
+  close(parseFloat(await energyReadout.textContent()), expectedRecyclingJ);
+  assert.equal(await result('mercuryDemand').textContent(), 'Unavailable');
+  assert.equal(await energyFlow.isVisible(), false);
+  await delivery.fill('0');
+  await intensity.press('Home');
+  const powerLimitJ = parseFloat(await result('mercuryAvailableEnergy').textContent());
+  await mining.fill(String((powerLimitJ - expectedRecyclingJ * 0.5) / await plantValue('harvested')));
+  assert.equal(parseFloat(await energyReadout.textContent()), 0);
+  assert.match(await powerStatus.textContent(), /within the ideal power ceiling/);
+  await intensity.fill('1.202');
+  close(parseFloat(await energyReadout.textContent()), expectedRecyclingJ);
+  assert.match(await powerStatus.textContent(), /Power-limited/);
+  close(await energyValue('recycling'), expectedRecyclingJ);
+  close(await energyValue('total'), await energyValue('baseline') + expectedRecyclingJ);
+  assert.equal(await energyFlow.locator('path').count(), 2);
+  close(parseFloat(await result('mercuryDemand').textContent()), await energyValue('total'));
+  close(await recycledMass('recovered'), recovered);
+  assert.equal(await page.locator('#flow-year-number').inputValue(), '1');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const energyEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const energyReport = await readFile(await (await energyEvent).path(), 'utf8');
+  assert.ok(energyReport.includes('Capital recycling energy intensity | 1.202 | kWh/kg recovered'));
+  assert.match(energyReport, /European Commission JRC secondary aluminium energy inventory/);
+  for (const key of ['recyclingEnergyIntensity', 'recyclingEnergyMass', 'recyclingEnergyAnnual', 'mercuryDemand', 'mercuryEnergyShortfall']) {
+    assert.ok(energyReport.includes(await result(key).locator('..').textContent()));
+  }
+
 }
