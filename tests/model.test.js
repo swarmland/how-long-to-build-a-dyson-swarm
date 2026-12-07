@@ -1,3 +1,4 @@
+import { capitalRecyclingDemand, capitalRecyclingEnergyRange } from '../site/capital-recycling-energy.js';
 import { capitalRecoveryRange, capitalLifetimeRange, capitalLifetimeTimeline } from '../site/capital-lifetime.js';
 import { launcherCapitalRange, launcherCapitalTimeline } from '../site/launcher-capital.js';
 import { surfacePowerPlantTimeline } from '../site/surface-power-plant.js';
@@ -1406,4 +1407,46 @@ test('capital recycling offsets only virgin replacement in a constrained Mercury
   assert.deepEqual(inactive.years.map(row => row.area), launcher.years.map(row => row.area));
   assert.ok(inactive.years.every(row => row.recovery.recovered === 0));
   assert.throws(() => capitalLifetimeTimeline(launcher, factory.seedCapital, life, 101), RangeError);
+});
+
+test('recycling energy uses recovered output and leaves absent underlying demand unavailable', () => {
+  const { value: intensity } = capitalRecyclingEnergyRange;
+  const jPerTon = 3.96e9 + 0.102 * 3.6e9;
+  assert.equal(intensity, jPerTon / 1000 / 3.6e6);
+  const incomplete = capitalRecyclingDemand(25);
+  assert.equal(incomplete.intensityJPerKg, jPerTon / 1000);
+  assert.equal(incomplete.recyclingJ, 108_180_000);
+  assert.equal(incomplete.totalDemandJ, null);
+  assert.equal(capitalRecyclingDemand(25, intensity, 100).totalDemandJ, 108_180_100);
+  assert.equal(capitalRecyclingDemand(0, intensity, 100).totalDemandJ, 100);
+  assert.equal(capitalRecyclingDemand(25, 0, 100).totalDemandJ, 100);
+  assert.throws(() => capitalRecyclingDemand(-1), RangeError);
+  assert.throws(() => capitalRecyclingDemand(25, -1), RangeError);
+  assert.throws(() => capitalRecyclingDemand(25, intensity, Infinity), RangeError);
+  assert.throws(() => capitalRecyclingDemand(Number.MAX_VALUE), RangeError);
+});
+
+test('recycling can exceed the power ceiling without changing material accounting', () => {
+  const settings = { ...defaults, usableMass: 50 };
+  const factory = factoryCapitalTimeline(settings, 50);
+  const slag = slagPropellantTimeline(settings, { usableOrePercent: 50 });
+  const { annual } = materialBottlenecks(settings);
+  const plant = surfacePowerPlantTimeline(factory, annual, slag);
+  const launcher = launcherCapitalTimeline(plant, annual, { assistedPercent: 40 });
+  const capital = capitalLifetimeTimeline(launcher, factory.seedCapital, 1, 90);
+  const recoveredMass = capital.years[1].recovery.recovered;
+  const model = simulate(settings);
+  const { availableJ } = mercuryProcessPower(model.years, 1);
+  const baseline = availableJ - 1e15;
+  const recycling = capitalRecyclingDemand(recoveredMass, undefined, baseline);
+  const before = mercuryProcessPower(model.years, 1, 0, baseline);
+  const after = mercuryProcessPower(model.years, 1, 0, recycling.totalDemandJ);
+  assert.equal(recoveredMass, 378_000_000);
+  assert.equal(recycling.recyclingJ, 1_635_681_600_000_000);
+  assert.equal(before.shortfallJ, 0);
+  assert.ok(after.shortfallJ > 0 && after.supportedFraction < 1);
+  assert.equal(after.availableJ, before.availableJ);
+  assert.equal(capital.years[1].recovery.recovered, recoveredMass);
+  assert.equal(capital.depletionYear, model.years.at(-1).year);
+  assert.equal(capital.years.at(-1).cumulative.harvested, mercuryMass / 2);
 });
