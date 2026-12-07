@@ -35,5 +35,5 @@ export function factoryCapitalTimeline(settings = {}, usableOrePercent = default
     if (completionYear === null && area >= refining.areaTarget) completionYear = row.year;
     return { year: row.year, annual, cumulative, requiredCapital, installedAtStart, installedCapital, unmetCapital, area };
   });
-  return { ...refining, years, completionYear, seedCapital, capitalRatio };
+  return { ...refining, years, completionYear, seedCapital, capitalRatio, filmMassPerArea, deliveryFraction };
 }

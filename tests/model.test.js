@@ -1,3 +1,4 @@
+import { surfacePowerPlantTimeline } from '../site/surface-power-plant.js';
 import { factoryCapitalTimeline } from '../site/factory-capital.js';
 import { propellantProductionDemand } from '../site/propellant-production.js';
 import { refiningEnergyDemand } from '../site/refining-energy.js';
@@ -1188,4 +1189,44 @@ test('factory capital is a persistent stock paid from capped refined output', ()
     }
   }
   assert.throws(() => factoryCapitalTimeline({}, 7.1, -1), RangeError);
+});
+
+test('surface plant mass reserves the remaining refined output once against installed power capacity', () => {
+  const settings = { ...defaults, usableMass: 50 };
+  const factory = factoryCapitalTimeline(settings, 50);
+  const slag = slagPropellantTimeline(settings, { usableOrePercent: 50 });
+  const { annual } = materialBottlenecks(settings);
+  const options = { miningJoulesPerKg: 1e5, deliveryJoulesPerKg: 0, refiningIntensity: 0 };
+
+  const missing = surfacePowerPlantTimeline(factory, annual, slag);
+  assert.equal(missing.years[1].requiredMass, null);
+  assert.equal(missing.years[1].annual.plant, 0);
+  const zero = surfacePowerPlantTimeline(factory, annual, slag, { ...options, specificMass: 0 });
+  assert.deepEqual(zero.years.map(row => row.area), factory.years.map(row => row.area));
+  assert.equal(zero.completionYear, factory.completionYear);
+
+  const funded = surfacePowerPlantTimeline(factory, annual, slag, options);
+  const first = funded.years[1];
+  assert.equal(funded.years[0].requiredMass, 0);
+  assert.ok(first.annual.plant > 0);
+  const expectedMass = annual[1].harvested * 1e5 / (31536000 * 1000) * 150;
+  assert.ok(Math.abs(first.requiredMass - expectedMass) < expectedMass * 1e-15);
+  assert.equal(first.annual.plant, first.requiredMass);
+  assert.equal(first.unmetMass, 0);
+
+  const unfunded = surfacePowerPlantTimeline(factory, annual, slag, { ...options, miningJoulesPerKg: 1e12 });
+  assert.ok(unfunded.years[1].unmetMass > 0);
+  assert.equal(unfunded.years[1].annual.plant, factory.years[1].annual.refined - factory.years[1].annual.capital);
+  assert.equal(unfunded.years[1].annual.delivered, 0);
+  assert.equal(unfunded.years.at(-1).cumulative.harvested, mercuryMass / 2);
+
+  for (const timeline of [missing, zero, funded, unfunded]) {
+    for (const [index, row] of timeline.years.entries()) {
+      if (index > 0) assert.ok(row.installedMass >= timeline.years[index - 1].installedMass);
+      for (const split of [row.annual, row.cumulative]) {
+        const sum = split.slag + split.capital + split.plant + split.delivered + split.undelivered;
+        assert.ok(Math.abs(sum - split.harvested) <= split.harvested * 1e-14);
+      }
+    }
+  }
 });
