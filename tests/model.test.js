@@ -20,7 +20,7 @@ import { photovoltaicThermal, photovoltaicThermalDefaults } from '../site/photov
 import { hohmannTransfer, nominalSolarMassParameter, hohmannEquationSource } from '../site/hohmann-transfer.js';
 import { nominalSolarLuminosity, orbitalEnvironment, solarLuminositySource } from '../site/model.js';
 import { defaultUsableOrePercent, oreRefiningTimeline, usableOreSource } from '../site/ore-refining.js';
-import { replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
+import { collectorRecoveryRange, replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
 import { energyReturn, modeledYearSeconds } from '../site/energy-return.js';
 import { seekCompletion } from '../site/goal-seek.js';
 import { shellGeometry } from '../site/shell-geometry.js';
@@ -1449,4 +1449,42 @@ test('recycling can exceed the power ceiling without changing material accountin
   assert.equal(capital.years[1].recovery.recovered, recoveredMass);
   assert.equal(capital.depletionYear, model.years.at(-1).year);
   assert.equal(capital.years.at(-1).cumulative.harvested, mercuryMass / 2);
+});
+
+test('collector recycling partitions retired and virgin film without adding to nominal deliveries', () => {
+  const settings = { ...defaults, doubling: 1, efficiency: 100, thickness: 1, density: 500, usableMass: 1 };
+  const options = { lossPercent: 100, operatingYears: 2 };
+  const none = replacementTimeline(settings, options);
+  const partial = replacementTimeline(settings, { ...options, recoveryPercent: 50 });
+  const full = replacementTimeline(settings, { ...options, recoveryPercent: 100 });
+  const zeroLoss = replacementTimeline(settings, { ...options, lossPercent: 0, recoveryPercent: 90.8 });
+  const original = simulate(settings);
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 1e-12);
+  const firstKg = 1e9 / Math.log(2);
+  assert.equal(collectorRecoveryRange.value, 90.8);
+  assert.deepEqual(none, replacementTimeline(settings, { ...options, recoveryPercent: 0 }));
+  close(partial.years[2].recoveredKg, firstKg / 2);
+  close(partial.years[2].replacementKg, firstKg / 2);
+  close(partial.years[2].expansionKg, firstKg * 1.5);
+  close(partial.years[2].activeArea, firstKg * 2.5 / partial.filmMassPerArea);
+  for (const timeline of [none, partial, full, zeroLoss]) {
+    for (const row of timeline.years) {
+      close(row.recoveredKg + row.unrecoveredKg, row.replacementNeedKg);
+      close(row.replacementKg + row.expansionKg, row.deliveredKg);
+      close(row.recoveredKg + row.replacementKg + row.unfundedKg, row.replacementNeedKg);
+      assert.ok(row.activeArea <= row.grossArea * (1 + 1e-14));
+      assert.equal(row.deliveredKg, none.years[row.year].deliveredKg);
+    }
+  }
+  assert.deepEqual(full.years.slice(0, -2).map(row => row.activeArea), original.years.map(row => row.area));
+  assert.equal(full.completionYear, original.completionYear);
+  assert.ok(zeroLoss.years.every(row => row.recoveredKg === 0));
+  const postDepletion = partial.years[partial.depletionYear + 1];
+  assert.equal(postDepletion.deliveredKg, 0);
+  assert.equal(postDepletion.replacementKg, 0);
+  assert.ok(postDepletion.recoveredKg > 0 && postDepletion.unfundedKg > 0);
+  close(postDepletion.activeArea, postDepletion.previousArea / 2);
+  assert.equal(full.years.at(-1).activeArea, original.years.at(-1).area);
+  assert.equal(full.years.at(-1).unfundedKg, 0);
+  assert.throws(() => replacementTimeline(settings, { recoveryPercent: 101 }), RangeError);
 });
