@@ -1,0 +1,83 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { assumptionDefaults, defaults } from '../site/model.js';
+import { decodeSnapshot, encodeSnapshot } from '../site/simulator-snapshot.js';
+
+const baseline = { ...defaults, ...assumptionDefaults };
+const state = {
+  scenarioA: baseline,
+  scenarioB: baseline,
+  comparing: false,
+  year: 0,
+  scale: 'log',
+  annualOpen: false,
+  sensitivityOpen: false,
+  monteCarlo: { open: false, diagnosticsOpen: false, year: 0, spread: 20, seed: 1, bounds: {} },
+  grid: {
+    open: false, horizontal: { key: 'doubling', min: 1, max: 50 },
+    vertical: { key: 'efficiency', min: 0, max: 100 }, points: 9
+  },
+  flow: { open: false, auditOpen: false, year: 444, miningJoulesPerKg: null, deliveryJoulesPerKg: null }
+};
+
+test('versioned snapshot keeps all applied settings, zero, and unset inputs', () => {
+  assert.deepEqual(decodeSnapshot(encodeSnapshot(state)), state);
+  const custom = {
+    ...state,
+    scenarioA: { ...baseline, efficiency: 0, radius: 50000 },
+    scenarioB: { ...baseline, doubling: 20, efficiency: 30, thickness: 200 },
+    comparing: true,
+    year: 550,
+    scale: 'linear',
+    annualOpen: true,
+    sensitivityOpen: true,
+    monteCarlo: {
+      open: true, diagnosticsOpen: true, year: 418, spread: 0, seed: 4294967295,
+      bounds: { thickness: [1740, 1741], efficiency: [0, 0] }
+    },
+    grid: {
+      open: true, points: 21, horizontal: { key: 'thickness', min: 1740, max: 1741 },
+      vertical: { key: 'efficiency', min: 59, max: 60 }
+    },
+    flow: { open: true, auditOpen: true, year: 350, miningJoulesPerKg: 0, deliveryJoulesPerKg: null }
+  };
+  const encoded = encodeSnapshot(custom);
+  const restored = decodeSnapshot(encoded);
+  assert.equal(JSON.parse(encoded).version, 1);
+  assert.deepEqual(restored, custom);
+  assert.equal(encodeSnapshot(restored), encoded);
+  const reordered = Object.fromEntries(Object.entries(custom).reverse());
+  assert.equal(encodeSnapshot(reordered), encoded);
+  restored.monteCarlo.bounds.efficiency[0] = 1;
+  assert.deepEqual(custom.monteCarlo.bounds.efficiency, [0, 0]);
+});
+
+test('snapshot validation rejects malformed and incompatible data before returning settings', () => {
+  const valid = JSON.parse(encodeSnapshot(state));
+  for (const [input, expected] of [
+    ['{', /valid JSON/],
+    ['[]', /must be an object/],
+    [JSON.stringify({ ...valid, schema: 'different' }), /not a Mercury swarm snapshot/],
+    [JSON.stringify({ ...valid, version: 2 }), /version is unsupported/],
+    [JSON.stringify({ ...valid, path: 'other' }), /unknown field/]
+  ]) assert.throws(() => decodeSnapshot(input), expected);
+
+  for (const [change, expected] of [
+    [{ scenarioA: { ...baseline, efficiency: 101 } }, /Scenario A efficiency/],
+    [{ scenarioA: { ...baseline, radius: '57909' } }, /Scenario A radius/],
+    [{ scenarioB: { ...baseline, doubling: 20 } }, /requires comparison/],
+    [{ year: 445 }, /Chart year/],
+    [{ scale: 'nearest' }, /Chart scale/],
+    [{ monteCarlo: { ...state.monteCarlo, bounds: { doubling: [3, 2] } } }, /Monte Carlo bounds/],
+    [{ monteCarlo: { ...state.monteCarlo, seed: 4294967296 } }, /Monte Carlo seed/],
+    [{ grid: { ...state.grid, vertical: state.grid.horizontal } }, /different inputs/],
+    [{ grid: { ...state.grid, points: 22 } }, /point count/],
+    [{ grid: { ...state.grid, horizontal: { key: 'doubling', min: 2, max: 1 } } }, /ordered interval/],
+    [{ flow: { ...state.flow, year: 445 } }, /Flow year/],
+    [{ flow: { ...state.flow, miningJoulesPerKg: -1 } }, /Mining intensity/]
+  ]) {
+    const input = JSON.stringify({ ...valid, state: { ...state, ...change } });
+    assert.throws(() => decodeSnapshot(input), expected);
+  }
+  assert.deepEqual(decodeSnapshot(JSON.stringify(valid)), state);
+});

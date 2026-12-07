@@ -82,3 +82,7 @@ The equation audit reports the terms used by the simulator's chosen annual sampl
 Open **Yearly mass and energy flows**, choose a year, then open **Model equation audit**. The substitutions follow the shared year and Scenario A settings.
 
 Download the Markdown audit report from this disclosure to preserve the selected year, all seven Scenario A inputs, the substituted equations and the model sources.
+
+## Simulator snapshot format
+
+A version 1 snapshot is a JSON object with schema identifier `mercury-swarm-snapshot`, version `1`, and a `state` object. The state includes both complete scenarios, comparison and chart inspection, Monte Carlo bounds and settings, heatmap axes and resolution, and the flow inspector. The two optional process-energy intensities use `null` when absent. Zero remains a valid input. Snapshot values use the same units as their respective controls. Invalid input and unsupported versions are rejected before any state is returned.
