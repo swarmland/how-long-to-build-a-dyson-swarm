@@ -48,3 +48,5 @@ The driver ranking uses [Spearman's rank-order correlation](https://docs.scipy.o
 ## Two-input sensitivity grid
 
 A parameter grid varies two distinct Scenario A inputs and holds the other five fixed. Each axis includes its chosen bounds and rounds intermediate samples to whole control units. A short range uses fewer points so each tested value appears once. Results are ordered by ascending vertical value, then ascending horizontal value. A target that cannot be met has an unreachable cell.
+
+Open **Two-input completion heatmap** to set the two axes, their bounds and the maximum points per axis. Applying a sweep commits those choices to the shareable address. The heatmap shows elapsed years and labels targets that exceed the mass budget as unreachable. Its CSV contains one record per cell in the same row order, including all seven input values and the completion year or an explicit unreachable result.
