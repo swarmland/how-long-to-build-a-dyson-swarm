@@ -37,7 +37,7 @@ export function rectennaCapitalPanel(panel, query, changed) {
     for (const [name, field] of Object.entries(fields)) {
       field.textContent = row[name].toExponential() + (name === 'receivedKW' ? ' kW' : ' kg');
     }
-    return { row, specificMass };
+    return { row, specificMass, timeline };
   }
 
   function snapshot() {

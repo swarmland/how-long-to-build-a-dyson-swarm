@@ -230,7 +230,8 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const plantBudget = surfacePlant.render(selected, ore.capitalBudget(), model.annual, slagBudget, {
       miningJoulesPerKg: miningIntensity, deliveryJoulesPerKg: deliveryIntensity,
       refiningIntensity: intensityKWhPerKg, propellantProductionIntensity: productionIntensity
-    }, assistedPercent, { years: simulation.years, radius: scenario.radius, shellCount, ...transferOptions, beamedPowerPW: receivedPowerPW });
+    }, assistedPercent, { years: simulation.years, radius: scenario.radius, shellCount, ...transferOptions, beamedPowerPW: receivedPowerPW },
+    recyclingEnergy.snapshot());
     const recoveredMass = plantBudget.replacementBudget.row.recovery.recovered;
     const recycling = recyclingEnergy.render(recoveredMass, production.totalDemandJ);
     const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, recycling.totalDemandJ, swarm.receivedWatts);
@@ -308,6 +309,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const capitalRecovery = surfacePlant.capitalRecovery();
     const capitalRecyclingIntensity = recyclingEnergy.snapshot();
     const rectennaMass = surfacePlant.rectennaMass();
+    const radiatorMass = surfacePlant.radiatorMass();
     const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
     return {
       open: panel.open, auditOpen: auditDisclosure.open, year,
@@ -318,6 +320,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       ...(capitalRecovery === undefined ? {} : { capitalRecovery }),
       ...(capitalRecyclingIntensity === undefined ? {} : { capitalRecyclingIntensity }),
       ...(rectennaMass === undefined ? {} : { rectennaMass }),
+      ...(radiatorMass === undefined ? {} : { radiatorMass }),
       ...(shellCount === defaultShells ? {} : { shellCount }),
       ...(receivedPowerPW === defaultBeam ? {} : { beamedPowerPW: receivedPowerPW }),
       ...(swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? {} : { swarmShare: swarmShare.valueAsNumber }),
@@ -340,6 +343,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'capital-recovery': surfacePlant.capitalRecovery(),
       'capital-recycling-intensity': recyclingEnergy.snapshot(),
       'rectenna-specific-mass': surfacePlant.rectennaMass(),
+      'radiator-specific-mass': surfacePlant.radiatorMass(),
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,

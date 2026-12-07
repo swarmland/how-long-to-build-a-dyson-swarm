@@ -10,6 +10,11 @@ export async function checkOreRefining(page, address) {
   await panel.locator('summary').click();
   const status = panel.locator('#ore-status');
   await status.filter({ hasText: /first reaches the target in year 441/ }).waitFor({ state: 'visible' });
+  const radiator = panel.locator('#radiator-capital');
+  const radiatorMass = radiator.getByRole('slider', { name: 'Radiator specific mass' });
+  assert.equal(await radiatorMass.inputValue(), '3.9');
+  assert.match(await radiator.getByRole('link').getAttribute('href'), /20230014839.*page=12/);
+  await radiatorMass.press('Home');
   const rate = panel.getByRole('slider', { name: 'Usable ore fraction' });
   const graph = panel.getByRole('img', { name: 'Selected-year ore refining and delivery mass flows' });
   assert.equal(await rate.inputValue(), '7.1');
@@ -403,6 +408,49 @@ export async function checkOreRefining(page, address) {
   for (const key of ['receiverPower', 'receiverRequired', 'receiverReserved', 'receiverInstalled', 'receiverGap',
     'receiverPartition', 'receiverCumulative']) {
     assert.ok(receiverReport.includes(await result(key).locator('..').textContent()));
+  }
+
+  const radiatorField = async key => radiator.locator('#radiator-' + key).textContent();
+  await page.locator('#beamed-power').fill('0');
+  await page.locator('#swarm-power-share').fill('0');
+  await page.locator('#mass-driver-share').fill('0');
+  await lifetime.press('Home');
+  await page.locator('#flow-year-number').fill('1');
+  await mining.fill('');
+  assert.equal(await radiatorField('required'), 'Unavailable');
+  assert.equal(await result('radiatorHeat').textContent(), 'Unavailable');
+  assert.equal(await plantValue('radiator'), 0);
+
+  await mining.fill('100000');
+  const heatKW = await plantValue('harvested') * 1e5 / 31_536_000_000;
+  close(parseFloat(await radiatorField('heat')), heatKW);
+  assert.equal(await plantValue('radiator'), 0);
+  const filmBeforeCooling = await plantValue('delivered');
+  await radiatorMass.fill('3.9');
+  close(await plantValue('radiator'), heatKW * 3.9);
+  close(parseFloat(await radiatorField('installed')), heatKW * 3.9);
+  assert.equal(parseFloat(await radiatorField('gap')), 0);
+  close(await plantValue('delivered'), filmBeforeCooling - heatKW * 3.9 * 0.60);
+  assert.equal(await plantGraph.locator('path[data-flow="radiator"]').count(), 1);
+
+  await mining.fill('100000000');
+  assert.ok(parseFloat(await radiatorField('gap')) > 0);
+  assert.ok(await plantValue('radiator') > 0);
+  const capitalAndPlant = await plantValue('capital') + await plantValue('plant');
+  close(await plantValue('radiator'), await plantValue('refined') - capitalAndPlant);
+  assert.equal(await plantValue('delivered'), 0);
+  close(await plantValue('slag') + capitalAndPlant + await plantValue('radiator'), await plantValue('harvested'));
+  close(parseFloat(await result('radiatorReserved').textContent()), await plantValue('radiator'));
+  assert.equal(await page.locator('#flow-year-number').inputValue(), '1');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const radiatorEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const radiatorReport = await readFile(await (await radiatorEvent).path(), 'utf8');
+  assert.ok(radiatorReport.includes('Radiator specific mass | 3.9 | kg/kW thermal'));
+  assert.match(radiatorReport, /NASA radiator mass proxy/);
+  for (const key of ['radiatorHeat', 'radiatorRequired', 'radiatorReserved', 'radiatorInstalled', 'radiatorGap',
+    'radiatorPartition', 'radiatorCumulative']) {
+    assert.ok(radiatorReport.includes(await result(key).locator('..').textContent()));
   }
 
 }

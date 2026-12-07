@@ -175,6 +175,7 @@
 #process-flows [data-node="retired"],#process-flows [data-flow="retired"],#collector-replacement [data-node="retired"] {--flow-color:#cdd9ef}
 #process-flows [data-node="recovered"],#process-flows [data-flow="recovered"],#collector-replacement [data-node="recovered"],#collector-replacement [data-flow="recovered"] {--flow-color:#9edbb5}
 #process-flows [data-node="residue"],#process-flows [data-flow="residue"],#collector-replacement [data-node="residue"],#collector-replacement [data-flow="residue"] {--flow-color:#b9b4c7}
+#process-flows [data-node="radiator"],#process-flows [data-flow="radiator"] {--flow-color:#c4d8f4}
 #process-flows [data-node="receiver"],#process-flows [data-flow="receiver"] {--flow-color:#b8d7a9}
 #process-flows [data-node="replacement"],#process-flows [data-flow="replacement"],#collector-replacement [data-node="replacement"],#collector-replacement [data-flow="replacement"] {--flow-color:#e9a5ad}
 #process-flows [data-node="launcher"],#process-flows [data-flow="launcher"] {--flow-color:#e9c980}
