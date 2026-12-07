@@ -432,6 +432,8 @@
 <output id="stationkeeping-delta-v-value" for="stationkeeping-delta-v"></output>
 <label>Stationkeeping specific impulse <input id="stationkeeping-isp" type="range" step="1" aria-describedby="stationkeeping-isp-value stationkeeping-isp-method"></label>
 <output id="stationkeeping-isp-value" for="stationkeeping-isp"></output>
+<label>Thruster specific mass <input id="thruster-specific-mass" type="range" step="0.01" aria-describedby="thruster-specific-mass-value thruster-mass-method"></label>
+<output id="thruster-specific-mass-value" for="thruster-specific-mass"></output>
 <label>Collector structural support <input id="collector-support-share" type="range" step="0.1" aria-describedby="collector-support-share-value collector-support-method"></label>
 <output id="collector-support-share-value" for="collector-support-share"></output>
 <label>Operating years after depletion <input id="replacement-operating-years" type="number" min="0" step="1" value="100" required></label>
@@ -443,6 +445,7 @@
 <p id="collector-transmitter-method">The transmitter target follows the input power allocated toward Mercury. It uses newly delivered material after virgin replacement and the recycling plant. <a id="collector-transmitter-source">NASA orbital transmission mass budget</a></p>
 <p id="stationkeeping-method">Size propellant from opening active film and installed support. New delivery pays for stationkeeping after replacement and equipment, before expansion. <a id="stationkeeping-source">NASA ACE and WIND stationkeeping experience</a></p>
 <p id="stationkeeping-isp-method">Use this specific impulse for electric stationkeeping. Available electricity comes from the energy left after the Mercury allocation and recycling. <a id="stationkeeping-isp-source">NASA NEXT propulsion performance</a></p>
+<p id="thruster-mass-method">The hardware target uses the mean power at the thruster input. New orbital material funds the target after stationkeeping propellant. <a id="thruster-mass-source">NASA NEXT thruster mass and terminal efficiency</a></p>
 <p id="collector-support-method">The selected share of the expansion package funds structural support after replacement and equipment. The rest becomes collector film. <a id="collector-support-source">NASA concentrator structural mass budget</a></p>
 <p id="replacement-status" role="status"></p>
 <div id="replacement-results" hidden>
@@ -460,13 +463,14 @@
 </section>
 <section id="collector-virgin-film" aria-labelledby="collector-virgin-heading">
 <h4 id="collector-virgin-heading">Newly delivered material</h4>
-<svg viewBox="0 0 462 238" role="img" aria-label="Selected-year virgin collector material flows"></svg>
+<svg viewBox="0 0 462 262" role="img" aria-label="Selected-year virgin collector material flows"></svg>
 <dl class="flow-values">
 <div><dt data-node="delivered">Delivered material</dt><dd data-flow-value="delivered"></dd></div>
 <div><dt data-node="replacement">Virgin replacement</dt><dd data-flow-value="replacement"></dd></div>
 <div><dt data-node="plant">Orbital recycling plant</dt><dd data-flow-value="plant"></dd></div>
 <div><dt data-node="transmitter">Orbital transmitter</dt><dd data-flow-value="transmitter"></dd></div>
 <div><dt data-node="stationkeeping">Stationkeeping propellant</dt><dd data-flow-value="stationkeeping"></dd></div>
+<div><dt data-node="thruster">Thruster hardware</dt><dd data-flow-value="thruster"></dd></div>
 <div><dt data-node="support">Structural support</dt><dd data-flow-value="support"></dd></div>
 <div><dt data-node="expansion">Expansion film</dt><dd data-flow-value="expansion"></dd></div>
 </dl>
@@ -508,6 +512,11 @@
 <dt>Required stationkeeping propellant</dt><dd data-replacement-value="stationkeepingDemand"></dd>
 <dt>Stationkeeping propellant drawn</dt><dd data-replacement-value="stationkeepingDraw"></dd>
 <dt>Unfunded stationkeeping propellant</dt><dd data-replacement-value="stationkeepingShortfall"></dd>
+<dt>Thruster terminal input power</dt><dd data-replacement-value="thrusterPower"></dd>
+<dt>Required thruster hardware</dt><dd data-replacement-value="thrusterTarget"></dd>
+<dt>Material reserved for thrusters</dt><dd data-replacement-value="thrusterReserve"></dd>
+<dt>Installed thruster hardware</dt><dd data-replacement-value="thrusterInstalled"></dd>
+<dt>Unfunded thruster hardware</dt><dd data-replacement-value="thrusterGap"></dd>
 <dt>Collector structural support</dt><dd data-replacement-value="support"></dd>
 <dt>Expansion film</dt><dd data-replacement-value="expansion"></dd>
 <dt>Annual delivered material balance</dt><dd data-replacement-value="deliveryBalance"></dd>
