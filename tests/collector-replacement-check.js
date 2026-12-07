@@ -19,6 +19,12 @@ export async function checkCollectorReplacement(page, address) {
   assert.equal(await recovery.inputValue(), '90.8');
   assert.equal(await panel.locator('#collector-film-recovery-value').textContent(), '90.8%');
   assert.match(await panel.getByRole('link', { name: 'JRC photovoltaic recycling study' }).getAttribute('href'), /JRC100783/);
+  const plant = panel.getByRole('slider', { name: 'Orbital recycling plant mass' });
+  const plantNumber = panel.getByRole('spinbutton', { name: 'Exact plant mass (kg)' });
+  assert.equal(await plant.inputValue(), '150');
+  assert.equal(await plantNumber.inputValue(), '150');
+  assert.match(await panel.getByRole('link', { name: 'NASA rack-mounted recycler mass estimate' }).getAttribute('href'), /20250004020/);
+  await plant.press('Home');
   await recovery.press('Home');
   assert.match(await status.textContent(), /first reaches the target in year 404/);
   assert.equal(await rate.inputValue(), '0.5');
@@ -142,6 +148,44 @@ export async function checkCollectorReplacement(page, address) {
   assert.match(orbitalReport, /FRELP recycling electricity inventory/);
   for (const key of ['orbitalIntensity', 'orbitalSupply', 'orbitalMercury', 'orbitalDemand', 'orbitalDraw', 'orbitalShortfall']) {
     assert.ok(orbitalReport.includes(await read(key)));
+  }
+  await inspect.fill('2');
+  assert.equal(await plant.inputValue(), '0');
+  assert.equal(await plantNumber.inputValue(), '0');
+  assert.equal(await value('plantReserve'), 0);
+  assert.equal(await virginGraph.locator('path[data-flow="plant"]').count(), 0);
+
+  await plantNumber.fill('150');
+  assert.equal(await plant.inputValue(), '150');
+  assert.equal(await value('plantTarget'), 150);
+  assert.equal(await value('plantReserve'), 150);
+  assert.equal(await value('plantInstalled'), 150);
+  assert.equal(await value('plantGap'), 0);
+  const exact = replacementTimeline({}, { lossPercent: 10, recoveryPercent: 100, plantCapitalKg: 150 }).years[2];
+  close(await value('active'), exact.grossArea - 150 / baseline.filmMassPerArea);
+  close(await diagramMass(virginGroup, 'plant'), 150);
+
+  await recovery.fill('50');
+  assert.ok(await diagramMass(virginGroup, 'replacement') > 0);
+  assert.equal(await virginGraph.locator('path').count(), 3);
+  await plant.press('End');
+  assert.equal(await plant.inputValue(), '10000000000');
+  assert.equal(await plantNumber.inputValue(), '10000000000');
+  assert.equal(await value('expansion'), 0);
+  assert.ok(await value('plantGap') > 0);
+  const delivered = await diagramMass(virginGroup, 'delivered');
+  close(await value('plantReserve'), delivered - await value('replacement'));
+  close(delivered, await diagramMass(virginGroup, 'replacement') + await diagramMass(virginGroup, 'plant') +
+    await diagramMass(virginGroup, 'expansion'));
+  assert.equal(await inspect.inputValue(), '2');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const plantEvent = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Download collector replacement audit' }).click();
+  const plantReport = await readFile(await (await plantEvent).path(), 'utf8');
+  assert.match(plantReport, /Orbital recycling plant mass 10000000000 kg/);
+  assert.match(plantReport, /NASA rack-mounted recycler mass estimate/);
+  for (const key of ['plantTarget', 'plantReserve', 'plantInstalled', 'plantGap', 'expansion', 'active']) {
+    assert.ok(plantReport.includes(await read(key)));
   }
   await page.locator('#efficiency').fill('0');
   assert.equal(await value('active'), 0);
