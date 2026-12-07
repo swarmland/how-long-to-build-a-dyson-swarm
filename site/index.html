@@ -136,6 +136,25 @@
 <div><dt data-node="delivery">Delivery</dt><dd data-flow-value="delivery"></dd></div>
 </dl>
 </section>
+<details id="energy-return"><summary>Cumulative energy return and payback</summary>
+<div class="flow-controls">
+<label>Useful output (W/m²) <input id="energy-output-density" type="number" min="0" step="any"></label>
+<label>Operating years after depletion <input id="energy-operating-years" type="number" min="0" step="1" value="100"></label>
+</div>
+<p id="energy-payback-status" role="status"></p>
+<div id="energy-return-results" hidden>
+<div class="energy-charts">
+<section aria-labelledby="energy-eroi-heading"><h4 id="energy-eroi-heading">Cumulative EROI (ratio)</h4>
+<canvas id="energy-eroi-chart" role="img" aria-label="Cumulative EROI by elapsed year"></canvas></section>
+<section aria-labelledby="energy-net-heading"><h4 id="energy-net-heading">Cumulative net energy (J)</h4>
+<canvas id="energy-net-chart" role="img" aria-label="Cumulative net energy in joules by elapsed year"></canvas></section>
+</div>
+<p class="axis">Elapsed years</p>
+<label class="inspect">Inspect energy year <input id="energy-inspect-year" type="number" min="0" step="1" required></label>
+<output id="energy-year-values" for="energy-inspect-year"></output>
+<p><button id="download-energy-return" type="button">Download energy return CSV</button></p>
+</div>
+</details>
 </details>
 <details id="goal-seek"><summary>Find a setting for a completion year</summary>
 <p>Search one Scenario A input while holding the others fixed.</p>

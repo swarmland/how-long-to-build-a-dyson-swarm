@@ -469,7 +469,7 @@ const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query
 const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
 const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
-  downloadFile, syncAddress);
+  downloadFile, syncAddress, downloadCsv);
 const goalSeek = goalSeekPanel(document.querySelector('#goal-seek'), controlFields, () => settings, applyScenarioA);
 snapshotTools(document.querySelector('#snapshot-tools'), () => ({
   scenarioA: settings,

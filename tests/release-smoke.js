@@ -1,3 +1,4 @@
+import { checkEnergyReturn } from './energy-return-check.js';
 import { checkGoalSeek } from './goal-seek-check.js';
 import { checkSnapshots } from './snapshot-check.js';
 import { checkEquationAudit } from './equation-audit-check.js';
@@ -214,6 +215,7 @@ async function checkLocalFile(browser, errors) {
   }
   await checkSnapshots(page, file);
   await checkGoalSeek(page, file);
+  await checkEnergyReturn(page, file);
 }
 
 async function checkSharedPresets(page, browser, file) {
