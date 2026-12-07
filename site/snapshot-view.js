@@ -34,6 +34,8 @@ function restoreParameters(state) {
     'ore-fraction': flow.oreFraction,
     'slag-recovery': flow.slagRecovery,
     'beamed-power': flow.beamedPowerPW,
+    'swarm-share': flow.swarmShare,
+    'swarm-efficiency': flow.swarmEfficiency,
     'flow-mining': flow.miningJoulesPerKg,
     'flow-delivery': flow.deliveryJoulesPerKg
   };

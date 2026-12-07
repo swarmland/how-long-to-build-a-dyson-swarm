@@ -176,9 +176,18 @@
 <h3 id="mercury-power-title">Mercury processing power ceiling</h3>
 <label>Received beamed power <input id="beamed-power" type="range" step="1" aria-describedby="beamed-power-value mercury-power-method"></label>
 <output id="beamed-power-value" for="beamed-power"></output>
-<p id="mercury-power-method">The local ceiling counts all sunlight hitting the remnant disk at the start of the year. Beamed power is the average already received at Mercury.</p>
+<p id="mercury-power-method">The local ceiling counts sunlight hitting the remnant disk at the start of the year. The beamed-power input is independent power already received at Mercury.</p>
+<label>Share of swarm power sent <input id="swarm-power-share" type="range" min="0" max="100" step="1" aria-describedby="swarm-power-share-value"></label>
+<output id="swarm-power-share-value" for="swarm-power-share"></output>
+<label>End-to-end transfer efficiency <input id="swarm-power-efficiency" type="range" min="0" max="100" step="1" aria-describedby="swarm-power-efficiency-value"></label>
+<output id="swarm-power-efficiency-value" for="swarm-power-efficiency"></output>
+<p>The swarm contribution uses start-of-year collector area and the selected shell count. The efficiency covers conversion and transfer. <a id="swarm-power-source">NASA space-based solar power study</a></p>
 <dl class="orbital-readout">
 <div><dt>Local solar power ceiling</dt><dd id="mercury-power-solar"></dd></div>
+<div><dt>Swarm sunlight intercepted at year start</dt><dd id="swarm-power-intercepted"></dd></div>
+<div><dt>Swarm power allocated</dt><dd id="swarm-power-allocated"></dd></div>
+<div><dt>Swarm transfer losses</dt><dd id="swarm-power-loss"></dd></div>
+<div><dt>Swarm power received at Mercury</dt><dd id="swarm-power-received"></dd></div>
 <div><dt>Available annual energy</dt><dd id="mercury-power-energy"></dd></div>
 <div><dt>Annual energy shortfall</dt><dd id="mercury-power-shortfall"></dd></div>
 <div><dt>Planned process flow supported</dt><dd id="mercury-power-supported"></dd></div>

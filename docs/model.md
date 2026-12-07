@@ -216,3 +216,5 @@ The model starts each annual interval with the preceding sample’s installed co
 A fraction f allocates part of P to send power to Mercury, and an aggregate end-to-end efficiency η determines the received share. The power delivered is **P × f × η**. Unallocated power is P × (1−f). Transfer and conversion losses are P × f × (1−η). These three terms partition P. The [NASA OTPS space-based solar power study](https://ntrs.nasa.gov/citations/20230018600) treats collection, conversion, transmission and delivery as separate stages. The two percentages here are illustrative inputs, with a default zero allocation and a lossless efficiency bound.
 
 The received swarm power is added to the annual Mercury budget alongside the local sunlight ceiling and independent, externally supplied power. This is a scalar energy accounting model. It leaves the launch and construction timeline independent and does not specify a transmission or reception system.
+
+In the offline year panel, the two percentages persist in share links and optional version 1 snapshot state. Missing fields restore zero allocation and the 100% efficiency bound.

@@ -1,3 +1,4 @@
+import { swarmPowerTransfer, swarmTransferDefaults, swarmTransferSource } from './swarm-power-transfer.js';
 import { beamedPowerRange, mercuryProcessPower, petawatt } from './mercury-power.js';
 import { solarLuminositySource } from './model.js';
 import { opaqueShellSource, shellCountRange, shellShading } from './shell-shading.js';
@@ -41,6 +42,20 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   Object.assign(shellCountInput, { min: minShells, max: maxShells, value: shellCount });
   panel.querySelector('#shell-shading-source').href = opaqueShellSource;
   panel.querySelector('#shell-luminosity-source').href = solarLuminositySource;
+  const swarmShare = panel.querySelector('#swarm-power-share');
+  const swarmEfficiency = panel.querySelector('#swarm-power-efficiency');
+  const swarmShareValue = panel.querySelector('#swarm-power-share-value');
+  const swarmEfficiencyValue = panel.querySelector('#swarm-power-efficiency-value');
+  const swarmValues = Object.fromEntries(['intercepted', 'allocated', 'loss', 'received']
+    .map(key => [key, panel.querySelector('#swarm-power-' + key)]));
+  function savedPercent(key, fallback) {
+    const raw = query.get(key);
+    const value = Number(raw);
+    return raw !== null && Number.isInteger(value) && value >= 0 && value <= 100 ? value : fallback;
+  }
+  swarmShare.value = savedPercent('swarm-share', swarmTransferDefaults.allocationPercent);
+  swarmEfficiency.value = savedPercent('swarm-efficiency', swarmTransferDefaults.efficiencyPercent);
+  panel.querySelector('#swarm-power-source').href = swarmTransferSource;
   const beam = panel.querySelector('#beamed-power');
   const beamValue = panel.querySelector('#beamed-power-value');
   const beamStatus = panel.querySelector('#mercury-power-status');
@@ -66,7 +81,10 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
   }), downloadCsv);
 
-  function showPower(power) {
+  function showPower(power, swarm) {
+    swarmShareValue.textContent = swarm.allocationPercent + '%';
+    swarmEfficiencyValue.textContent = swarm.efficiencyPercent + '%';
+    for (const [key, field] of Object.entries(swarmValues)) field.textContent = swarm[key + 'Watts'].toExponential(4) + ' W';
     beamValue.textContent = receivedPowerPW + ' PW';
     beam.setAttribute('aria-valuetext', receivedPowerPW + ' petawatts');
     powerValues.solar.textContent = (power.solarCeilingW / petawatt).toPrecision(5) + ' PW';
@@ -122,11 +140,13 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       energyGroup.hidden = true;
       status.textContent = error.message;
     }
-    const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, demandJ);
-    showPower(power);
+    const transferOptions = { allocationPercent: swarmShare.valueAsNumber, efficiencyPercent: swarmEfficiency.valueAsNumber };
+    const swarm = { ...swarmPowerTransfer(simulation.years, selected, scenario.radius, shellCount, transferOptions), ...transferOptions };
+    const power = mercuryProcessPower(simulation.years, selected, receivedPowerPW, demandJ, swarm.receivedWatts);
+    showPower(power, swarm);
     equationAudit.render(selected, scenario, {
       ...optionalAuditInputs(), shellCount, slagBudget: ore.budget,
-      powerBudget: { ...power, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
+      powerBudget: { ...power, swarm, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
     });
     energyReturns.render();
   }
@@ -163,11 +183,13 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     changed();
   });
   shellCountInput.addEventListener('blur', () => { shellCountInput.value = shellCount; });
-  beam.addEventListener('input', () => {
-    receivedPowerPW = beam.valueAsNumber;
-    showYear();
-    changed();
-  });
+  for (const input of [beam, swarmShare, swarmEfficiency]) {
+    input.addEventListener('input', () => {
+      receivedPowerPW = beam.valueAsNumber;
+      showYear();
+      changed();
+    });
+  }
   for (const [input, key] of [[mining, 'flow-mining'], [delivery, 'flow-delivery']]) {
     const saved = query.get(key);
     if (saved !== null && saved.trim() !== '' && Number.isFinite(Number(saved)) && Number(saved) >= 0) {
@@ -194,6 +216,8 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       ...ore.snapshot(),
       ...(shellCount === defaultShells ? {} : { shellCount }),
       ...(receivedPowerPW === defaultBeam ? {} : { beamedPowerPW: receivedPowerPW }),
+      ...(swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? {} : { swarmShare: swarmShare.valueAsNumber }),
+      ...(swarmEfficiency.valueAsNumber === swarmTransferDefaults.efficiencyPercent ? {} : { swarmEfficiency: swarmEfficiency.valueAsNumber }),
       miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
     };
   }
@@ -207,6 +231,8 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'flow-year': selected,
       'shell-count': shellCount === defaultShells ? undefined : shellCount,
       'beamed-power': receivedPowerPW === defaultBeam ? undefined : receivedPowerPW,
+      'swarm-share': swarmShare.valueAsNumber === swarmTransferDefaults.allocationPercent ? undefined : swarmShare.valueAsNumber,
+      'swarm-efficiency': swarmEfficiency.valueAsNumber === swarmTransferDefaults.efficiencyPercent ? undefined : swarmEfficiency.valueAsNumber,
       'flow-mining': readIntensity(mining) ?? undefined,
       'flow-delivery': readIntensity(delivery) ?? undefined
     };

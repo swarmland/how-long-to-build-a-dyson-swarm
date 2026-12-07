@@ -1,3 +1,4 @@
+import { swarmPowerTransfer, swarmTransferDefaults, swarmTransferSource } from './swarm-power-transfer.js';
 import { mercuryProcessPower, petawatt, projectedSolarAreaSource } from './mercury-power.js';
 import { slagPropellantTimeline } from './slag-propellant.js';
 import { usableOreSource } from './ore-refining.js';
@@ -48,7 +49,13 @@ export const equationLabels = {
   slagCumulativePartition: 'Cumulative mined mass partition with propellant',
   mercuryProjectedDisk: 'Start-of-year Mercury projected disk',
   mercuryLocalSolar: 'Mercury local solar power ceiling',
-  mercuryBeamedPower: 'Received beamed power',
+  mercuryBeamedPower: 'Independent received beamed power',
+  swarmStartArea: 'Installed swarm area at interval start',
+  swarmInterceptedPower: 'Start-of-year power intercepted by the swarm',
+  swarmAllocatedPower: 'Intercepted power allocated for Mercury',
+  swarmReceivedPower: 'Swarm power received at Mercury',
+  swarmTransferLosses: 'Swarm power lost in conversion and transfer',
+  swarmUnallocatedPower: 'Swarm power outside the transfer allocation',
   mercuryAvailableEnergy: 'Available annual process energy',
   mercuryDemand: 'Annual mining and delivery demand',
   mercuryEnergyShortfall: 'Annual energy shortfall',
@@ -95,7 +102,11 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   const slagRatio = slagBudget.maneuver.propellantDryRatio;
   const slagRecovery = slagBudget.recoveryPercent;
   const oreFraction = slagBudget.usableOrePercent;
-  const power = powerBudget ?? mercuryProcessPower(simulate(scenario).years, year);
+  const modeledYears = powerBudget?.swarm ? null : simulate(scenario).years;
+  const power = powerBudget ?? mercuryProcessPower(modeledYears, year);
+  const swarm = powerBudget?.swarm ?? {
+    ...swarmPowerTransfer(modeledYears, year, scenario.radius, shellCount), ...swarmTransferDefaults
+  };
   const beamPW = power.beamedPowerW / petawatt;
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
@@ -159,8 +170,17 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
     mercuryProjectedDisk: [`π × (${power.priorRadius} m)²`, `${power.diskArea} m²`],
     mercuryLocalSolar: [`${power.diskArea} m² × ${power.irradiance} W/m²`, `${power.solarCeilingW} W`],
     mercuryBeamedPower: [`${beamPW} PW × ${petawatt} W/PW`, `${power.beamedPowerW} W`],
+    swarmStartArea: [`Cumulative area at year ${Math.max(0, year - 1)}`, `${swarm.startArea} m²`],
+    swarmInterceptedPower: [
+      `${nominalSolarLuminosity} W × [1 − (1 − min(1, ${swarm.startArea} m² ÷ (${shellCount} × ${areaTarget} m²)))^${shellCount}]`,
+      `${swarm.interceptedWatts} W`
+    ],
+    swarmAllocatedPower: [`${swarm.interceptedWatts} W × ${swarm.allocationPercent}%`, `${swarm.allocatedWatts} W`],
+    swarmReceivedPower: [`${swarm.allocatedWatts} W × ${swarm.efficiencyPercent}%`, `${swarm.receivedWatts} W`],
+    swarmTransferLosses: [`${swarm.allocatedWatts} W − ${swarm.receivedWatts} W`, `${swarm.lossWatts} W`],
+    swarmUnallocatedPower: [`${swarm.interceptedWatts} W − ${swarm.allocatedWatts} W`, `${swarm.unallocatedWatts} W`],
     mercuryAvailableEnergy: [
-      `(${power.solarCeilingW} W + ${power.beamedPowerW} W) × ${power.intervalSeconds} s`, `${power.availableJ} J`
+      `(${power.solarCeilingW} W + ${power.beamedPowerW} W + ${power.swarmReceivedW} W) × ${power.intervalSeconds} s`, `${power.availableJ} J`
     ],
     mercuryDemand: power.demandJ === null ? ['Mining and delivery intensities required', 'Unavailable'] : [
       `${power.annualHarvest} kg × ${power.miningIntensity} J/kg + ${power.annualDelivery} kg × ${power.deliveryIntensity} J/kg`,
@@ -217,10 +237,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -236,7 +256,9 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['Specific impulse', specificImpulse, 's'],
     ['Usable ore fraction', oreFraction, '%'],
     ['Recoverable slag fraction', slagRecovery, '%'],
-    ['Received beamed power', beamPW, 'PW']
+    ['Received beamed power', beamPW, 'PW'],
+    ['Share of swarm power sent', swarm.allocationPercent, '%'],
+    ['End-to-end transfer efficiency', swarm.efficiencyPercent, '%']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -264,6 +286,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA Mercury Fact Sheet](${mercuryRadiusSource}) for Mercury’s mass, mean radius and default orbital radius.`,
     `- [CODATA gravitational constant](${gravitationalConstantSource}) and the [Newtonian escape equation](${escapeEquationSource}) for the ideal surface escape estimate.`,
     `- [IAU 2015 Resolution B3](${solarLuminositySource}) for nominal solar luminosity and the nominal solar mass parameter.`,
+    `- [NASA space-based solar power study](${swarmTransferSource}) for separating collection, conversion, transmission and delivery.`,
     `- [NASA projected solar input](${projectedSolarAreaSource}) for irradiance times the remnant disk area normal to sunlight.`,
     `- [MESSENGER feedstock proxy](${usableOreSource}) for the illustrative ore fraction. Slag recovery is a hypothetical scenario input.`,
     `- [NASA Glenn ideal rocket equation](${rocketEquationSource}) and [NIST standard gravity](${standardGravitySource}) for the heliocentric propellant calculation.`,
