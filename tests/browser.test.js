@@ -61,6 +61,9 @@ test('built chart responds to each input', async () => {
       assert.equal(await page.locator('#year-values').textContent(), fields[0] + ' kg harvested · ' +
         fields[1] + ' kg launched · ' + fields[2] + ' km² of collectors');
     }
+    const disclosure = page.getByText('Year-by-year results', {exact:true});
+    await disclosure.click();
+    await page.locator('tbody tr').first().waitFor({state:'visible'});
     await checkYear(0);
     const getChart = () => page.locator('canvas').evaluate(c => c.toDataURL());
     const initialChart = await getChart();
@@ -178,6 +181,36 @@ test('built chart responds to each input', async () => {
       assert.equal(await page.locator('#result').textContent(), result);
       assert.ok((await summary.textContent()).includes(coverage));
     }
+    await page.goto(root);
+    const rows = page.locator('tbody tr');
+    await inspector.fill('10');
+    const edits = { ...defaults };
+    for (const [key, value] of Object.entries({ efficiency: 30, thickness: 200, doubling: 50 })) {
+      const before = await getChart();
+      await page.locator('#' + key).fill(String(value));
+      assert.equal(await rows.count(), 0);
+      assert.notEqual(await getChart(), before);
+      assert.equal(await inspector.inputValue(), '10');
+      edits[key] = value;
+      const sample = simulate(edits).years[10];
+      assert.equal(await page.locator('#year-values').textContent(),
+        sample.harvested.toExponential(4) + ' kg harvested · ' +
+        sample.launched.toExponential(4) + ' kg launched · ' +
+        (sample.area / 1e6).toExponential(4) + ' km² of collectors');
+    }
+    await disclosure.click();
+    await rows.first().waitFor({state:'visible'});
+    assert.equal(await rows.count(), 2104);
+    await page.locator('#doubling').fill('1');
+    assert.equal(await rows.count(), 49);
+    await disclosure.click();
+    await rows.first().waitFor({state:'detached'});
+    await page.locator('#doubling').fill('10');
+    assert.equal(await rows.count(), 0);
+    await disclosure.click();
+    await rows.first().waitFor({state:'visible'});
+    assert.equal(await rows.count(), 445);
+    assert.equal(await rows.last().locator('td').first().textContent(), '444');
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
