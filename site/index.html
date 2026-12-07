@@ -75,6 +75,12 @@
 <label>Flow year <input id="flow-year" type="range" min="0" step="1"></label>
 <label class="inspect">Exact flow year <input id="flow-year-number" type="number" min="0" step="1" required></label>
 </div>
+<details id="equation-audit"><summary>Model equation audit</summary>
+<p>Scenario A, year <strong id="equation-year"></strong></p>
+<p id="equation-cap"></p>
+<dl aria-label="Substituted simulator equations"></dl>
+<p><code>expm1(x)</code> means <code>exp(x) − 1</code>.</p>
+</details>
 <section id="shell-geometry" aria-labelledby="shell-geometry-title">
 <h3 id="shell-geometry-title">Mercury remnant and collector shell</h3>
 <p>Schematic views for the selected year. The remnant assumes uniform density. The shell ring shows coverage independently of actual collector positions.</p>

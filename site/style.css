@@ -120,3 +120,8 @@
 .shell-values {margin:.3rem 0 0}
 .shell-values div+div {margin-top:.4rem}
 .shell-values dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+
+#equation-audit dl {margin:.5rem 0}
+#equation-audit dl div {padding:.5rem 0;border-bottom:1px solid #485761}
+#equation-audit dt {color:#94d4c6;font-weight:600}
+#equation-audit dd {margin:.2rem 0 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
