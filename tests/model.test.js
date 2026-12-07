@@ -23,7 +23,7 @@ import { photovoltaicThermal, photovoltaicThermalDefaults } from '../site/photov
 import { hohmannTransfer, nominalSolarMassParameter, hohmannEquationSource } from '../site/hohmann-transfer.js';
 import { nominalSolarLuminosity, orbitalEnvironment, solarLuminositySource } from '../site/model.js';
 import { defaultUsableOrePercent, oreRefiningTimeline, usableOreSource } from '../site/ore-refining.js';
-import { collectorBusRange, collectorRecoveryRange, orbitalPlantCapitalRange, transmitterMassRange, replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
+import { collectorBusRange, collectorRecoveryRange, orbitalPlantCapitalRange, stationkeepingRange, transmitterMassRange, replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
 import { energyReturn, modeledYearSeconds } from '../site/energy-return.js';
 import { seekCompletion } from '../site/goal-seek.js';
 import { shellGeometry } from '../site/shell-geometry.js';
@@ -1770,7 +1770,7 @@ test('collector support consumes only the expansion package and contributes no c
 
   const capped = simulate({ ...defaults, ...settings });
   for (const timeline of [zero, partial, full]) {
-    const running = { delivered: 0, replacement: 0, plant: 0, transmitter: 0, support: 0, expansion: 0 };
+    const running = { delivered: 0, replacement: 0, plant: 0, transmitter: 0, stationkeeping: 0, support: 0, expansion: 0 };
     for (const row of timeline.years) {
       const { deliveredKg, replacementKg, newPlantKg, newTransmitterKg, supportKg, expansionKg } = row;
       near(replacementKg + newPlantKg + newTransmitterKg + supportKg + expansionKg, deliveredKg);
@@ -1792,4 +1792,59 @@ test('collector support consumes only the expansion package and contributes no c
   for (const busPercent of [-1, 100.1, '47.5', Infinity, NaN]) {
     assert.throws(() => replacementTimeline(settings, { busPercent }), RangeError);
   }
+});
+
+test('annual stationkeeping consumes available orbital delivery and tracks unfunded propellant', () => {
+  const settings = { usableMass: 50 };
+  const options = { lossPercent: 0, busPercent: 25, operatingYears: 2 };
+  const zero = replacementTimeline(settings, options);
+  const funded = replacementTimeline(settings, { ...options, stationkeepingDeltaV: stationkeepingRange.value });
+  const constrained = replacementTimeline(settings, { ...options, stationkeepingDeltaV: 1000, stationkeepingIsp: 100 });
+  assert.deepEqual(replacementTimeline(settings, { ...options, stationkeepingDeltaV: 0 }), zero);
+  assert.equal(stationkeepingRange.value, 1);
+  const near = (actual, expected) => {
+    assert.ok(Math.abs(actual - expected) <= Math.max(1, Math.abs(expected)) * 1e-12, `${actual} vs ${expected}`);
+  };
+  for (const timeline of [zero, funded, constrained]) {
+    assert.equal(timeline.years[0].stationkeepingDemandKg, 0);
+    assert.equal(timeline.years[1].stationkeepingDemandKg, 0);
+    const first = timeline.years[1];
+    const second = timeline.years[2];
+    near(second.openingDryKg, first.deliveredKg);
+    near(second.stationkeepingDemandKg, first.deliveredKg *
+      (Math.exp(timeline.stationkeepingDeltaV / (9.80665 * timeline.stationkeepingIsp)) - 1));
+    let runningDraw = 0;
+    for (const row of timeline.years) {
+      const { deliveredKg, replacementKg, newPlantKg, newTransmitterKg, stationkeepingDemandKg, stationkeepingDrawKg,
+        stationkeepingShortfallKg, supportKg, expansionKg, cumulative } = row;
+      near(stationkeepingDemandKg, stationkeepingDrawKg + stationkeepingShortfallKg);
+      near(deliveredKg, replacementKg + newPlantKg + newTransmitterKg + stationkeepingDrawKg + supportKg + expansionKg);
+      near(cumulative.delivered, cumulative.replacement + cumulative.plant + cumulative.transmitter +
+        cumulative.stationkeeping + cumulative.support + cumulative.expansion);
+      runningDraw += stationkeepingDrawKg;
+      assert.equal(cumulative.stationkeeping, runningDraw);
+      assert.equal(deliveredKg, zero.years[row.year].deliveredKg);
+    }
+  }
+  assert.ok(funded.years[2].stationkeepingDrawKg > 0);
+  assert.equal(funded.years[2].stationkeepingShortfallKg, 0);
+  assert.ok(funded.years[2].activeArea < zero.years[2].activeArea);
+  assert.equal(constrained.years[2].stationkeepingDrawKg, constrained.years[2].deliveredKg);
+  assert.ok(constrained.years[2].stationkeepingShortfallKg > 0);
+  assert.equal(constrained.years[2].expansionKg, 0);
+  const depleted = funded.years[funded.depletionYear + 1];
+  assert.equal(depleted.stationkeepingDrawKg, 0);
+  assert.ok(depleted.stationkeepingDemandKg > 0);
+  assert.equal(depleted.stationkeepingShortfallKg, depleted.stationkeepingDemandKg);
+  const equipped = replacementTimeline(settings, { ...options, lossPercent: 10, recoveryPercent: 50,
+    plantCapitalKg: 150, allocationPercent: 1, transmitterSpecificMass: 0.001, stationkeepingDeltaV: 1 });
+  const row = equipped.years[2];
+  assert.ok(row.replacementKg > 0 && row.newPlantKg === 150 && row.newTransmitterKg > 0);
+  const available = row.deliveredKg - row.replacementKg - row.newPlantKg - row.newTransmitterKg;
+  near(row.stationkeepingDrawKg, Math.min(available, row.stationkeepingDemandKg));
+  near(row.supportKg, (available - row.stationkeepingDrawKg) * 0.25);
+  for (const stationkeepingDeltaV of [-1, 1001, '1', Infinity, NaN]) {
+    assert.throws(() => replacementTimeline(settings, { stationkeepingDeltaV }), RangeError);
+  }
+  assert.throws(() => replacementTimeline(settings, { stationkeepingIsp: 0 }), RangeError);
 });

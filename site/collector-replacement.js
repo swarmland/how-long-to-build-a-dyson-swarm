@@ -1,4 +1,5 @@
 import { assumptionDefaults, auditAtYear, defaults, simulate } from './model.js';
+import { idealPropellant, specificImpulseRange } from './ideal-propellant.js';
 import { maxOperatingYears } from './energy-return.js';
 import { shellCountRange, shellShading } from './shell-shading.js';
 import { swarmTransferDefaults } from './swarm-power-transfer.js';
@@ -15,9 +16,13 @@ export const transmitterMassRange = Object.freeze({ min: 0, max: 10, value: 0.76
 export const collectorBusSource = 'https://ntrs.nasa.gov/api/citations/19880017013/downloads/19880017013.pdf#page=62';
 export const collectorBusRange = Object.freeze({ min: 0, max: 100, value: 47.5 });
 
+export const stationkeepingSource = 'https://ntrs.nasa.gov/citations/20110008638';
+export const stationkeepingRange = Object.freeze({ min: 0, max: 1000, value: 1 });
+
 export function replacementTimeline(settings = {}, {
   lossPercent = defaultCollectorLossPercent, operatingYears = 0, recoveryPercent = 0, plantCapitalKg = 0,
-  transmitterSpecificMass = 0, busPercent = 0, allocationPercent = swarmTransferDefaults.allocationPercent, shellCount = shellCountRange.value
+  transmitterSpecificMass = 0, busPercent = 0, allocationPercent = swarmTransferDefaults.allocationPercent,
+  shellCount = shellCountRange.value, stationkeepingDeltaV = 0, stationkeepingIsp = specificImpulseRange.value
 } = {}) {
   if (!Number.isFinite(lossPercent) || lossPercent < 0 || lossPercent > 100) {
     throw new RangeError('Collector loss must be between 0% and 100%.');
@@ -46,6 +51,11 @@ export function replacementTimeline(settings = {}, {
     throw new RangeError('Enter a whole number of operating years within the supported range.');
   }
 
+  if (!Number.isFinite(stationkeepingDeltaV) || stationkeepingDeltaV < stationkeepingRange.min ||
+      stationkeepingDeltaV > stationkeepingRange.max) {
+    throw new RangeError('Unsupported annual stationkeeping delta-v.');
+  }
+  const { exhaustSpeed, propellantDryRatio } = idealPropellant(stationkeepingDeltaV, stationkeepingIsp, 1);
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model: { filmMassPerArea } } = auditAtYear(scenario, 0);
   const { years: original, areaTarget } = simulate(scenario);
@@ -54,7 +64,8 @@ export function replacementTimeline(settings = {}, {
   const recoveryFraction = recoveryPercent / 100;
   const busFraction = busPercent / 100;
   const years = [];
-  const cumulative = { delivered: 0, replacement: 0, plant: 0, transmitter: 0, support: 0, expansion: 0 };
+  const addsOperationalCosts = busFraction > 0 || stationkeepingDeltaV > 0;
+  const cumulative = { delivered: 0, replacement: 0, plant: 0, transmitter: 0, stationkeeping: 0, support: 0, expansion: 0 };
   let activeArea = 0;
   let completionYear = null;
   let capitalTargetKg = 0;
@@ -86,16 +97,21 @@ export function replacementTimeline(settings = {}, {
     const newTransmitterKg = Math.min(afterRecyclingPlantKg, Math.max(0, transmitterTargetKg - openingTransmitterKg));
     installedTransmitterKg += newTransmitterKg;
     const unfundedTransmitterKg = Math.max(0, transmitterTargetKg - installedTransmitterKg);
-    const expansionPackageKg = afterRecyclingPlantKg - newTransmitterKg;
+    const openingDryKg = previousArea * filmMassPerArea + cumulative.support;
+    const stationkeepingDemandKg = openingDryKg * propellantDryRatio;
+    const afterTransmitterKg = afterRecyclingPlantKg - newTransmitterKg;
+    const stationkeepingDrawKg = Math.min(afterTransmitterKg, stationkeepingDemandKg);
+    const stationkeepingShortfallKg = stationkeepingDemandKg - stationkeepingDrawKg;
+    const expansionPackageKg = afterTransmitterKg - stationkeepingDrawKg;
     const supportKg = expansionPackageKg * busFraction;
     const expansionKg = expansionPackageKg - supportKg;
-    const installedFilmKg = busFraction === 0
+    const installedFilmKg = !addsOperationalCosts
       ? deliveredKg - newPlantKg - newTransmitterKg + recoveredKg
       : replacementKg + recoveredKg + expansionKg;
     activeArea = previousArea - lostArea + installedFilmKg / filmMassPerArea;
-    if (busFraction === 0 && (lossFraction === 0 || recoveryFraction === 1)) {
+    if (!addsOperationalCosts && (lossFraction === 0 || recoveryFraction === 1)) {
       activeArea = Math.max(0, grossArea - (installedPlantKg + installedTransmitterKg) / filmMassPerArea);
-    } else if (recoveryFraction > 0 || installedTransmitterKg > 0 || busFraction > 0) {
+    } else if (recoveryFraction > 0 || installedTransmitterKg > 0 || addsOperationalCosts) {
       activeArea = Math.min(grossArea, activeArea);
     }
     if (completionYear === null && activeArea >= areaTarget) completionYear = year;
@@ -103,14 +119,17 @@ export function replacementTimeline(settings = {}, {
     cumulative.replacement += replacementKg;
     cumulative.plant += newPlantKg;
     cumulative.transmitter += newTransmitterKg;
+    cumulative.stationkeeping += stationkeepingDrawKg;
     cumulative.support += supportKg;
     cumulative.expansion += expansionKg;
     years.push({
       year, previousArea, lostArea, deliveredKg, replacementNeedKg, recoveredKg, unrecoveredKg,
       replacementKg, expansionPackageKg, supportKg, expansionKg, unfundedKg, capitalTargetKg, openingPlantKg, newPlantKg, installedPlantKg,
       unfundedPlantKg, allocatedKW, transmitterTargetKg, openingTransmitterKg, newTransmitterKg,
-      installedTransmitterKg, unfundedTransmitterKg, grossArea, activeArea, cumulative: { ...cumulative }
+      installedTransmitterKg, unfundedTransmitterKg, openingDryKg, stationkeepingDemandKg, stationkeepingDrawKg,
+      stationkeepingShortfallKg, grossArea, activeArea, cumulative: { ...cumulative }
     });
   }
-  return { years, depletionYear, completionYear, areaTarget, filmMassPerArea, lossFraction, recoveryPercent, plantCapitalKg, transmitterSpecificMass, busPercent, allocationPercent, shellCount };
+  return { years, depletionYear, completionYear, areaTarget, filmMassPerArea, lossFraction, recoveryPercent, plantCapitalKg, transmitterSpecificMass, busPercent, allocationPercent, shellCount,
+    stationkeepingDeltaV, stationkeepingIsp, stationkeepingExhaustSpeed: exhaustSpeed, stationkeepingPropellantRatio: propellantDryRatio };
 }
