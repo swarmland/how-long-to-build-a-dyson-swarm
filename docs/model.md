@@ -168,3 +168,11 @@ Use the remaining whole-planet mass M = max(0, M₀ − cumulative harvest) from
 For an unpowered projectile starting at the surface of an isolated spherical Mercury, zero total energy at infinity gives a minimum starting specific kinetic energy **GM/R** in J/kg and **escape speed √(2GM/R)** in m/s. The [CODATA gravitational constant](https://physics.nist.gov/cuu/pdf/wall_2022.pdf#page=1) is 6.67430 × 10⁻¹¹ m³/(kg s²). The [Newtonian derivation](https://openstax.org/books/university-physics-volume-1/pages/13-key-equations) uses conservation of kinetic and gravitational potential energy.
 
 At half the initial mass the energy is about 63.0% of the initial value. At complete exhaustion the uniform-density model approaches zero radius, energy and speed, which are displayed as limiting values. At partial usable-reserve exhaustion the whole planet still has mass and surface gravity. This diagnostic omits rotation and trajectory losses. It does not drive the material timeline, the heliocentric transfer calculation or the user-entered energy budget.
+
+## Ideal orbital plane change
+
+Use two circular heliocentric orbits at the same selected radius r. Their directed angular momentum vectors differ by θ, and the single ideal impulse occurs at the intersection of the orbits. Both velocities have magnitude **v = √(μ/r)**, with [IAU B3](https://www.iau.org/static/resolutions/IAU2015_English.pdf#page=7) nominal solar μ. At the node the velocity vectors differ by the same angle, so their difference has magnitude **Δv = 2v sin(θ/2)** in m/s. This is [JPL Fundamentals of Orbital Mechanics, Eq. 7-99](https://spsweb.fltops.jpl.nasa.gov/portaldataops/mpg/MPG_Docs/MPG%20Book/Release/Chapter7-OrbitalMechanics.pdf#page=41), using radians inside the sine.
+
+Zero degrees requires no burn. At 60° the impulse magnitude equals the local circular speed. At 180° the direction of travel reverses in the same geometric plane and the impulse is twice the circular speed. A fixed angle requires less delta-v at larger radius, proportional to 1/√r.
+
+The modeled speed and heliocentric energy are equal before and after the burn. The result is a diagnostic for a chosen orbit pair, separate from the coplanar Hohmann calculation, optimization of combined maneuvers and the material timeline.
