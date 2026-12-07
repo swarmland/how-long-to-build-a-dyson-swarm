@@ -8,6 +8,7 @@ function restoreParameters(state) {
     ...Object.fromEntries(Object.entries(state.scenarioB).map(([key, value]) => ['b-' + key, value])),
     'pv-coefficient': state.pvCoefficient,
     'plane-angle': state.planeAngle,
+    isp: state.specificImpulse,
     compare: Number(state.comparing),
     year: state.year,
     scale: state.scale,

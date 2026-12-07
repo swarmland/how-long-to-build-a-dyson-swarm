@@ -44,6 +44,8 @@ export async function checkEquationAudit(page, address) {
     assert.match(report, /IAU 2015 Resolution B3/);
     assert.match(report, /JPL Hohmann transfer equations/);
     assert.match(report, /JPL plane-change equation 7-99/);
+    assert.match(report, /NASA Glenn ideal rocket equation/);
+    assert.match(report, /NIST standard gravity/);
     assert.match(report, /NASA spacecraft thermal balance/);
     assert.match(report, /PVWatts temperature correction/);
     assert.match(report, /CODATA Stefan–Boltzmann constant/);
@@ -86,11 +88,29 @@ export async function checkEquationAudit(page, address) {
   const planeDeltaV = page.locator('#orbital-plane-delta-v');
   assert.equal(await planeDeltaV.textContent(), '0.00 m/s');
   assert.equal(await result('planeDeltaV').textContent(), '0 m/s');
+  const isp = page.getByRole('slider', { name: 'Specific impulse (Isp)' });
+  const propellantPerKg = page.locator('#orbital-propellant-per-kg');
+  const propellantDeltaV = page.locator('#orbital-propellant-delta-v');
+  assert.equal(await isp.inputValue(), '350');
+  assert.equal(await propellantPerKg.textContent(), '0 kg/kg');
+  assert.equal(await result('propellantFilm').textContent(), '0 kg');
   await planeAngle.fill('60');
   assert.equal(await planeAngle.getAttribute('aria-valuetext'), '60 degrees');
   assert.equal(await planeDeltaV.textContent(), '47872.13 m/s');
   close(await numeric('planeDeltaV'), 47872.133649206);
   close(await numeric('planeAngle'), Math.PI / 3);
+  assert.equal(await propellantDeltaV.textContent(), '47872.13 m/s');
+  const initialPropellant = await numeric('propellantPerDryKg');
+  close(initialPropellant, Math.expm1(47872.133649206 / (9.80665 * 350)));
+  await isp.fill('1000');
+  assert.equal(await isp.getAttribute('aria-valuetext'), '1000 seconds');
+  const propellantAtHigherIsp = await numeric('propellantPerDryKg');
+  close(propellantAtHigherIsp, Math.expm1(47872.133649206 / (9.80665 * 1000)));
+  assert.ok(propellantAtHigherIsp < initialPropellant);
+  close(await numeric('equivalentExhaustSpeed'), 9806.65);
+  const flightFilm = auditAtYear(defaults, 444).sample.launched;
+  close(await numeric('propellantFilm'), propellantAtHigherIsp * flightFilm);
+  assert.match(await audit.getByRole('link', { name: 'NASA Glenn ideal rocket equation' }).getAttribute('href'), /nasa\.gov/);
   assert.equal(await deltaV.textContent(), '0 m/s');
   assert.equal(await page.locator('#result').textContent(), '403 years');
   assert.equal(await numeric('deliveredTransferEnergy'), 0);
@@ -144,8 +164,10 @@ export async function checkEquationAudit(page, address) {
   assert.equal(await result('photovoltaicPower').textContent(), '100%');
   assert.equal(await page.locator('#result').textContent(), completion);
   await checkReport(444, ['| Collector orbital radius | 115818 | thousand km |',
-    '| PV power temperature coefficient | 0 | %/K |', '| Orbital plane-change angle | 180 | degrees |']);
+    '| PV power temperature coefficient | 0 | %/K |', '| Orbital plane-change angle | 180 | degrees |',
+    '| Specific impulse | 1000 | s |']);
   await planeAngle.press('Home');
+  await isp.fill('350');
   const url = new URL(page.url());
   const parameters = url.protocol === 'file:' ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
   assert.equal(parameters.get('pv-coefficient'), '0');

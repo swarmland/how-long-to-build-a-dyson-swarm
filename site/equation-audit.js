@@ -1,3 +1,5 @@
+import { idealPropellant, rocketEquationSource, specificImpulseRange, standardGravity,
+  standardGravitySource } from './ideal-propellant.js';
 import { planeChange, planeChangeAngleRange, planeChangeSource } from './plane-change.js';
 import { escapeEquationSource, gravitationalConstant, gravitationalConstantSource,
   mercuryRadiusMeters, mercuryRadiusSource, mercurySurfaceEscape } from './mercury-escape.js';
@@ -30,6 +32,11 @@ export const equationLabels = {
   planeAngle: 'Orbital plane-change angle in radians',
   planeCircularSpeed: 'Circular speed at plane change',
   planeDeltaV: 'Plane-change delta-v',
+  heliocentricDeltaV: 'Total heliocentric delta-v',
+  equivalentExhaustSpeed: 'Equivalent exhaust speed',
+  propellantWetDry: 'Wet-to-dry mass ratio',
+  propellantPerDryKg: 'Ideal propellant per dry kilogram',
+  propellantFilm: 'Ideal propellant for cumulative film equivalent',
   specificTransferEnergy: 'Signed specific orbital energy change',
   deliveredTransferEnergy: 'Orbital energy change for cumulative delivered film',
   absorbedHeat: 'PV absorbed heat flux',
@@ -50,7 +57,7 @@ export const equationLabels = {
 };
 
 export function equationAudit(settings, year, pvCoefficient = photovoltaicThermalDefaults.coefficientPercentPerK,
-  shellCount = shellCountRange.value, planeAngle = planeChangeAngleRange.value) {
+  shellCount = shellCountRange.value, planeAngle = planeChangeAngleRange.value, specificImpulse = specificImpulseRange.value) {
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model, sample, potential, coverageFraction } = auditAtYear(scenario, year);
   const { doubling, growth, initialRate, massLimit, usableMass, deliveryFraction,
@@ -65,6 +72,8 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   const sunlight = shellShading(scenario.radius, sample.area, shellCount);
   const surface = mercurySurfaceEscape(sample.harvested);
   const plane = planeChange(scenario.radius, planeAngle);
+  const heliocentricDeltaV = totalDeltaV + plane.deltaV;
+  const propellant = idealPropellant(heliocentricDeltaV, specificImpulse, sample.launched);
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -96,6 +105,15 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       `${plane.circularSpeed} m/s`
     ],
     planeDeltaV: [`2 × ${plane.circularSpeed} m/s × sin(${plane.angleRadians} rad ÷ 2)`, `${plane.deltaV} m/s`],
+    heliocentricDeltaV: [`${totalDeltaV} m/s + ${plane.deltaV} m/s`, `${heliocentricDeltaV} m/s`],
+    equivalentExhaustSpeed: [`${standardGravity} m/s² × ${specificImpulse} s`, `${propellant.exhaustSpeed} m/s`],
+    propellantWetDry: [
+      `exp(${heliocentricDeltaV} m/s ÷ ${propellant.exhaustSpeed} m/s)`, String(propellant.wetDryRatio)
+    ],
+    propellantPerDryKg: [
+      `expm1(${heliocentricDeltaV} m/s ÷ ${propellant.exhaustSpeed} m/s)`, `${propellant.propellantDryRatio} kg/kg`
+    ],
+    propellantFilm: [`${propellant.propellantDryRatio} kg/kg × ${sample.launched} kg`, `${propellant.propellantMass} kg`],
     specificTransferEnergy: [
       `${nominalSolarMassParameter} m³/s² × (${arrivalRadius} m − ${departureRadius} m) ÷ (2 × ${departureRadius} m × ${arrivalRadius} m)`,
       `${specificEnergyChange} J/kg`
@@ -140,10 +158,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -155,7 +173,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['Collector orbital radius', radius, 'thousand km'],
     ['PV power temperature coefficient', pvCoefficient, '%/K'],
     ['Collector shells', shellCount, 'count'],
-    ['Orbital plane-change angle', planeAngle, 'degrees']
+    ['Orbital plane-change angle', planeAngle, 'degrees'],
+    ['Specific impulse', specificImpulse, 's']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -183,6 +202,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA Mercury Fact Sheet](${mercuryRadiusSource}) for Mercury’s mass, mean radius and default orbital radius.`,
     `- [CODATA gravitational constant](${gravitationalConstantSource}) and the [Newtonian escape equation](${escapeEquationSource}) for the ideal surface escape estimate.`,
     `- [IAU 2015 Resolution B3](${solarLuminositySource}) for nominal solar luminosity and the nominal solar mass parameter.`,
+    `- [NASA Glenn ideal rocket equation](${rocketEquationSource}) and [NIST standard gravity](${standardGravitySource}) for the heliocentric propellant calculation.`,
+    'The cumulative delivered film is the dry-mass equivalent. Surface escape, tanks, engines and trajectory losses are outside this ideal estimate.',
     `- [JPL plane-change equation 7-99](${planeChangeSource}) for a single equal-speed circular-orbit maneuver.`,
     `- [JPL Hohmann transfer equations](${hohmannEquationSource}) for the ideal circular-to-circular transfer and vis-viva relation.`,
     `- [NASA spacecraft thermal balance](${nasaThermalBalanceSource}) for the steady-state radiative balance of the two-sided sheet.`,
