@@ -13,6 +13,7 @@ export async function checkHeatmap(page, address) {
   await panel.getByText('Two-input completion heatmap', { exact: true }).click();
   assert.equal(await panel.locator('#grid-x option').count(), 7);
   assert.equal(await panel.locator('#grid-y option').count(), 7);
+  await table.getByRole('cell').first().waitFor({ state: 'visible' });
   assert.equal((await cells()).length, 81);
 
   await page.locator('#doubling').fill('11');
