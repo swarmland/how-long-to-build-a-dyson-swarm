@@ -3,7 +3,7 @@ import { goalSeekPanel } from './goal-seek-view.js';
 import { snapshotTools } from './snapshot-view.js';
 import { processFlowPanel } from './process-flow-view.js';
 import { bottleneckPanel } from './bottleneck-view.js';
-import { simulate, defaults, assumptionDefaults, scenarioRanges } from './model.js';
+import { simulate, defaults, assumptionDefaults, scenarioRanges, orbitalEnvironment, solarLuminositySource } from './model.js';
 import { sensitivityPercent, sweepCompletion } from './sensitivity.js';
 import { monteCarloDefaults } from './monte-carlo.js';
 import { monteCarloPanel } from './monte-carlo-view.js';
@@ -13,6 +13,9 @@ const scenarioDefaults = { ...defaults, ...assumptionDefaults };
 const settings = { ...scenarioDefaults };
 const controls = document.querySelector('#controls');
 const canvas = document.querySelector('#swarm-chart');
+const orbitalArea = document.querySelector('#orbital-shell-area');
+const orbitalIrradiance = document.querySelector('#orbital-incident-irradiance');
+document.querySelector('#solar-luminosity-source').href = solarLuminositySource;
 const secondarySettings = { ...scenarioDefaults };
 const compareControls = document.querySelector('#compare-controls');
 const pair = document.querySelector('#scenario-pair');
@@ -413,6 +416,9 @@ annualResults.addEventListener('toggle', () => {
 
 function render() {
   current = simulate(settings);
+  const { areaTarget: shellArea, incidentIrradiance } = orbitalEnvironment(settings.radius);
+  orbitalArea.textContent = shellArea + ' m²';
+  orbitalIrradiance.textContent = incidentIrradiance + ' W/m²';
   reference = simulate(secondarySettings);
   const last = current.years.at(-1);
   document.querySelector('#result').textContent = current.completionYear === null ? 'Unreachable' : current.completionYear + ' years';
