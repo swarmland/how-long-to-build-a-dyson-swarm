@@ -1,3 +1,4 @@
+import { goalSeekPanel } from './goal-seek-view.js';
 import { snapshotTools } from './snapshot-view.js';
 import { processFlowPanel } from './process-flow-view.js';
 import { bottleneckPanel } from './bottleneck-view.js';
@@ -195,11 +196,12 @@ function addControls(values, coreContainer, physicalContainer, presetContainer, 
   select.addEventListener('change', () => {
     Object.assign(values, presets[select.value].settings);
     if (prefix) comparing = true;
-    refresh.forEach(update => update());
+    refresh.forEach(control => control.refresh());
     syncPreset();
     render();
   });
   syncPreset();
+  return (key, value) => refresh[controlFields.findIndex(([field]) => field === key)].update(value);
 }
 function addControl({ values, coreContainer, physicalContainer, prefix, key, title, min, max, unit, note, href, syncPreset }) {
   const id = prefix + key;
@@ -248,13 +250,16 @@ function addControl({ values, coreContainer, physicalContainer, prefix, key, tit
   } else {
     coreContainer.append(group);
   }
-  return () => {
-    input.value = values[key];
-    exact.value = values[key];
+  return {
+    update,
+    refresh() {
+      input.value = values[key];
+      exact.value = values[key];
+    }
   };
 }
 
-addControls(settings, controls, physicalControls, document.querySelector('#preset-controls'));
+const applyScenarioA = addControls(settings, controls, physicalControls, document.querySelector('#preset-controls'));
 addControls(secondarySettings, document.querySelector('#secondary-controls'),
   document.querySelector('#secondary-physical-controls'), document.querySelector('#secondary-preset-controls'), 'b-');
 let comparing = query.get('compare') === '1' ||
@@ -457,6 +462,7 @@ function render() {
   parameterGrid.render();
   bottlenecks.render();
   processFlows.render();
+  goalSeek.render();
   chart();
 }
 const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress, controlFields, downloadCsv);
@@ -464,6 +470,7 @@ const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid
 const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
 const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
   downloadFile, syncAddress);
+const goalSeek = goalSeekPanel(document.querySelector('#goal-seek'), controlFields, () => settings, applyScenarioA);
 snapshotTools(document.querySelector('#snapshot-tools'), () => ({
   scenarioA: settings,
   scenarioB: secondarySettings,

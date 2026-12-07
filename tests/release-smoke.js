@@ -1,3 +1,4 @@
+import { checkGoalSeek } from './goal-seek-check.js';
 import { checkSnapshots } from './snapshot-check.js';
 import { checkEquationAudit } from './equation-audit-check.js';
 import { checkShellGeometry } from './shell-geometry-check.js';
@@ -212,6 +213,7 @@ async function checkLocalFile(browser, errors) {
     await fresh.close();
   }
   await checkSnapshots(page, file);
+  await checkGoalSeek(page, file);
 }
 
 async function checkSharedPresets(page, browser, file) {
