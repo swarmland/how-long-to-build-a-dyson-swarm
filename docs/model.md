@@ -332,3 +332,9 @@ The illustrative receiver specific mass is **1 kg/kW**, from the thin-film hardw
 For each operating year, the model sums independently received beam power and the received swarm contribution, then divides by 1,000 W/kW. Multiplying by the selected kg/kW gives required installed receiver mass. Annual material first pays the existing equipment and virgin replacement allocations. The receiver uses the lesser of the remaining refined stream and the gap between required and already installed receiver mass. Installed receiver mass persists in this budget. Year zero has no operating power requirement. This material calculation uses the specified power inputs without changing the ideal supply comparison.
 
 The offline receiver control appears with the refining equipment budgets. The combined material Sankey includes a receiver branch, and the live and Markdown audits include the power conversion, installed stock and annual and cumulative material partitions. Share links and snapshots store the receiver specific mass.
+
+## Orbital transmitter mass
+
+The illustrative transmitter specific mass is **0.76 kg per input kW**, rounded from the 6.02 million kg orbital transmission system and 7.9 GW orbital power input in [NASA-CR-134886, Figure 12-33](https://ntrs.nasa.gov/api/citations/19760008509/downloads/19760008509.pdf#page=127). The ratio is a historical mass-budget proxy.
+
+The receiver-bound allocation fraction applies to the opening active collector area's intercepted watts. Dividing by 1,000 gives the input kW used to size the transmitter. Virgin film replacement and the orbital recycling plant take priority in the newly delivered material. The transmitter uses the lesser of the remaining delivery and its unfunded target. Paid equipment carries forward and is excluded from active collector area. The selected allocation and nominal Mercury deliveries are scenario inputs to the material budget.

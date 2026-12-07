@@ -22,7 +22,7 @@ import { photovoltaicThermal, photovoltaicThermalDefaults } from '../site/photov
 import { hohmannTransfer, nominalSolarMassParameter, hohmannEquationSource } from '../site/hohmann-transfer.js';
 import { nominalSolarLuminosity, orbitalEnvironment, solarLuminositySource } from '../site/model.js';
 import { defaultUsableOrePercent, oreRefiningTimeline, usableOreSource } from '../site/ore-refining.js';
-import { collectorRecoveryRange, orbitalPlantCapitalRange, replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
+import { collectorRecoveryRange, orbitalPlantCapitalRange, transmitterMassRange, replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
 import { energyReturn, modeledYearSeconds } from '../site/energy-return.js';
 import { seekCompletion } from '../site/goal-seek.js';
 import { shellGeometry } from '../site/shell-geometry.js';
@@ -1637,4 +1637,39 @@ test('rectenna received power combines prescribed beam and delivered swarm input
   assert.equal(timeline.years.at(-1).cumulative.harvested, mercuryMass / 2);
   const zero = rectennaCapitalTimeline(equipment, years, settings.radius, { ...options, specificMass: 0 });
   assert.deepEqual(zero.years.map(row => row.area), equipment.years.map(row => row.area));
+});
+
+test('transmitter reserve uses allocated input power and only undedicated virgin film', () => {
+  const settings = { ...defaults, usableMass: 50 };
+  const options = { lossPercent: 10, recoveryPercent: 100, plantCapitalKg: 150, operatingYears: 2 };
+  const nominal = replacementTimeline(settings, options);
+  const noAllocation = replacementTimeline(settings, { ...options, transmitterSpecificMass: 0.76 });
+  const noMass = replacementTimeline(settings, { ...options, allocationPercent: 1 });
+  assert.equal(transmitterMassRange.value, Math.round(6.02e6 / 7.9e6 * 100) / 100);
+  assert.deepEqual(noAllocation.years, nominal.years);
+  assert.deepEqual(noMass.years.map(row => row.activeArea), nominal.years.map(row => row.activeArea));
+
+  const funded = replacementTimeline(settings, { ...options, allocationPercent: 1, transmitterSpecificMass: 0.001 });
+  const binding = replacementTimeline(settings, { ...options, allocationPercent: 100, transmitterSpecificMass: 0.76 });
+  for (const timeline of [funded, binding]) {
+    assert.equal(timeline.years[0].allocatedKW, 0);
+    assert.equal(timeline.years[1].newTransmitterKg, 0);
+    for (const row of timeline.years) {
+      const { deliveredKg, replacementKg, newPlantKg, newTransmitterKg, expansionKg, activeArea, grossArea } = row;
+      assert.ok(Math.abs(replacementKg + newPlantKg + newTransmitterKg + expansionKg - deliveredKg) <= deliveredKg * 1e-14);
+      assert.ok(row.installedTransmitterKg >= row.openingTransmitterKg);
+      assert.equal(activeArea, grossArea - (row.installedPlantKg + row.installedTransmitterKg) / timeline.filmMassPerArea);
+      assert.equal(deliveredKg, nominal.years[row.year].deliveredKg);
+    }
+    assert.equal(timeline.years.at(-1).deliveredKg, 0);
+    assert.equal(timeline.years.at(-1).newTransmitterKg, 0);
+  }
+  const row = funded.years[2];
+  assert.equal(row.allocatedKW, shellShading(settings.radius, row.previousArea).interceptedWatts * 0.01 / 1000);
+  assert.equal(row.transmitterTargetKg, row.allocatedKW * 0.001);
+  assert.equal(row.newTransmitterKg, row.transmitterTargetKg);
+  assert.equal(row.unfundedTransmitterKg, 0);
+  assert.equal(binding.years[2].expansionKg, 0);
+  assert.ok(binding.years[2].unfundedTransmitterKg > 0);
+  assert.throws(() => replacementTimeline(settings, { transmitterSpecificMass: -1 }), RangeError);
 });
