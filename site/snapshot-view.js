@@ -33,6 +33,7 @@ function restoreParameters(state) {
     'shell-count': flow.shellCount,
     'ore-fraction': flow.oreFraction,
     'slag-recovery': flow.slagRecovery,
+    'capital-ratio': flow.capitalRatio,
     'beamed-power': flow.beamedPowerPW,
     'swarm-share': flow.swarmShare,
     'swarm-efficiency': flow.swarmEfficiency,

@@ -1,3 +1,4 @@
+import { factoryCapitalTimeline, factoryCapitalSource } from './factory-capital.js';
 import { propellantProductionDemand, propellantProductionSource } from './propellant-production.js';
 import { joulesPerKilowattHour, refiningEnergyDemand, refiningEnergySource, refiningIntensityRange } from './refining-energy.js';
 import { defaultAssistedLaunchPercent, launchWorkSource, mercuryLaunchAssistance } from './mercury-launch-assistance.js';
@@ -50,6 +51,13 @@ export const equationLabels = {
   slagBudgetPartition: 'Annual mined mass partition with propellant',
   slagCumulativeDelivered: 'Cumulative constrained film delivery',
   slagCumulativePartition: 'Cumulative mined mass partition with propellant',
+  factoryCapitalRequired: 'Required installed factory capital',
+  factoryCapitalInvested: 'Annual new equipment investment',
+  factoryCapitalInstalled: 'Installed factory capital after investment',
+  factoryCapitalUnfunded: 'Unfunded factory capital requirement',
+  factoryCapitalDelivered: 'Annual film delivered after factory investment',
+  factoryCapitalPartition: 'Annual mined mass partition with factory investment',
+  factoryCapitalCumulative: 'Cumulative mined mass partition with factory investment',
   mercuryProjectedDisk: 'Start-of-year Mercury projected disk',
   mercuryLocalSolar: 'Mercury local solar power ceiling',
   mercuryBeamedPower: 'Independent received beamed power',
@@ -96,7 +104,7 @@ export const equationLabels = {
 
 export function equationAudit(settings, year, pvCoefficient = photovoltaicThermalDefaults.coefficientPercentPerK,
   shellCount = shellCountRange.value, planeAngle = planeChangeAngleRange.value, specificImpulse = specificImpulseRange.value,
-  slagBudget = slagPropellantTimeline(settings, { planeAngle, specificImpulse }), powerBudget, launchAssistance) {
+  slagBudget = slagPropellantTimeline(settings, { planeAngle, specificImpulse }), powerBudget, launchAssistance, capitalBudget) {
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model, sample, potential, coverageFraction } = auditAtYear(scenario, year);
   const { doubling, growth, initialRate, massLimit, usableMass, deliveryFraction,
@@ -135,6 +143,8 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
     intensityKWhPerKg: refiningIntensityRange.value, annualHarvest: slagYear.harvested
   };
   const production = powerBudget?.production ?? propellantProductionDemand(slagYear.propellant);
+  const factory = capitalBudget ?? factoryCapitalTimeline(scenario, oreFraction);
+  const stock = factory.years[year];
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -253,6 +263,30 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       launch.seconds === 0 ? 'No elapsed interval' : `${launch.idealWorkJ} J ÷ ${launch.seconds} s`,
       `${launch.averagePowerW} W`
     ],
+    factoryCapitalRequired: [
+      `${stock.annual.refined} kg/yr × ${factory.capitalRatio} kg/(kg/yr)`, `${stock.requiredCapital} kg`
+    ],
+    factoryCapitalInvested: [
+      `min(${stock.annual.refined} kg, max(0, ${stock.requiredCapital} kg − ${stock.installedAtStart} kg))`,
+      `${stock.annual.capital} kg`
+    ],
+    factoryCapitalInstalled: [
+      `${stock.installedAtStart} kg + ${stock.annual.capital} kg`, `${stock.installedCapital} kg`
+    ],
+    factoryCapitalUnfunded: [
+      `max(0, ${stock.requiredCapital} kg − ${stock.installedCapital} kg)`, `${stock.unmetCapital} kg`
+    ],
+    factoryCapitalDelivered: [
+      `(${stock.annual.refined} kg − ${stock.annual.capital} kg) × ${deliveryFraction}`, `${stock.annual.delivered} kg`
+    ],
+    factoryCapitalPartition: [
+      `${stock.annual.slag} kg slag + ${stock.annual.capital} kg capital + ${stock.annual.delivered} kg delivered + ${stock.annual.undelivered} kg undelivered`,
+      `${stock.annual.harvested} kg`
+    ],
+    factoryCapitalCumulative: [
+      `${stock.cumulative.slag} kg slag + ${stock.cumulative.capital} kg capital + ${stock.cumulative.delivered} kg delivered + ${stock.cumulative.undelivered} kg undelivered`,
+      `${stock.cumulative.harvested} kg`
+    ],
     specificTransferEnergy: [
       `${nominalSolarMassParameter} m³/s² × (${arrivalRadius} m − ${departureRadius} m) ÷ (2 × ${departureRadius} m × ${arrivalRadius} m)`,
       `${specificEnergyChange} J/kg`
@@ -297,10 +331,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio: factory.capitalRatio };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -321,7 +355,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['End-to-end transfer efficiency', swarm.efficiencyPercent, '%'],
     ['Mass-driver launch fraction', launch.assistedPercent, '%'],
     ['Refining and smelting intensity', refining.intensityKWhPerKg, 'kWh/kg refined'],
-    ['Propellant production intensity', production.intensityKWhPerKg, 'kWh/kg propellant']
+    ['Propellant production intensity', production.intensityKWhPerKg, 'kWh/kg propellant'],
+    ['Factory capital per annual throughput', capitalRatio, 'kg/(kg/yr)']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -353,6 +388,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA projected solar input](${projectedSolarAreaSource}) for irradiance times the remnant disk area normal to sunlight.`,
     `- [MESSENGER feedstock proxy](${usableOreSource}) for the illustrative ore fraction. Slag recovery is a hypothetical scenario input.`,
     `- [U.S. DOE hydrogen system-status proxy](${propellantProductionSource}) for the illustrative propellant production energy scale.`,
+    `- [NASA factory capital proxy](${factoryCapitalSource}) for the illustrative equipment mass per annual output.`,
     `- [U.S. DOE terrestrial process-energy proxy](${refiningEnergySource}) for the refining and smelting terms per kilogram of aluminium output.`,
     `- [Kinetic-energy equation](${launchWorkSource}) for the ideal electrical lower bound on assisted Mercury ascent.`,
     `- [NASA Glenn ideal rocket equation](${rocketEquationSource}) and [NIST standard gravity](${standardGravitySource}) for the heliocentric propellant calculation.`,

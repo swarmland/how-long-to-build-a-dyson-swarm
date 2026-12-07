@@ -218,7 +218,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const refiningAudit = { ...refining, usableOrePercent, intensityKWhPerKg, annualHarvest: mass.harvested };
     showPower(power, swarm, refiningAudit, production);
     equationAudit.render(selected, scenario, {
-      ...diagnostics, shellCount, slagBudget: () => slagBudget, launchAssistance: { ...launch, assistedPercent },
+      ...diagnostics, shellCount, slagBudget: () => slagBudget, capitalBudget: ore.capitalBudget, launchAssistance: { ...launch, assistedPercent },
       powerBudget: { ...power, swarm, refining: refiningAudit, production, miningIntensity, deliveryIntensity, annualHarvest: mass.harvested, annualDelivery: mass.delivered }
     });
     energyReturns.render();
@@ -298,10 +298,11 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     };
   }
   function shareParameters() {
-    const { oreFraction, slagRecovery } = ore.snapshot();
+    const { oreFraction, slagRecovery, capitalRatio } = ore.snapshot();
     return {
       'ore-fraction': oreFraction,
       'slag-recovery': slagRecovery,
+      'capital-ratio': capitalRatio,
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,

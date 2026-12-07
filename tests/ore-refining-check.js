@@ -14,7 +14,7 @@ export async function checkOreRefining(page, address) {
   const graph = panel.getByRole('img', { name: 'Selected-year ore refining and delivery mass flows' });
   assert.equal(await rate.inputValue(), '7.1');
   assert.equal(await panel.locator('#usable-ore-value').textContent(), '7.1% by mass');
-  assert.equal(await panel.getByRole('link').getAttribute('href'), 'https://doi.org/10.1029/2012JE004178');
+  assert.equal(await panel.getByRole('link', { name: 'MESSENGER surface composition, Table 4' }).getAttribute('href'), 'https://doi.org/10.1029/2012JE004178');
   const budget = panel.locator('#slag-propellant');
   const recovery = budget.getByRole('slider', { name: 'Recoverable slag fraction' });
   const budgetGraph = budget.getByRole('img', { name: 'Selected-year refining and propellant mass flows' });
@@ -89,4 +89,40 @@ export async function checkOreRefining(page, address) {
   await recovery.fill('100');
   close(await budgetValue('delivered'), await value('delivered'));
   assert.ok(await budgetValue('delivered') > boundDelivery);
+
+  const capital = panel.locator('#factory-capital');
+  const ratio = capital.getByRole('slider', { name: 'Factory capital per annual throughput' });
+  const capitalGraph = capital.getByRole('img', { name: 'Selected-year refining and factory capital mass flows' });
+  const capitalValue = async key => parseFloat(await capital.locator('[data-capital-mass="' + key + '"]').textContent());
+  assert.equal(await ratio.inputValue(), '0.84');
+  assert.match(await capital.getByRole('link').getAttribute('href'), /20205008294/);
+  await page.locator('#flow-year-number').fill('1');
+  await ratio.press('Home');
+  assert.equal(await capitalValue('capital'), 0);
+  close(await capitalValue('delivered'), await value('delivered'));
+  await ratio.fill('0.84');
+  const firstRefined = await value('refined');
+  const seed = 0.84 * 1e9 * 0.50;
+  const target = firstRefined * 0.84;
+  close(await capitalValue('capital'), target - seed);
+  close(await capitalValue('delivered'), (firstRefined - (target - seed)) * 0.60);
+  close(parseFloat(await result('factoryCapitalInstalled').textContent()), target);
+  assert.equal(await capitalGraph.locator('path').count(), 5);
+
+  await ratio.press('End');
+  assert.equal(await ratio.inputValue(), '100');
+  close(await capitalValue('capital'), firstRefined);
+  assert.equal(await capitalValue('delivered'), 0);
+  assert.ok(parseFloat(await result('factoryCapitalUnfunded').textContent()) > 0);
+  close(await capitalValue('capital') + await capitalValue('delivered') +
+    await capitalValue('undelivered') + await capitalValue('slag'), await capitalValue('harvested'));
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const capEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const capReport = await readFile(await (await capEvent).path(), 'utf8');
+  assert.match(capReport, /Factory capital per annual throughput \| 100 \| kg\/\(kg\/yr\)/);
+  assert.match(capReport, /NASA factory capital proxy/);
+  for (const key of ['factoryCapitalRequired','factoryCapitalInvested','factoryCapitalUnfunded','factoryCapitalCumulative']) {
+    assert.ok(capReport.includes(await result(key).locator('..').textContent()));
+  }
 }

@@ -1,3 +1,4 @@
+import { factoryCapitalRange } from './factory-capital.js';
 import { propellantProductionRange } from './propellant-production.js';
 import { refiningIntensityRange } from './refining-energy.js';
 import { beamedPowerRange } from './mercury-power.js';
@@ -126,6 +127,7 @@ function canonicalState(value) {
   const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
   const hasRefiningIntensity = Object.hasOwn(rawFlow, 'refiningIntensity');
   const hasPropellantProductionIntensity = Object.hasOwn(rawFlow, 'propellantProductionIntensity');
+  const hasCapitalRatio = Object.hasOwn(rawFlow, 'capitalRatio');
   const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg',
     ...(hasShellCount ? ['shellCount'] : []),
     ...(hasOreFraction ? ['oreFraction'] : []),
@@ -135,7 +137,12 @@ function canonicalState(value) {
     ...(hasSwarmEfficiency ? ['swarmEfficiency'] : []),
     ...(hasAssistedLaunch ? ['assistedLaunchPercent'] : []),
     ...(hasRefiningIntensity ? ['refiningIntensity'] : []),
-    ...(hasPropellantProductionIntensity ? ['propellantProductionIntensity'] : [])], 'Flow settings');
+    ...(hasPropellantProductionIntensity ? ['propellantProductionIntensity'] : []),
+    ...(hasCapitalRatio ? ['capitalRatio'] : [])], 'Flow settings');
+  if (hasCapitalRatio && (!Number.isFinite(flow.capitalRatio) || flow.capitalRatio < factoryCapitalRange.min ||
+      flow.capitalRatio > factoryCapitalRange.max || Number(flow.capitalRatio.toFixed(2)) !== flow.capitalRatio)) {
+    throw new RangeError('Factory capital ratio must be a supported hundredth of kg per kg/year.');
+  }
   if (hasRefiningIntensity && (!Number.isFinite(flow.refiningIntensity) ||
       flow.refiningIntensity < refiningIntensityRange.min || flow.refiningIntensity > refiningIntensityRange.max ||
       Number(flow.refiningIntensity.toFixed(2)) !== flow.refiningIntensity)) {
@@ -184,6 +191,7 @@ function canonicalState(value) {
       ...(hasRefiningIntensity ? { refiningIntensity: flow.refiningIntensity } : {}),
       ...(hasPropellantProductionIntensity ? { propellantProductionIntensity: integer(flow.propellantProductionIntensity,
         propellantProductionRange.min, propellantProductionRange.max, 'Propellant production intensity') } : {}),
+      ...(hasCapitalRatio ? { capitalRatio: flow.capitalRatio } : {}),
       miningJoulesPerKg: energy(flow.miningJoulesPerKg, 'Mining intensity'),
       deliveryJoulesPerKg: energy(flow.deliveryJoulesPerKg, 'Delivery intensity')
     }
