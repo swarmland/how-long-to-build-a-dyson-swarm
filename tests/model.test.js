@@ -1,4 +1,4 @@
-import { capitalLifetimeRange, capitalLifetimeTimeline } from '../site/capital-lifetime.js';
+import { capitalRecoveryRange, capitalLifetimeRange, capitalLifetimeTimeline } from '../site/capital-lifetime.js';
 import { launcherCapitalRange, launcherCapitalTimeline } from '../site/launcher-capital.js';
 import { surfacePowerPlantTimeline } from '../site/surface-power-plant.js';
 import { factoryCapitalTimeline } from '../site/factory-capital.js';
@@ -1339,6 +1339,29 @@ test('equipment cohorts retire at their exact lifetime and repeat after replacem
   assert.deepEqual(fullyFunded.years.slice(2, 4).map(row => row.backlog), [0, 0]);
   assert.throws(() => capitalLifetimeTimeline(launcher, 10, 1.5), RangeError);
   assert.throws(() => capitalLifetimeTimeline(launcher, -1), RangeError);
+
+  const partial = capitalLifetimeTimeline(launcher, 10, 2, 50);
+  assert.deepEqual(partial.years.map(row => row.retired), [0, 0, 10, 3, 9, 4, 6.5]);
+  assert.deepEqual(partial.years.map(row => row.annual.replacement), [0, 0, 4, 2.5, 2, 4.5, 0]);
+  assert.deepEqual(partial.years.map(row => row.backlog), [0, 0, 1, 0, 2.5, 0, 3.25]);
+  assert.deepEqual(partial.years[2].recovery, { retired: 10, recovered: 5, residue: 5 });
+  assert.equal(partial.years[2].installedReplacement, 9);
+  assert.equal(partial.years[2].commissioned, 9);
+
+  const full = capitalLifetimeTimeline(launcher, 10, 2, 100);
+  assert.deepEqual(full.years.map(row => row.retired), [0, 0, 10, 3, 10, 3, 10]);
+  assert.ok(full.years.every(row => row.backlog === 0 && row.annual.replacement === 0 && row.recovery.residue === 0));
+  assert.deepEqual(full.years.map(row => row.area), disabled.years.map(row => row.area));
+
+  for (const timeline of [budget, partial, full]) {
+    for (const { recovery, cumulativeRecovery, annual, cumulative } of timeline.years) {
+      for (const material of [recovery, cumulativeRecovery]) assert.equal(material.recovered + material.residue, material.retired);
+      for (const mass of [annual, cumulative]) {
+        assert.equal(mass.harvested, mass.slag + mass.capital + mass.plant + mass.launcher + mass.replacement +
+          mass.delivered + mass.undelivered);
+      }
+    }
+  }
 });
 
 test('the zero-lifetime toggle reproduces the existing equipment budget for a Mercury scenario', () => {
@@ -1356,4 +1379,31 @@ test('the zero-lifetime toggle reproduces the existing equipment budget for a Me
   assert.ok(aged.years[10].annual.replacement > 0);
   assert.equal(aged.years.at(-1).cumulative.harvested, mercuryMass / 2);
   assert.equal(aged.depletionYear, launcher.depletionYear);
+});
+
+test('capital recycling offsets only virgin replacement in a constrained Mercury scenario', () => {
+  const settings = { ...defaults, usableMass: 50 };
+  const factory = factoryCapitalTimeline(settings, 50);
+  const slag = slagPropellantTimeline(settings, { usableOrePercent: 50 });
+  const { annual } = materialBottlenecks(settings);
+  const plant = surfacePowerPlantTimeline(factory, annual, slag, { miningJoulesPerKg: 1e12, deliveryJoulesPerKg: 0 });
+  const launcher = launcherCapitalTimeline(plant, annual, { assistedPercent: 50 });
+  const life = 1;
+  const recoveryPercent = capitalRecoveryRange.value;
+  const budget = capitalLifetimeTimeline(launcher, factory.seedCapital, life, recoveryPercent);
+  const first = budget.years[1];
+  assert.equal(recoveryPercent, 90);
+  assert.equal(first.retired, 420_000_000);
+  assert.equal(first.recovery.recovered, 378_000_000);
+  assert.equal(first.recovery.residue, 42_000_000);
+  assert.equal(first.annual.replacement, 0);
+  assert.equal(first.installedReplacement, 378_000_000);
+  assert.equal(first.backlog, 42_000_000);
+  assert.equal(first.annual.delivered, 0);
+  assert.equal(budget.years.at(-1).cumulative.harvested, mercuryMass / 2);
+  assert.equal(budget.depletionYear, launcher.depletionYear);
+  const inactive = capitalLifetimeTimeline(launcher, factory.seedCapital, 0, 100);
+  assert.deepEqual(inactive.years.map(row => row.area), launcher.years.map(row => row.area));
+  assert.ok(inactive.years.every(row => row.recovery.recovered === 0));
+  assert.throws(() => capitalLifetimeTimeline(launcher, factory.seedCapital, life, 101), RangeError);
 });
