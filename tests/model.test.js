@@ -1,3 +1,5 @@
+import { circularReleaseBeta, criticalArealMass, radiationPressure } from '../site/radiation-pressure.js';
+import { collectorFilmMassPerArea } from '../site/model.js';
 import { photovoltaicThermal, photovoltaicThermalDefaults } from '../site/photovoltaic-thermal.js';
 
 import { hohmannTransfer, nominalSolarMassParameter, hohmannEquationSource } from '../site/hohmann-transfer.js';
@@ -765,4 +767,40 @@ test('collector thermal balance matches independent radius and PV temperature fi
   assert.ok(photovoltaicThermal(200000).powerMultiplier > 1);
   assert.throws(() => photovoltaicThermal(57909, NaN), RangeError);
   assert.throws(() => photovoltaicThermal(200001), RangeError);
+});
+
+test('solar pressure beta scales with areal mass and classifies a circular-speed release', () => {
+  const radius = 57909;
+  const arealMass = collectorFilmMassPerArea(2700, 100);
+  assert.ok(Math.abs(arealMass - 0.27) < 1e-15);
+  const nominal = radiationPressure(radius, arealMass);
+  const farther = radiationPressure(2 * radius, arealMass);
+  assert.ok(Math.abs(nominal.beta - 0.002835737092554717) < 1e-15);
+  assert.ok(Math.abs(nominal.releaseSpecificEnergy - (-1139371814.592698)) < 1e-5);
+  assert.equal(nominal.releaseStatus, 'bound');
+  assert.ok(Math.abs(nominal.radiationAcceleration / nominal.solarGravity - nominal.beta) < 1e-15);
+  for (const key of ['pressure', 'radiationAcceleration', 'solarGravity']) {
+    assert.equal(farther[key], nominal[key] / 4);
+  }
+  assert.equal(farther.beta, nominal.beta);
+  assert.equal(farther.releaseSpecificEnergy, nominal.releaseSpecificEnergy / 2);
+  assert.equal(radiationPressure(radius, arealMass / 2).beta, 2 * nominal.beta);
+
+  const justBound = radiationPressure(radius, collectorFilmMassPerArea(500, 4));
+  const justUnbound = radiationPressure(radius, collectorFilmMassPerArea(500, 3));
+  assert.ok(Math.abs(justBound.beta - 0.3828245074948867) < 1e-15);
+  assert.ok(Math.abs(justUnbound.beta - 0.510432676659849) < 1e-15);
+  assert.equal(justBound.releaseStatus, 'bound');
+  assert.equal(justUnbound.releaseStatus, 'unbound');
+  assert.ok(justBound.releaseSpecificEnergy < 0);
+  assert.ok(justUnbound.releaseSpecificEnergy > 0);
+  const marginal = radiationPressure(radius, criticalArealMass);
+  assert.equal(marginal.beta, circularReleaseBeta);
+  assert.equal(marginal.releaseSpecificEnergy, 0);
+  assert.equal(marginal.releaseStatus, 'marginal');
+
+  assert.throws(() => radiationPressure(0, arealMass), RangeError);
+  for (const invalid of [0, -1, undefined, NaN, Infinity]) {
+    assert.throws(() => radiationPressure(radius, invalid), RangeError);
+  }
 });
