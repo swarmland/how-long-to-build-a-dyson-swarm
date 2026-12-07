@@ -1,3 +1,4 @@
+import { beamedPowerRange } from './mercury-power.js';
 import { specificImpulseRange } from './ideal-propellant.js';
 import { planeChangeAngleRange } from './plane-change.js';
 import { shellCountRange } from './shell-shading.js';
@@ -117,10 +118,12 @@ function canonicalState(value) {
   const hasShellCount = Object.hasOwn(rawFlow, 'shellCount');
   const hasOreFraction = Object.hasOwn(rawFlow, 'oreFraction');
   const hasSlagRecovery = Object.hasOwn(rawFlow, 'slagRecovery');
+  const hasBeamedPower = Object.hasOwn(rawFlow, 'beamedPowerPW');
   const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg',
     ...(hasShellCount ? ['shellCount'] : []),
     ...(hasOreFraction ? ['oreFraction'] : []),
-    ...(hasSlagRecovery ? ['slagRecovery'] : [])], 'Flow settings');
+    ...(hasSlagRecovery ? ['slagRecovery'] : []),
+    ...(hasBeamedPower ? ['beamedPowerPW'] : [])], 'Flow settings');
 
   return {
     scenarioA: a,
@@ -156,6 +159,8 @@ function canonicalState(value) {
       ...(hasShellCount ? { shellCount: integer(flow.shellCount, shellCountRange.min, shellCountRange.max, 'Collector shell count') } : {}),
       ...(hasOreFraction ? { oreFraction: oreFraction(flow.oreFraction) } : {}),
       ...(hasSlagRecovery ? { slagRecovery: integer(flow.slagRecovery, 0, 100, 'Recoverable slag fraction') } : {}),
+      ...(hasBeamedPower ? { beamedPowerPW: integer(flow.beamedPowerPW, beamedPowerRange.min,
+        beamedPowerRange.max, 'Received beamed power') } : {}),
       miningJoulesPerKg: energy(flow.miningJoulesPerKg, 'Mining intensity'),
       deliveryJoulesPerKg: energy(flow.deliveryJoulesPerKg, 'Delivery intensity')
     }

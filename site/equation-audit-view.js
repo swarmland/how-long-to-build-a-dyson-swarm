@@ -1,3 +1,4 @@
+import { projectedSolarAreaSource } from './mercury-power.js';
 import { usableOreSource } from './ore-refining.js';
 import { rocketEquationSource, standardGravitySource } from './ideal-propellant.js';
 import { planeChangeSource } from './plane-change.js';
@@ -12,6 +13,7 @@ export function equationAuditPanel(panel, downloadFile) {
   panel.querySelector('#rocket-equation-source').href = rocketEquationSource;
   panel.querySelector('#standard-gravity-source').href = standardGravitySource;
   panel.querySelector('#slag-ore-source').href = usableOreSource;
+  panel.querySelector('#mercury-solar-area-source').href = projectedSolarAreaSource;
   const list = panel.querySelector('dl');
   const chosenYear = panel.querySelector('#equation-year');
   const cap = panel.querySelector('#equation-cap');
@@ -35,7 +37,7 @@ export function equationAuditPanel(panel, downloadFile) {
     if (!panel.open || !current) return;
     const { settings, year, extra } = current;
     audit = equationAudit(settings, year, extra.pvCoefficient, extra.shellCount, extra.planeAngle, extra.specificImpulse,
-      extra.slagBudget());
+      extra.slagBudget(), extra.powerBudget);
     for (const [key, [expression, result]] of Object.entries(audit.equations)) {
       rows[key].expression.textContent = expression + ' = ';
       rows[key].result.textContent = result;

@@ -206,3 +206,5 @@ The ideal local solar power ceiling is **S_M × πR²**, where S_M is incident i
 The beamed-power input is average power already received, in petawatts (1 PW = 10¹⁵ W). Add the received watts to the local ceiling and multiply by the model’s 365-day year to obtain maximum joules for the selected interval. Year zero has no elapsed interval.
 
 Demand is the existing mining and delivery estimate for the selected year. Shortfall is **max(0, demand − available)** in joules. The supported share is **min(1, available / demand)**, defined to be one at zero demand and unavailable when either energy intensity is unset. The comparison uses the start-of-year disk as an upper bound and does not model conversion efficiency, how power is transmitted or a new mining trajectory.
+
+The yearly mass and energy panel stores received beamed power in share links and optional version 1 snapshot state. The default is zero, including for existing inputs.
