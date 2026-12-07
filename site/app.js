@@ -441,6 +441,6 @@ function render() {
   monteCarlo.render();
   chart();
 }
-const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress);
+const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress, controlFields);
 new ResizeObserver(chart).observe(canvas);
 render();

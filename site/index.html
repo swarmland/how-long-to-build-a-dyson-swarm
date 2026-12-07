@@ -18,6 +18,10 @@
 <p>Varies the seven Scenario A inputs independently using the selected spread and seed.</p>
 <div class="mc-options"><label>Uncertainty spread (%) <input id="mc-spread" type="number" min="0" step="1" required></label>
 <label>Random seed <input id="mc-seed" type="number" min="0" step="1" required></label></div>
+<details><summary>Customize sampling bounds</summary>
+<p>Set a minimum and maximum for any input. Equal values fix that input. Leave both fields blank to use the uncertainty spread.</p>
+<form id="mc-bounds-form" novalidate><div id="mc-bounds-fields"></div>
+<button type="submit" id="mc-bounds-apply">Apply bounds</button><p id="mc-bounds-error" role="alert"></p></form></details>
 <p id="mc-completion" aria-live="polite"></p>
 <h3>Collector coverage (% of target, logarithmic scale)</h3>
 <div class="mc-legend"><span>P10</span><span>P50</span><span>P90</span></div>

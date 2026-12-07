@@ -1,4 +1,5 @@
-import { monteCarloDefaults, monteCarloLimits, runMonteCarlo } from './monte-carlo.js';
+import { scenarioRanges } from './model.js';
+import { isSamplingInterval, monteCarloDefaults, monteCarloLimits, runMonteCarlo } from './monte-carlo.js';
 
 const traces = [
   ['p10', '#fbcd8d', [6, 4]],
@@ -67,7 +68,55 @@ function drawCoverage(canvas, years, inspected) {
   ctx.stroke();
 }
 
-export function monteCarloPanel(panel, query, getSettings, changed) {
+function samplingBoundsForm(panel, query, fields, apply) {
+  const form = panel.querySelector('#mc-bounds-form');
+  const container = form.querySelector('#mc-bounds-fields');
+  const error = form.querySelector('#mc-bounds-error');
+  const overrides = {};
+  const inputs = fields.map(([key, title, unit]) => {
+    const fieldset = document.createElement('fieldset');
+    const legend = document.createElement('legend');
+    legend.textContent = title + ' (' + unit + ')';
+    fieldset.append(legend);
+    const { min, max } = scenarioRanges[key];
+    const endpoints = ['low', 'high'].map((side, i) => {
+      const label = document.createElement('label');
+      label.textContent = i === 0 ? 'Minimum' : 'Maximum';
+      const input = document.createElement('input');
+      Object.assign(input, { id: 'mc-' + key + '-' + side, type: 'number', min, max, step: 1 });
+      label.append(input);
+      fieldset.append(label);
+      return input;
+    });
+    const raw = endpoints.map(input => query.get(input.id));
+    if (raw.every(value => /^\d+$/.test(value ?? '')) && isSamplingInterval(key, raw.map(Number))) {
+      overrides[key] = raw.map(Number);
+      endpoints.forEach((input, i) => { input.value = overrides[key][i]; });
+    }
+    container.append(fieldset);
+    return { key, title, endpoints };
+  });
+
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const next = {};
+    error.textContent = '';
+    for (const { key, title, endpoints } of inputs) {
+      if (endpoints.every(input => input.value === '' && !input.validity.badInput)) continue;
+      const values = endpoints.map(input => input.valueAsNumber);
+      if (!isSamplingInterval(key, values)) {
+        error.textContent = title + ' needs two whole values within its limits, with minimum at or below maximum.';
+        endpoints[0].focus();
+        return;
+      }
+      next[key] = values;
+    }
+    apply(next);
+  });
+  return { overrides, inputs };
+}
+
+export function monteCarloPanel(panel, query, getSettings, changed, fields) {
   const spread = panel.querySelector('#mc-spread');
   const seed = panel.querySelector('#mc-seed');
   const chart = panel.querySelector('#mc-chart');
@@ -129,6 +178,13 @@ export function monteCarloPanel(panel, query, getSettings, changed) {
       render();
     });
   }
+  const { overrides, inputs } = samplingBoundsForm(panel, query, fields, bounds => {
+    state.bounds = bounds;
+    changed();
+    render();
+  });
+  state.bounds = overrides;
+
   year.addEventListener('input', () => {
     if (result && year.validity.valid && Number.isInteger(year.valueAsNumber)) {
       inspected = year.valueAsNumber;
@@ -144,7 +200,11 @@ export function monteCarloPanel(panel, query, getSettings, changed) {
   new ResizeObserver(draw).observe(chart);
 
   function shareParameters() {
-    return { mc: Number(panel.open), 'mc-spread': state.uncertaintyPercent, 'mc-seed': state.seed };
+    const parameters = { mc: Number(panel.open), 'mc-spread': state.uncertaintyPercent, 'mc-seed': state.seed };
+    for (const { key, endpoints } of inputs) {
+      endpoints.forEach((input, i) => { parameters[input.id] = state.bounds[key]?.[i]; });
+    }
+    return parameters;
   }
 
   return { render, shareParameters };
