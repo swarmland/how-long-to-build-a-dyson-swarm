@@ -1,3 +1,5 @@
+import { nasaThermalBalanceSource, photovoltaicThermal, photovoltaicThermalDefaults,
+  pvwattsTemperatureSource, stefanBoltzmannSource } from './photovoltaic-thermal.js';
 import { hohmannEquationSource, hohmannTransfer, nominalSolarMassParameter } from './hohmann-transfer.js';
 import { assumptionDefaults, auditAtYear, defaults, mercuryMass, nominalSolarLuminosity, solarLuminositySource } from './model.js';
 
@@ -17,10 +19,13 @@ export const equationLabels = {
   transferDeltaV: 'Total transfer delta-v',
   specificTransferEnergy: 'Signed specific orbital energy change',
   deliveredTransferEnergy: 'Orbital energy change for cumulative delivered film',
+  absorbedHeat: 'PV absorbed heat flux',
+  photovoltaicTemperature: 'PV equilibrium temperature',
+  photovoltaicPower: 'PV relative DC power',
   coverage: 'Target coverage'
 };
 
-export function equationAudit(settings, year) {
+export function equationAudit(settings, year, pvCoefficient = photovoltaicThermalDefaults.coefficientPercentPerK) {
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model, sample, potential, coverageFraction } = auditAtYear(scenario, year);
   const { doubling, growth, initialRate, massLimit, usableMass, deliveryFraction,
@@ -28,6 +33,9 @@ export function equationAudit(settings, year) {
   const transfer = hohmannTransfer(scenario.radius);
   const { departureRadius, arrivalRadius, semimajorAxis, circularDeparture, transferDeparture,
     circularArrival, transferArrival, departureDeltaV, arrivalDeltaV, totalDeltaV, specificEnergyChange } = transfer;
+  const thermal = photovoltaicThermal(scenario.radius, pvCoefficient);
+  const { heatAbsorptance, emissivity, radiatingFaces, stefanBoltzmann, referenceTemperatureK } =
+    photovoltaicThermalDefaults;
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -47,14 +55,23 @@ export function equationAudit(settings, year) {
       `${specificEnergyChange} J/kg`
     ],
     deliveredTransferEnergy: [`${sample.launched} kg × ${specificEnergyChange} J/kg`, `${sample.launched * specificEnergyChange} J`],
+    absorbedHeat: [`${heatAbsorptance} × ${incidentIrradiance} W/m²`, `${thermal.absorbedHeatFlux} W/m²`],
+    photovoltaicTemperature: [
+      `[${thermal.absorbedHeatFlux} W/m² ÷ (${radiatingFaces} × ${emissivity} × ${stefanBoltzmann} W/(m² K⁴))]¹⁄⁴`,
+      `${thermal.equilibriumTemperatureK} K`
+    ],
+    photovoltaicPower: [
+      `max(0, 1 + (${pvCoefficient} ÷ 100) K⁻¹ × (${thermal.equilibriumTemperatureK} K − ${referenceTemperatureK} K)) × 100%`,
+      `${thermal.powerMultiplier * 100}%`
+    ],
     coverage: [`(${sample.area} m² ÷ ${areaTarget} m²) in percent`, `${coverageFraction * 100}%`]
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap };
+  return { scenario, year, equations, cap, pvCoefficient };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -63,7 +80,8 @@ export function auditMarkdown({ scenario, year, equations, cap }) {
     ['Initial harvest rate', seedRate, 'million kg/year'],
     ['Usable Mercury', usableMass, '%'],
     ['Collector density', density, 'kg/m³'],
-    ['Collector orbital radius', radius, 'thousand km']
+    ['Collector orbital radius', radius, 'thousand km'],
+    ['PV power temperature coefficient', pvCoefficient, '%/K']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -91,6 +109,10 @@ export function auditMarkdown({ scenario, year, equations, cap }) {
     '- [NASA Mercury Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html) for Mercury’s mass and default orbital radius.',
     `- [IAU 2015 Resolution B3](${solarLuminositySource}) for nominal solar luminosity and the nominal solar mass parameter.`,
     `- [JPL Hohmann transfer equations](${hohmannEquationSource}) for the ideal circular-to-circular transfer and vis-viva relation.`,
+    `- [NASA spacecraft thermal balance](${nasaThermalBalanceSource}) for the steady-state radiative balance of the two-sided sheet.`,
+    `- [PVWatts temperature correction](${pvwattsTemperatureSource}) for the relative DC factor at equal irradiance and a 25 °C reference.`,
+    `- [CODATA Stefan–Boltzmann constant](${stefanBoltzmannSource}) for the radiative flux constant.`,
+    'The thermal calculation uses illustrative optical properties and a fixed net absorbed heat fraction.',
     '- [Royal Society of Chemistry aluminium reference](https://periodic-table.rsc.org/element/13/Aluminium) for the default film density.',
     '- [Model equations and assumptions](https://github.com/swarmland/how-long-to-build-a-dyson-swarm/blob/main/docs/model.md).',
     ''

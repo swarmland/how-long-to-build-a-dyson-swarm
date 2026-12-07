@@ -12,6 +12,10 @@ export const photovoltaicThermalDefaults = Object.freeze({
   coefficientPercentPerK: -0.40
 });
 
+export function validPvTemperatureCoefficient(value) {
+  return Number.isFinite(value) && value >= -1 && value <= 0 && Number(value.toFixed(2)) === value;
+}
+
 export function photovoltaicThermal(radius, coefficientPercentPerK = photovoltaicThermalDefaults.coefficientPercentPerK) {
   if (!Number.isFinite(coefficientPercentPerK)) {
     throw new RangeError('Unsupported PV temperature coefficient');
