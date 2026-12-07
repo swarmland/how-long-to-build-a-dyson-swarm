@@ -1,3 +1,4 @@
+import { planeChange, planeChangeAngleRange, planeChangeSource } from './plane-change.js';
 import { escapeEquationSource, gravitationalConstant, gravitationalConstantSource,
   mercuryRadiusMeters, mercuryRadiusSource, mercurySurfaceEscape } from './mercury-escape.js';
 import { opaqueShellSource, shellCountRange, shellShading } from './shell-shading.js';
@@ -26,6 +27,9 @@ export const equationLabels = {
   departureDeltaV: 'Departure tangential change',
   arrivalDeltaV: 'Arrival tangential change',
   transferDeltaV: 'Total transfer delta-v',
+  planeAngle: 'Orbital plane-change angle in radians',
+  planeCircularSpeed: 'Circular speed at plane change',
+  planeDeltaV: 'Plane-change delta-v',
   specificTransferEnergy: 'Signed specific orbital energy change',
   deliveredTransferEnergy: 'Orbital energy change for cumulative delivered film',
   absorbedHeat: 'PV absorbed heat flux',
@@ -46,7 +50,7 @@ export const equationLabels = {
 };
 
 export function equationAudit(settings, year, pvCoefficient = photovoltaicThermalDefaults.coefficientPercentPerK,
-  shellCount = shellCountRange.value) {
+  shellCount = shellCountRange.value, planeAngle = planeChangeAngleRange.value) {
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model, sample, potential, coverageFraction } = auditAtYear(scenario, year);
   const { doubling, growth, initialRate, massLimit, usableMass, deliveryFraction,
@@ -60,6 +64,7 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   const radiation = radiationPressure(scenario.radius, filmMassPerArea);
   const sunlight = shellShading(scenario.radius, sample.area, shellCount);
   const surface = mercurySurfaceEscape(sample.harvested);
+  const plane = planeChange(scenario.radius, planeAngle);
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -85,6 +90,12 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
     departureDeltaV: [`${transferDeparture} m/s − ${circularDeparture} m/s`, `${departureDeltaV} m/s`],
     arrivalDeltaV: [`${circularArrival} m/s − ${transferArrival} m/s`, `${arrivalDeltaV} m/s`],
     transferDeltaV: [`|${departureDeltaV} m/s| + |${arrivalDeltaV} m/s|`, `${totalDeltaV} m/s`],
+    planeAngle: [`${planeAngle}° × π/180 rad/°`, `${plane.angleRadians} rad`],
+    planeCircularSpeed: [
+      `√(${nominalSolarMassParameter} m³/s² ÷ ${plane.orbitalRadiusMeters} m)`,
+      `${plane.circularSpeed} m/s`
+    ],
+    planeDeltaV: [`2 × ${plane.circularSpeed} m/s × sin(${plane.angleRadians} rad ÷ 2)`, `${plane.deltaV} m/s`],
     specificTransferEnergy: [
       `${nominalSolarMassParameter} m³/s² × (${arrivalRadius} m − ${departureRadius} m) ÷ (2 × ${departureRadius} m × ${arrivalRadius} m)`,
       `${specificEnergyChange} J/kg`
@@ -129,10 +140,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -143,7 +154,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['Collector density', density, 'kg/m³'],
     ['Collector orbital radius', radius, 'thousand km'],
     ['PV power temperature coefficient', pvCoefficient, '%/K'],
-    ['Collector shells', shellCount, 'count']
+    ['Collector shells', shellCount, 'count'],
+    ['Orbital plane-change angle', planeAngle, 'degrees']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -171,6 +183,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA Mercury Fact Sheet](${mercuryRadiusSource}) for Mercury’s mass, mean radius and default orbital radius.`,
     `- [CODATA gravitational constant](${gravitationalConstantSource}) and the [Newtonian escape equation](${escapeEquationSource}) for the ideal surface escape estimate.`,
     `- [IAU 2015 Resolution B3](${solarLuminositySource}) for nominal solar luminosity and the nominal solar mass parameter.`,
+    `- [JPL plane-change equation 7-99](${planeChangeSource}) for a single equal-speed circular-orbit maneuver.`,
     `- [JPL Hohmann transfer equations](${hohmannEquationSource}) for the ideal circular-to-circular transfer and vis-viva relation.`,
     `- [NASA spacecraft thermal balance](${nasaThermalBalanceSource}) for the steady-state radiative balance of the two-sided sheet.`,
     `- [PVWatts temperature correction](${pvwattsTemperatureSource}) for the relative DC factor at equal irradiance and a 25 °C reference.`,

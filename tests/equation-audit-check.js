@@ -43,6 +43,7 @@ export async function checkEquationAudit(page, address) {
     assert.match(report, /Newtonian escape equation/);
     assert.match(report, /IAU 2015 Resolution B3/);
     assert.match(report, /JPL Hohmann transfer equations/);
+    assert.match(report, /JPL plane-change equation 7-99/);
     assert.match(report, /NASA spacecraft thermal balance/);
     assert.match(report, /PVWatts temperature correction/);
     assert.match(report, /CODATA Stefan–Boltzmann constant/);
@@ -81,6 +82,17 @@ export async function checkEquationAudit(page, address) {
   const transferEnergy = page.locator('#orbital-transfer-energy');
   assert.equal(await deltaV.textContent(), '0 m/s');
   assert.equal(await transferEnergy.textContent(), '0 J/kg');
+  const planeAngle = page.getByRole('slider', { name: 'Orbital plane-change angle' });
+  const planeDeltaV = page.locator('#orbital-plane-delta-v');
+  assert.equal(await planeDeltaV.textContent(), '0.00 m/s');
+  assert.equal(await result('planeDeltaV').textContent(), '0 m/s');
+  await planeAngle.fill('60');
+  assert.equal(await planeAngle.getAttribute('aria-valuetext'), '60 degrees');
+  assert.equal(await planeDeltaV.textContent(), '47872.13 m/s');
+  close(await numeric('planeDeltaV'), 47872.133649206);
+  close(await numeric('planeAngle'), Math.PI / 3);
+  assert.equal(await deltaV.textContent(), '0 m/s');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
   assert.equal(await numeric('deliveredTransferEnergy'), 0);
   assert.match(await page.getByRole('link', { name: 'JPL Hohmann transfer equations' }).getAttribute('href'), /jpl\.nasa\.gov/);
   const beta = page.locator('#orbital-radiation-beta');
@@ -110,6 +122,13 @@ export async function checkEquationAudit(page, address) {
   await checkYear({ radius: 115818 }, 444);
   assert.match(await result('irradiance').locator('..').textContent(), /3\.828e\+26 W ÷ .* m²/);
   close(parseFloat(await deltaV.textContent()), 13617.565933067093);
+  close(await numeric('planeDeltaV'), 47872.133649206 / Math.SQRT2);
+  await planeAngle.press('End');
+  close(await numeric('planeDeltaV'), 95744.267298412 / Math.SQRT2);
+  assert.match(await result('planeDeltaV').textContent(), / m\/s$/);
+  const urlWithPlane = new URL(page.url());
+  const planeParams = urlWithPlane.protocol === 'file:' ? new URLSearchParams(urlWithPlane.hash.slice(1)) : urlWithPlane.searchParams;
+  assert.equal(planeParams.get('plane-angle'), '180');
   close(parseFloat(await transferEnergy.textContent()), 572935295.0318604);
   close(await numeric('specificTransferEnergy'), 572935295.0318604);
   const { sample: payload } = auditAtYear({ ...defaults, radius: 115818 }, 444);
@@ -125,7 +144,8 @@ export async function checkEquationAudit(page, address) {
   assert.equal(await result('photovoltaicPower').textContent(), '100%');
   assert.equal(await page.locator('#result').textContent(), completion);
   await checkReport(444, ['| Collector orbital radius | 115818 | thousand km |',
-    '| PV power temperature coefficient | 0 | %/K |']);
+    '| PV power temperature coefficient | 0 | %/K |', '| Orbital plane-change angle | 180 | degrees |']);
+  await planeAngle.press('Home');
   const url = new URL(page.url());
   const parameters = url.protocol === 'file:' ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
   assert.equal(parameters.get('pv-coefficient'), '0');

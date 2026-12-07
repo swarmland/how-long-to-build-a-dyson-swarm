@@ -1,3 +1,4 @@
+import { planeChangeSource } from './plane-change.js';
 import { escapeEquationSource, gravitationalConstantSource, mercuryRadiusSource } from './mercury-escape.js';
 import { auditMarkdown, equationAudit, equationLabels } from './equation-audit.js';
 
@@ -5,6 +6,7 @@ export function equationAuditPanel(panel, downloadFile) {
   panel.querySelector('#escape-radius-source').href = mercuryRadiusSource;
   panel.querySelector('#escape-gravity-source').href = gravitationalConstantSource;
   panel.querySelector('#escape-equation-source').href = escapeEquationSource;
+  panel.querySelector('#plane-change-audit-source').href = planeChangeSource;
   const list = panel.querySelector('dl');
   const chosenYear = panel.querySelector('#equation-year');
   const cap = panel.querySelector('#equation-cap');
@@ -26,7 +28,8 @@ export function equationAuditPanel(panel, downloadFile) {
 
   function draw() {
     if (!panel.open || !current) return;
-    audit = equationAudit(current.settings, current.year, current.pvCoefficient, current.shellCount);
+    const { settings, year, extra } = current;
+    audit = equationAudit(settings, year, extra.pvCoefficient, extra.shellCount, extra.planeAngle);
     for (const [key, [expression, result]] of Object.entries(audit.equations)) {
       rows[key].expression.textContent = expression + ' = ';
       rows[key].result.textContent = result;
@@ -41,8 +44,8 @@ export function equationAuditPanel(panel, downloadFile) {
     downloadFile(`mercury-swarm-audit-year-${audit.year}.md`, 'text/markdown;charset=utf-8', auditMarkdown(audit));
   });
   return {
-    render(year, settings, pvCoefficient, shellCount) {
-      current = { year, settings, pvCoefficient, shellCount };
+    render(year, settings, extra) {
+      current = { year, settings, extra };
       draw();
     }
   };
