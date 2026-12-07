@@ -51,15 +51,18 @@ const annualColumns = ['year', 'harvested_kg', 'launched_kg', 'collector_area_m2
 const coreColumns = ['doubling_years', 'delivery_percent', 'thickness_um'];
 const comparisonDownload = document.querySelector('#download-comparison');
 
-function downloadCsv(filename, columns, rows) {
-  const lines = [columns, ...rows].map(row => row.join(','));
-  const file = new Blob([lines.join('\r\n'), '\r\n'], { type: 'text/csv;charset=utf-8' });
+function downloadFile(filename, type, content) {
+  const file = new Blob([content], { type });
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
   link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function downloadCsv(filename, columns, rows) {
+  const lines = [columns, ...rows].map(row => row.join(','));
+  downloadFile(filename, 'text/csv;charset=utf-8', lines.join('\r\n') + '\r\n');
 }
 document.querySelector('#download-series').addEventListener('click', () => {
   const rows = current.years.map(({ year, harvested, launched, area }) =>
@@ -450,6 +453,6 @@ function render() {
 const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
-const processFlows = processFlowPanel(document.querySelector('#process-flows'), () => settings, () => current);
+const processFlows = processFlowPanel(document.querySelector('#process-flows'), () => settings, () => current, downloadFile);
 new ResizeObserver(chart).observe(canvas);
 render();
