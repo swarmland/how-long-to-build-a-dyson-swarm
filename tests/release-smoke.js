@@ -1,3 +1,4 @@
+import { checkShellGeometry } from './shell-geometry-check.js';
 import { checkProcessFlows } from './process-flow-check.js';
 import { checkBottlenecks } from './bottleneck-check.js';
 import { checkHeatmap } from './heatmap-check.js';
@@ -132,6 +133,7 @@ async function checkLocalFile(browser, errors) {
   await checkHeatmap(page, file);
   await checkBottlenecks(page, file);
   await checkProcessFlows(page, file);
+  await checkShellGeometry(page, file);
   await page.getByLabel('Scenario A preset').selectOption('baseline');
   const sensitivity = page.locator('#sensitivity');
   await sensitivity.getByText('Completion-year sensitivity', { exact: true }).click();

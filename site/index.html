@@ -75,6 +75,34 @@
 <label>Flow year <input id="flow-year" type="range" min="0" step="1"></label>
 <label class="inspect">Exact flow year <input id="flow-year-number" type="number" min="0" step="1" required></label>
 </div>
+<section id="shell-geometry" aria-labelledby="shell-geometry-title">
+<h3 id="shell-geometry-title">Mercury remnant and collector shell</h3>
+<p>Schematic views for the selected year. The remnant assumes uniform density. The shell ring shows coverage independently of actual collector positions.</p>
+<div class="shell-figures">
+<figure>
+<figcaption>Mercury remnant</figcaption>
+<svg viewBox="0 0 128 128" role="img" aria-label="Cross-section of the Mercury remnant inside the original planetary outline" aria-describedby="mercury-figure-values">
+<circle cx="64" cy="64" r="50" class="shell-outline"></circle>
+<circle id="mercury-remnant" cx="64" cy="64" r="0"></circle>
+</svg>
+<dl id="mercury-figure-values" class="shell-values">
+<div><dt>Planet mass remaining</dt><dd id="remaining-mercury"></dd></div>
+<div><dt>Usable reserve remaining</dt><dd id="remaining-usable"></dd></div>
+</dl>
+</figure>
+<figure>
+<figcaption>Collector shell</figcaption>
+<svg viewBox="0 0 128 128" role="img" aria-label="A ring whose filled length represents collector coverage" aria-describedby="shell-figure-values">
+<circle cx="64" cy="64" r="50" class="shell-outline"></circle>
+<circle cx="64" cy="64" r="8" class="shell-sun"></circle>
+<circle id="swarm-shell-coverage" cx="64" cy="64" r="50" pathLength="1" stroke-dasharray="0 1" transform="rotate(-90 64 64)"></circle>
+</svg>
+<dl id="shell-figure-values" class="shell-values">
+<div><dt>Target coverage</dt><dd id="shell-coverage-value"></dd></div>
+<div><dt>Collector orbital radius</dt><dd id="shell-orbital-radius"></dd></div>
+</dl>
+</figure>
+</div></section>
 <section id="flow-mass" aria-labelledby="flow-mass-heading">
 <h3 id="flow-mass-heading">Material flow (kg)</h3>
 <svg viewBox="0 0 462 166" role="img" aria-label="Sankey diagram for potential harvest, actual harvest, delivered film, delivery losses, and harvest curtailed"></svg>

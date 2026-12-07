@@ -72,3 +72,5 @@ Open **Yearly mass and energy flows** and move the year slider or enter a year. 
 For the selected whole year, subtract cumulative harvested mass from Mercury's original mass to obtain the planetary remnant. Subtract it from the usable mass budget to obtain the remaining harvest reserve. A spherical, uniform-density illustration has remnant radius proportional to the cube root of the remaining whole-planet mass fraction. Exhausting a partial reserve leaves a planetary remnant.
 
 The shell coverage is collector area divided by the scenario's sphere area. The ring length represents that fraction up to one circumference, while the numeric coverage keeps values above 100%. The schematic does not resolve collector positions or orbital stability.
+
+The **Yearly mass and energy flows** year control also drives the remnant and shell diagrams. The shell figure labels the chosen orbital radius. The two schematics use independent scales.

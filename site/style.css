@@ -108,3 +108,15 @@
 #process-flows [data-node="undelivered"],#process-flows [data-flow="undelivered"] {--flow-color:#fbcd8d}
 #process-flows path {opacity:.75}
 #flow-status:empty {display:none}
+
+.shell-figures {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 14rem),1fr));gap:.8rem}
+.shell-figures figure {min-width:0;margin:0;padding:.8rem;border:1px solid #485761;border-radius:.3rem}
+.shell-figures figcaption {font-weight:600}
+#process-flows .shell-figures svg {width:min(100%, 9rem);margin:.45rem auto}
+.shell-outline {fill:none;stroke:#84949e;stroke-width:2}
+.shell-sun {fill:#fbcd8d}
+#mercury-remnant {fill:#a5b2ca}
+#swarm-shell-coverage {fill:none;stroke:#98e4d0;stroke-width:6}
+.shell-values {margin:.3rem 0 0}
+.shell-values div+div {margin-top:.4rem}
+.shell-values dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
