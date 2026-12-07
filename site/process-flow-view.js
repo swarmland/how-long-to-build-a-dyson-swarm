@@ -22,7 +22,10 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
   const auditDisclosure = panel.querySelector('#equation-audit');
   const equationAudit = equationAuditPanel(auditDisclosure, downloadFile);
   const geometry = shellGeometryPanel(panel.querySelector('#shell-geometry'));
-  const ore = oreRefiningPanel(panel.querySelector('#ore-refining'), settings);
+  const ore = oreRefiningPanel(panel.querySelector('#ore-refining'), query, settings, optionalAuditInputs, () => {
+    equationAudit.render(selected, settings(), { ...optionalAuditInputs(), shellCount, slagBudget: ore.budget });
+    changed();
+  });
   const range = panel.querySelector('#flow-year');
   const number = panel.querySelector('#flow-year-number');
   const shellCountInput = panel.querySelector('#shell-count');
@@ -66,7 +69,7 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     shellValues.transmitted.textContent = sunlight.transmittedWatts.toExponential(4) + ' W';
     shellValues.unshaded.textContent = sunlight.unshadedWatts.toExponential(4) + ' W';
     shellValues.multiplier.textContent = shellPercent.format(sunlight.shadingMultiplier);
-    equationAudit.render(selected, scenario, { ...optionalAuditInputs(), shellCount });
+    equationAudit.render(selected, scenario, { ...optionalAuditInputs(), shellCount, slagBudget: ore.budget });
     ore.render(selected);
     const { mass } = flowAtYear(model.annual, selected);
     renderSankey(massDiagram, mass, massLayers, massLinks);
@@ -148,12 +151,16 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
     const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
     return {
       open: panel.open, auditOpen: auditDisclosure.open, year,
+      ...ore.snapshot(),
       ...(shellCount === defaultShells ? {} : { shellCount }),
       miningJoulesPerKg: readIntensity(mining), deliveryJoulesPerKg: readIntensity(delivery)
     };
   }
   function shareParameters() {
+    const { oreFraction, slagRecovery } = ore.snapshot();
     return {
+      'ore-fraction': oreFraction,
+      'slag-recovery': slagRecovery,
       flow: panel.open ? 1 : undefined,
       'flow-audit-open': auditDisclosure.open ? 1 : undefined,
       'flow-year': selected,

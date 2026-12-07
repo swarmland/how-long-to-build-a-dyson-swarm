@@ -1,3 +1,4 @@
+import { usableOreSource } from './ore-refining.js';
 import { rocketEquationSource, standardGravitySource } from './ideal-propellant.js';
 import { planeChangeSource } from './plane-change.js';
 import { escapeEquationSource, gravitationalConstantSource, mercuryRadiusSource } from './mercury-escape.js';
@@ -10,6 +11,7 @@ export function equationAuditPanel(panel, downloadFile) {
   panel.querySelector('#plane-change-audit-source').href = planeChangeSource;
   panel.querySelector('#rocket-equation-source').href = rocketEquationSource;
   panel.querySelector('#standard-gravity-source').href = standardGravitySource;
+  panel.querySelector('#slag-ore-source').href = usableOreSource;
   const list = panel.querySelector('dl');
   const chosenYear = panel.querySelector('#equation-year');
   const cap = panel.querySelector('#equation-cap');
@@ -32,7 +34,8 @@ export function equationAuditPanel(panel, downloadFile) {
   function draw() {
     if (!panel.open || !current) return;
     const { settings, year, extra } = current;
-    audit = equationAudit(settings, year, extra.pvCoefficient, extra.shellCount, extra.planeAngle, extra.specificImpulse);
+    audit = equationAudit(settings, year, extra.pvCoefficient, extra.shellCount, extra.planeAngle, extra.specificImpulse,
+      extra.slagBudget());
     for (const [key, [expression, result]] of Object.entries(audit.equations)) {
       rows[key].expression.textContent = expression + ' = ';
       rows[key].result.textContent = result;

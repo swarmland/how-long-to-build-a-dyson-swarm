@@ -31,6 +31,8 @@ function restoreParameters(state) {
     'flow-audit-open': Number(flow.auditOpen),
     'flow-year': flow.year,
     'shell-count': flow.shellCount,
+    'ore-fraction': flow.oreFraction,
+    'slag-recovery': flow.slagRecovery,
     'flow-mining': flow.miningJoulesPerKg,
     'flow-delivery': flow.deliveryJoulesPerKg
   };

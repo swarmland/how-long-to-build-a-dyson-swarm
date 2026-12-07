@@ -158,3 +158,5 @@
 .orbital-readout {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.5rem 1rem;margin:.75rem 0 .25rem}
 .orbital-readout dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .orbital-source {margin:.3rem 0 .7rem}
+#process-flows [data-node="propellant"],#process-flows [data-flow="propellant"] {--flow-color:#efad86}
+#process-flows [data-node="residualSlag"],#process-flows [data-flow="residualSlag"] {--flow-color:#b1a3db}
