@@ -126,6 +126,16 @@ async function checkLocalFile(browser, errors) {
   assert.ok(rows[0].startsWith('A,0,'));
   assert.ok(rows.at(-1).startsWith('B,48,'));
   await checkSharedPresets(page, browser, file);
+  await page.getByLabel('Scenario A preset').selectOption('baseline');
+  const sensitivity = page.locator('#sensitivity');
+  await sensitivity.getByText('Completion-year sensitivity', { exact: true }).click();
+  await sensitivity.locator('li').first().waitFor({ state: 'visible' });
+  assert.deepEqual(await sensitivity.locator('li').evaluateAll(items => items.map(item => item.dataset.setting)),
+    ['doubling', 'radius', 'efficiency', 'thickness', 'seedRate', 'density', 'usableMass']);
+  assert.match(await sensitivity.locator('li').first().textContent(), /−78 years/);
+  await page.locator('#thickness').fill('1741');
+  assert.equal(await sensitivity.locator('li').first().getAttribute('data-setting'), 'radius');
+  assert.match(await sensitivity.locator('li').first().textContent(), /Year 438.*Unreachable/);
 }
 
 async function checkSharedPresets(page, browser, file) {
@@ -134,6 +144,7 @@ async function checkSharedPresets(page, browser, file) {
   await page.getByLabel('Scenario A preset').selectOption('slow');
   await page.getByText('Edit Scenario B', { exact: true }).click();
   await page.getByLabel('Scenario B preset').selectOption('budget');
+  await page.locator('#scenario-pair').waitFor({ state: 'visible' });
   await page.getByLabel('Inspect year').fill('500');
   const readouts = ['#scenario-a-year', '#scenario-b-year'];
   const inspected = await Promise.all(readouts.map(id => page.locator(id).textContent()));

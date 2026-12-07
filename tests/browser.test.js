@@ -6,7 +6,7 @@ import { simulate, defaults } from '../site/model.js';
 import { chromium } from 'playwright';
 
 test('built chart responds to each input', async () => {
-  const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/style.css':'style.css'};
+  const assets = {'/':'index.html','/app.js':'app.js','/model.js':'model.js','/sensitivity.js':'sensitivity.js','/style.css':'style.css'};
   const types = { html:'text/html', js:'text/javascript', css:'text/css' };
   const server = createServer(async (req, res) => {
     const file = assets[new URL(req.url, 'http://localhost').pathname];
@@ -378,6 +378,28 @@ test('built chart responds to each input', async () => {
     assert.equal(await presetB.inputValue(), 'slow');
     await page.locator('#b-doubling').fill('19');
     assert.equal(await presetB.inputValue(), '');
+    await page.goto(root);
+    const sensitivity = page.locator('#sensitivity');
+    assert.equal(await sensitivity.locator('li').count(), 0);
+    await sensitivity.getByText('Completion-year sensitivity', { exact: true }).click();
+    const orderedSettings = () => sensitivity.locator('li').evaluateAll(items => items.map(item => item.dataset.setting));
+    await sensitivity.locator('li').first().waitFor({ state: 'visible' });
+    assert.deepEqual(await orderedSettings(), ['doubling', 'radius', 'efficiency', 'thickness', 'seedRate', 'density', 'usableMass']);
+    const doublingRow = sensitivity.locator('[data-setting="doubling"]');
+    const endpoints = doublingRow.locator('.sensitivity-endpoint');
+    assert.match(await endpoints.first().textContent(), /Low 8 years−78 years/);
+    assert.match(await endpoints.last().textContent(), /High 12 years\+77 years/);
+    assert.equal(await endpoints.first().locator('.sensitivity-bar').evaluate(bar => bar.style.left), '0%');
+    assert.equal(await endpoints.last().locator('.sensitivity-bar').evaluate(bar => bar.style.left), '50%');
+    await page.locator('#thickness').fill('1741');
+    assert.deepEqual((await orderedSettings()).slice(0, 4), ['radius', 'thickness', 'density', 'efficiency']);
+    const radiusRow = sensitivity.locator('[data-setting="radius"]');
+    assert.match(await radiusRow.locator('.sensitivity-endpoint').first().textContent(), /Year 438/);
+    assert.match(await radiusRow.locator('.sensitivity-endpoint').last().textContent(), /Unreachable/);
+    assert.equal(await radiusRow.locator('.sensitivity-bar').count(), 1);
+    await page.locator('#efficiency').fill('0');
+    assert.match(await page.locator('#sensitivity-axis').textContent(), /all tested endpoints are unreachable/);
+    assert.equal(await sensitivity.locator('.sensitivity-bar').count(), 0);
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

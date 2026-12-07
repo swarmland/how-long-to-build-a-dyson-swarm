@@ -24,6 +24,6 @@ To compare that budget with this simulatorâ€™s aluminium film, divide 3.92 kg/mÂ
 
 ## Completion-year sensitivity
 
-The sweep changes one input at a time around Scenario A. It tests 20% below and above the current value, rounds the step to the nearest whole control unit with a minimum of one unit, and clips each endpoint to the control's bounds. At a bound, one endpoint may equal the starting value.
+Open **Completion-year sensitivity** to see the ranked bars and both endpoint values. The sweep changes one input at a time around Scenario A. It tests 20% below and above the current value, rounds the step to the nearest whole control unit with a minimum of one unit, and clips each endpoint to the control's bounds. At a bound, one endpoint may equal the starting value.
 
-For a reachable baseline, inputs with an unreachable endpoint come first. Within each group the largest absolute completion-year change ranks first. For an unreachable baseline, inputs that reach the target at an endpoint come first, ordered by their earliest reachable year. Ties use control order. Unreachable endpoints have no completion year or year difference.
+For a reachable baseline, inputs with an unreachable endpoint come first. Within each group the largest absolute completion-year change ranks first. For an unreachable baseline, inputs that reach the target at an endpoint come first, ordered by their earliest reachable year. Ties use control order. Unreachable endpoints have no completion year or year difference. If the baseline is unreachable, bars represent absolute completion years for the reachable endpoints.

@@ -26,3 +26,15 @@
 #preset-controls label,#secondary-preset-controls label {margin:.5rem 0}
 #preset-controls select,#secondary-preset-controls select {display:block;width:100%;margin-top:.2rem;padding:.35rem;color:inherit;background:#14222b;border:1px solid #81919b;font:inherit}
 .preset-source {font-size:.85rem;margin:.25rem 0;color:#dce9e9}
+
+#sensitivity-method,#sensitivity-axis {font-size:.875rem;color:#dce9e9}
+#sensitivity-rows {padding:0;list-style:none}
+#sensitivity-rows li {padding:.65rem 0;border-top:1px solid #485761}
+#sensitivity-rows h3 {margin:0 0 .3rem}
+.sensitivity-endpoint {display:grid;grid-template-columns:minmax(0, 12rem) minmax(2rem,1fr) minmax(4.5rem,6rem);gap:.5rem;align-items:center;font-size:.8rem;font-variant-numeric:tabular-nums}
+.sensitivity-endpoint + .sensitivity-endpoint {margin-top:.3rem}
+.sensitivity-track {display:block;position:relative;height:.55rem;background:#21343e}
+.relative-years .sensitivity-track::after {content:"";position:absolute;inset-block:0;left:50%;border-left:1px solid #a6b3b8}
+.sensitivity-bar {position:absolute;inset-block:0;background:#98e4d0}
+.sensitivity-endpoint + .sensitivity-endpoint .sensitivity-bar {background:#fbcd8d}
+@media(max-width:520px){.sensitivity-endpoint{grid-template-columns:minmax(0,1fr) minmax(2rem,1fr) 4.75rem;gap:.35rem}}
