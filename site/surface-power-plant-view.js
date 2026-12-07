@@ -1,15 +1,17 @@
+import { rectennaCapitalPanel } from './rectenna-capital-view.js';
 import { capitalLifetimeRange, capitalLifetimeSource, capitalLifetimeTimeline, capitalRecoveryRange, capitalRecoverySource } from './capital-lifetime.js';
 import { launcherCapitalRange, launcherCapitalSource, launcherCapitalTimeline } from './launcher-capital.js';
 import { renderSankey, showQuantities } from './sankey.js';
 import { surfacePlantMassRange, surfacePlantSource, surfacePowerPlantTimeline } from './surface-power-plant.js';
 
-const layers = [['harvested'], ['refined', 'slag'], ['capital', 'plant', 'launcher', 'replacement', 'delivered', 'undelivered']];
+const layers = [['harvested'], ['refined', 'slag'], ['capital', 'plant', 'launcher', 'replacement', 'receiver', 'delivered', 'undelivered']];
 const links = [
   ['harvested', 'refined'], ['harvested', 'slag'],
-  ['refined', 'capital'], ['refined', 'plant'], ['refined', 'launcher'], ['refined', 'replacement'], ['refined', 'delivered'], ['refined', 'undelivered']
+  ['refined', 'capital'], ['refined', 'plant'], ['refined', 'launcher'], ['refined', 'replacement'], ['refined', 'receiver'], ['refined', 'delivered'], ['refined', 'undelivered']
 ];
 
 export function surfacePowerPlantPanel(panel, query, changed) {
+  const receiver = rectennaCapitalPanel(panel.querySelector('#rectenna-capital'), query, changed);
   const slider = panel.querySelector('#surface-plant-specific-mass');
   const label = panel.querySelector('#surface-plant-value');
   const status = panel.querySelector('#surface-plant-status');
@@ -89,7 +91,7 @@ export function surfacePowerPlantPanel(panel, query, changed) {
   let previousRecovery;
   let equipmentTimeline;
 
-  function render(year, factory, annual, slag, demandOptions, assistedPercent) {
+  function render(year, factory, annual, slag, demandOptions, assistedPercent, receivedPower) {
     const specificMass = slider.valueAsNumber;
     const options = { ...demandOptions, specificMass };
     const key = JSON.stringify(options);
@@ -154,9 +156,11 @@ export function surfacePowerPlantPanel(panel, query, changed) {
     renderSankey(recoveryDiagram, equipment.recovery, [['retired'], ['recovered', 'residue']],
       [['retired', 'recovered'], ['retired', 'residue']]);
     showQuantities(recoveryPanel, equipment.recovery, 'kg');
-    renderSankey(diagram, equipment.annual, layers, links);
-    for (const element of massFields) element.textContent = equipment.annual[element.dataset.plantMass].toExponential() + ' kg';
-    return { row, specificMass, launcherBudget: { row: launcher, capitalMass },
+    const { years, radius, ...powerSettings } = receivedPower;
+    const receiverBudget = receiver.render(year, equipmentTimeline, years, radius, powerSettings);
+    renderSankey(diagram, receiverBudget.row.annual, layers, links);
+    for (const element of massFields) element.textContent = receiverBudget.row.annual[element.dataset.plantMass].toExponential() + ' kg';
+    return { row, specificMass, launcherBudget: { row: launcher, capitalMass }, receiverBudget,
       replacementBudget: { row: equipment, lifetime, seedMass: factory.seedCapital, recoveryPercent } };
   }
 
@@ -176,5 +180,5 @@ export function surfacePowerPlantPanel(panel, query, changed) {
     return recoverySlider.valueAsNumber === recoveryRange.value ? undefined : recoverySlider.valueAsNumber;
   }
 
-  return { render, specificMass, launcherMass, capitalLifetime, capitalRecovery };
+  return { render, specificMass, launcherMass, capitalLifetime, capitalRecovery, rectennaMass: receiver.snapshot };
 }

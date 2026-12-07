@@ -1,3 +1,4 @@
+import { rectennaCapitalSource, rectennaCapitalTimeline } from './rectenna-capital.js';
 import { capitalRecyclingDemand, capitalRecyclingEnergySource } from './capital-recycling-energy.js';
 import { capitalLifetimeSource, capitalLifetimeTimeline, capitalRecoveryRange, capitalRecoverySource } from './capital-lifetime.js';
 import { launcherCapitalSource, launcherCapitalTimeline } from './launcher-capital.js';
@@ -57,6 +58,13 @@ export const equationLabels = {
   slagBudgetPartition: 'Annual mined mass partition with propellant',
   slagCumulativeDelivered: 'Cumulative constrained film delivery',
   slagCumulativePartition: 'Cumulative mined mass partition with propellant',
+  receiverPower: 'Total prescribed received electrical power',
+  receiverRequired: 'Required receiver mass',
+  receiverReserved: 'Refined mass reserved for the receiver',
+  receiverInstalled: 'Installed receiver mass',
+  receiverGap: 'Unfunded receiver mass',
+  receiverPartition: 'Annual mined mass partition including the receiver',
+  receiverCumulative: 'Cumulative mined mass partition including the receiver',
   equipmentRetired: 'Scheduled equipment retirement',
   equipmentRecovered: 'Retired equipment recovered into replacement',
   equipmentResidue: 'Unrecovered equipment residue',
@@ -181,7 +189,8 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   let surfacePlant = plantBudget;
   let launcherBudget = plantBudget?.launcherBudget;
   let equipmentBudget = plantBudget?.replacementBudget;
-  if (!surfacePlant || !launcherBudget || !equipmentBudget) {
+  let receiverBudget = plantBudget?.receiverBudget;
+  if (!surfacePlant || !launcherBudget || !equipmentBudget || !receiverBudget) {
     const { annual } = materialBottlenecks(scenario);
     const estimate = surfacePowerPlantTimeline(factory, annual, slagBudget, {
       miningJoulesPerKg: powerBudget?.miningIntensity, deliveryJoulesPerKg: powerBudget?.deliveryIntensity,
@@ -192,6 +201,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
     launcherBudget ??= { row: launcher.years[year], capitalMass: launcher.capitalMass };
     const equipment = capitalLifetimeTimeline(launcher, factory.seedCapital, undefined, capitalRecoveryRange.value);
     equipmentBudget ??= { row: equipment.years[year], lifetime: equipment.lifetime, seedMass: equipment.seedMass, recoveryPercent: equipment.recoveryPercent };
+    const receiver = rectennaCapitalTimeline(equipment, modeledYears ?? simulate(scenario).years, scenario.radius, {
+      shellCount, allocationPercent: swarm.allocationPercent, efficiencyPercent: swarm.efficiencyPercent, beamedPowerPW: beamPW
+    });
+    receiverBudget ??= { row: receiver.years[year], specificMass: receiver.specificMass };
   }
   const { row: plant, specificMass: plantSpecificMass } = surfacePlant;
   const { row: launcher, capitalMass: launcherMass } = launcherBudget;
@@ -200,6 +213,11 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
     `${harvested} kg`
   ];
   const { row: equipment, lifetime: equipmentLifetime, seedMass, recoveryPercent: equipmentRecoveryPercent } = equipmentBudget;
+  const { row: receiver, specificMass: receiverSpecificMass } = receiverBudget;
+  const receiverPartition = ({ harvested, slag, capital, plant, launcher, replacement, receiver, delivered, undelivered }) => [
+    `${slag} kg slag + ${capital} kg factory capital + ${plant} kg surface plant + ${launcher} kg launcher + ${replacement} kg virgin replacement + ${receiver} kg receiver + ${delivered} kg delivered + ${undelivered} kg undelivered`,
+    `${harvested} kg`
+  ];
   const recycling = powerBudget?.recycling ?? capitalRecyclingDemand(equipment.recovery.recovered);
   const equipmentPartition = ({ harvested, slag, capital, plant, launcher, replacement, delivered, undelivered }) => [
     `${slag} kg slag + ${capital} kg factory capital + ${plant} kg surface plant + ${launcher} kg launcher + ${replacement} kg virgin replacement + ${delivered} kg delivered + ${undelivered} kg undelivered`,
@@ -337,6 +355,24 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       launch.seconds === 0 ? 'No elapsed interval' : `${launch.idealWorkJ} J ÷ ${launch.seconds} s`,
       `${launch.averagePowerW} W`
     ],
+    receiverPower: [
+      `(${receiver.independentWatts} W independent + ${receiver.swarmWatts} W from swarm) ÷ 1000 W/kW`, `${receiver.receivedKW} kW`
+    ],
+    receiverRequired: [
+      `${receiver.receivedKW} kW × ${receiverSpecificMass} kg/kW`, `${receiver.requiredMass} kg`
+    ],
+    receiverReserved: [
+      `min(max(0, ${receiver.annual.refined} kg − ${receiver.annual.capital} kg − ${receiver.annual.plant} kg − ${receiver.annual.launcher} kg − ${receiver.annual.replacement} kg), max(0, ${receiver.requiredMass} kg − ${receiver.installedAtStart} kg))`,
+      `${receiver.annual.receiver} kg`
+    ],
+    receiverInstalled: [
+      `${receiver.installedAtStart} kg + ${receiver.annual.receiver} kg`, `${receiver.installedMass} kg`
+    ],
+    receiverGap: [
+      `max(0, ${receiver.requiredMass} kg − ${receiver.installedMass} kg)`, `${receiver.unmetMass} kg`
+    ],
+    receiverPartition: receiverPartition(receiver.annual),
+    receiverCumulative: receiverPartition(receiver.cumulative),
     equipmentRetired: [
       equipmentLifetime === 0 ? 'Scheduled retirement disabled' :
         `Mass commissioned at year ${year} − ${equipmentLifetime}; zero before year zero`, `${equipment.retired} kg`
@@ -469,10 +505,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio: factory.capitalRatio, plantSpecificMass, launcherMass, equipmentLifetime, equipmentRecoveryPercent, recycling };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio: factory.capitalRatio, plantSpecificMass, launcherMass, equipmentLifetime, equipmentRecoveryPercent, recycling, receiverSpecificMass };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio, plantSpecificMass, launcherMass, equipmentLifetime, equipmentRecoveryPercent, recycling }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery, beamPW, swarm, launch, refining, production, capitalRatio, plantSpecificMass, launcherMass, equipmentLifetime, equipmentRecoveryPercent, recycling, receiverSpecificMass }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -499,7 +535,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['Mass-driver capital mass', launcherMass, 'kg'],
     ['Capital equipment lifetime', equipmentLifetime, 'years'],
     ['Capital equipment recovery yield', equipmentRecoveryPercent, '%'],
-    ['Capital recycling energy intensity', recycling.intensityKWhPerKg, 'kWh/kg recovered']
+    ['Capital recycling energy intensity', recycling.intensityKWhPerKg, 'kWh/kg recovered'],
+    ['Rectenna specific mass', receiverSpecificMass, 'kg/kW']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -531,6 +568,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA projected solar input](${projectedSolarAreaSource}) for irradiance times the remnant disk area normal to sunlight.`,
     `- [MESSENGER feedstock proxy](${usableOreSource}) for the illustrative ore fraction. Slag recovery is a hypothetical scenario input.`,
     `- [U.S. DOE hydrogen system-status proxy](${propellantProductionSource}) for the illustrative propellant production energy scale.`,
+    `- [NASA thin-film receiver mass proxy](${rectennaCapitalSource}) for the illustrative receiver kg/kW.`,
     `- [European Commission JRC secondary aluminium energy inventory](${capitalRecyclingEnergySource}) for the illustrative energy-equivalent intensity.`,
     `- [European Commission JRC scrap yield proposal](${capitalRecoverySource}) for the illustrative sorted aluminium recovery yield.`,
     `- [NASA capital lifetime proxy](${capitalLifetimeSource}) for the illustrative ten-year equipment lifetime.`,
