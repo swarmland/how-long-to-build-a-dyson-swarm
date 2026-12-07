@@ -64,6 +64,7 @@ export async function checkSnapshots(page, address) {
   await page.getByRole('slider', { name: 'Usable ore fraction' }).fill('50');
   await page.getByRole('slider', { name: 'Recoverable slag fraction' }).fill('25');
   await page.getByRole('slider', { name: 'Factory capital per annual throughput' }).fill('1.23');
+  await page.locator('#surface-plant-specific-mass').fill('500');
   await page.locator('#flow-mining').fill('0');
   await open(page, '#equation-audit');
   await page.locator('#equation-audit').getByText('350', { exact: true }).waitFor({ state: 'visible' });
@@ -83,7 +84,7 @@ export async function checkSnapshots(page, address) {
   assert.equal(expected.monteCarlo.year, 300);
   assert.deepEqual(expected.grid.horizontal, { key: 'thickness', min: 1740, max: 1741 });
   assert.deepEqual(expected.flow, {
-    open: true, auditOpen: true, year: 350, shellCount: 3, oreFraction: 50, slagRecovery: 25, beamedPowerPW: 200, swarmShare: 2, swarmEfficiency: 50, assistedLaunchPercent: 40, refiningIntensity: 20.75, propellantProductionIntensity: 60, capitalRatio: 1.23, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
+    open: true, auditOpen: true, year: 350, shellCount: 3, oreFraction: 50, slagRecovery: 25, beamedPowerPW: 200, swarmShare: 2, swarmEfficiency: 50, assistedLaunchPercent: 40, refiningIntensity: 20.75, propellantProductionIntensity: 60, capitalRatio: 1.23, surfacePlantMass: 500, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
   });
 
   const fresh = await page.context().browser().newPage({ offline: address.startsWith('file:') });
@@ -130,6 +131,7 @@ export async function checkSnapshots(page, address) {
     assert.equal(await fresh.locator('#usable-ore-percent').inputValue(), '50');
     assert.equal(await fresh.locator('#slag-recovery').inputValue(), '25');
     assert.equal(await fresh.locator('#factory-capital-ratio').inputValue(), '1.23');
+    assert.equal(await fresh.locator('#surface-plant-specific-mass').inputValue(), '500');
     assert.equal(await fresh.locator('#flow-delivery').inputValue(), '');
     assert.equal(await fresh.locator('#annual-results').getAttribute('open'), '');
     assert.equal(await fresh.locator('#sensitivity').getAttribute('open'), '');
@@ -143,6 +145,7 @@ export async function checkSnapshots(page, address) {
     delete legacy.state.flow.oreFraction;
     delete legacy.state.flow.slagRecovery;
     delete legacy.state.flow.capitalRatio;
+    delete legacy.state.flow.surfacePlantMass;
     delete legacy.state.flow.beamedPowerPW;
     delete legacy.state.flow.swarmShare;
     delete legacy.state.flow.swarmEfficiency;
@@ -166,6 +169,7 @@ export async function checkSnapshots(page, address) {
     assert.equal(await fresh.locator('#usable-ore-percent').inputValue(), '7.1');
     assert.equal(await fresh.locator('#slag-recovery').inputValue(), '0');
     assert.equal(await fresh.locator('#factory-capital-ratio').inputValue(), '0.84');
+    assert.equal(await fresh.locator('#surface-plant-specific-mass').inputValue(), '150');
     assert.deepEqual(errors, []);
   } finally {
     await fresh.close();

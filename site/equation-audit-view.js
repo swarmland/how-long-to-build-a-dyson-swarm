@@ -1,3 +1,4 @@
+import { surfacePlantSource } from './surface-power-plant.js';
 import { factoryCapitalSource } from './factory-capital.js';
 import { propellantProductionSource } from './propellant-production.js';
 import { refiningEnergySource } from './refining-energy.js';
@@ -21,6 +22,7 @@ export function equationAuditPanel(panel, downloadFile) {
   panel.querySelector('#launch-work-source').href = launchWorkSource;
   panel.querySelector('#refining-audit-source').href = refiningEnergySource;
   panel.querySelector('#propellant-production-audit-source').href = propellantProductionSource;
+  panel.querySelector('#surface-plant-audit-source').href = surfacePlantSource;
   panel.querySelector('#factory-capital-audit-source').href = factoryCapitalSource;
   const list = panel.querySelector('dl');
   const chosenYear = panel.querySelector('#equation-year');
@@ -45,7 +47,7 @@ export function equationAuditPanel(panel, downloadFile) {
     if (!panel.open || !current) return;
     const { settings, year, extra } = current;
     audit = equationAudit(settings, year, extra.pvCoefficient, extra.shellCount, extra.planeAngle, extra.specificImpulse,
-      extra.slagBudget(), extra.powerBudget, extra.launchAssistance, extra.capitalBudget());
+      extra.slagBudget(), extra.powerBudget, extra.launchAssistance, extra.capitalBudget(), extra.plantBudget);
     for (const [key, [expression, result]] of Object.entries(audit.equations)) {
       rows[key].expression.textContent = expression + ' = ';
       rows[key].result.textContent = result;

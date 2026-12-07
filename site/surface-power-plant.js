@@ -12,6 +12,18 @@ function afterPlant({ harvested, refined, slag, capital }, plant, deliveryFracti
   return { harvested, refined, slag, capital, plant, delivered, undelivered: available - delivered };
 }
 
+function annualDemand(annualMass, year, row, usableOrePercent, propellant, miningJoulesPerKg,
+  deliveryJoulesPerKg, refiningIntensity, propellantProductionIntensity) {
+  try {
+    const baseDemand = flowAtYear(annualMass, year, { miningJoulesPerKg, deliveryJoulesPerKg }).energy?.total ?? null;
+    const refining = refiningEnergyDemand(row.annual.harvested, usableOrePercent, refiningIntensity, baseDemand);
+    return propellantProductionDemand(propellant, propellantProductionIntensity, refining.totalDemandJ).totalDemandJ;
+  } catch (error) {
+    if (!(error instanceof RangeError)) throw error;
+    return null;
+  }
+}
+
 export function surfacePowerPlantTimeline(factory, annualMass, slag, {
   miningJoulesPerKg = null, deliveryJoulesPerKg = null, refiningIntensity,
   propellantProductionIntensity, specificMass = surfacePlantMassRange.value
@@ -27,10 +39,8 @@ export function surfacePowerPlantTimeline(factory, annualMass, slag, {
   let completionYear = null;
   const years = factory.years.map(row => {
     const year = row.year;
-    const baseDemand = flowAtYear(annualMass, year, { miningJoulesPerKg, deliveryJoulesPerKg }).energy?.total ?? null;
-    const refining = refiningEnergyDemand(row.annual.harvested, factory.usableOrePercent, refiningIntensity, baseDemand);
-    const demandJ = propellantProductionDemand(slag.years[year].annual.propellant,
-      propellantProductionIntensity, refining.totalDemandJ).totalDemandJ;
+    const demandJ = annualDemand(annualMass, year, row, factory.usableOrePercent, slag.years[year].annual.propellant,
+      miningJoulesPerKg, deliveryJoulesPerKg, refiningIntensity, propellantProductionIntensity);
     const averageKW = demandJ === null ? null : year === 0 ? 0 : demandJ / (modeledYearSeconds * 1000);
     const requiredMass = averageKW === null ? null : averageKW * specificMass;
     const installedAtStart = installedMass;

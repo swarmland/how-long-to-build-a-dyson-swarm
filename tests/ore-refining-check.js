@@ -125,4 +125,57 @@ export async function checkOreRefining(page, address) {
   for (const key of ['factoryCapitalRequired','factoryCapitalInvested','factoryCapitalUnfunded','factoryCapitalCumulative']) {
     assert.ok(capReport.includes(await result(key).locator('..').textContent()));
   }
+  const plant = panel.locator('#surface-plant');
+  const specific = plant.getByRole('slider', { name: 'Surface power plant specific mass' });
+  const plantGraph = plant.getByRole('img', { name: 'Selected-year refining and surface power plant mass flows' });
+  const plantValue = async key => parseFloat(await plant.locator('[data-plant-mass="' + key + '"]').textContent());
+  const plantField = key => plant.locator('#surface-plant-' + key);
+  const mining = page.locator('#flow-mining');
+  const delivery = page.locator('#flow-delivery');
+  assert.equal(await specific.inputValue(), '150');
+  assert.match(await plant.getByRole('link').getAttribute('href'), /^https:\/\/www\.nasa\.gov\//);
+  await mining.fill('');
+  assert.equal(await plantField('required').textContent(), 'Unavailable');
+  assert.equal(await result('surfacePlantPower').textContent(), 'Unavailable');
+  assert.equal(await plantValue('plant'), 0);
+
+  await ratio.fill('0.84');
+  await page.locator('#refining-intensity').fill('0');
+  await page.locator('#propellant-production-intensity').fill('0');
+  await mining.fill('100000');
+  await delivery.fill('0');
+  const expectedKW = await plantValue('harvested') * 1e5 / (31_536_000 * 1000);
+  close(parseFloat(await plantField('demand').textContent()), expectedKW);
+  const needed = expectedKW * 150;
+  close(await plantValue('plant'), needed);
+  close(parseFloat(await plantField('installed').textContent()), needed);
+  assert.equal(parseFloat(await plantField('gap').textContent()), 0);
+  close(await plantValue('capital'), await capitalValue('capital'));
+  close(await plantValue('delivered'), await capitalValue('delivered') - needed * 0.60);
+  assert.equal(await plantGraph.locator('path').count(), 6);
+
+  await specific.press('Home');
+  assert.equal(await plantValue('plant'), 0);
+  close(await plantValue('delivered'), await capitalValue('delivered'));
+  assert.equal(await plantGraph.locator('path[data-flow="plant"]').count(), 0);
+
+  await specific.fill('150');
+  await mining.fill('1000000000000');
+  close(await plantValue('plant'), firstRefined - await capitalValue('capital'));
+  assert.equal(await plantValue('delivered'), 0);
+  assert.ok(parseFloat(await plantField('gap').textContent()) > 0);
+  close(await plantValue('slag') + await plantValue('capital') + await plantValue('plant'), await plantValue('harvested'));
+  close(parseFloat(await result('surfacePlantReserved').textContent()), await plantValue('plant'));
+  assert.equal(await page.locator('#flow-year-number').inputValue(), '1');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const plantEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const plantReport = await readFile(await (await plantEvent).path(), 'utf8');
+  assert.match(plantReport, /Surface power plant specific mass \| 150 \| kg\/kW/);
+  assert.match(plantReport, /NASA surface plant mass proxy/);
+  for (const key of ['surfacePlantPower', 'surfacePlantRequired', 'surfacePlantReserved',
+    'surfacePlantInstalled', 'surfacePlantGap', 'surfacePlantPartition', 'surfacePlantCumulative']) {
+    assert.ok(plantReport.includes(await result(key).locator('..').textContent()));
+  }
+
 }
