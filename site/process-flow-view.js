@@ -1,3 +1,4 @@
+import { shellGeometryPanel } from './shell-geometry-view.js';
 import { materialBottlenecks } from './material-bottlenecks.js';
 import { flowAtYear } from './process-flows.js';
 
@@ -67,7 +68,8 @@ function showQuantities(group, quantities, unit) {
   }
 }
 
-export function processFlowPanel(panel, settings) {
+export function processFlowPanel(panel, settings, outcome) {
+  const geometry = shellGeometryPanel(panel.querySelector('#shell-geometry'));
   const range = panel.querySelector('#flow-year');
   const number = panel.querySelector('#flow-year-number');
   const mining = panel.querySelector('#flow-mining');
@@ -84,6 +86,7 @@ export function processFlowPanel(panel, settings) {
   function showYear() {
     range.value = selected;
     number.value = selected;
+    geometry.render(outcome(), selected, settings());
     const { mass } = flowAtYear(model.annual, selected);
     renderSankey(massDiagram, mass, massLayers, massLinks);
     showQuantities(massGroup, mass, 'kg');
