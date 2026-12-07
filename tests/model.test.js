@@ -1,3 +1,4 @@
+import { replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
 import { energyReturn, modeledYearSeconds } from '../site/energy-return.js';
 import { seekCompletion } from '../site/goal-seek.js';
 import { shellGeometry } from '../site/shell-geometry.js';
@@ -587,4 +588,58 @@ test('energy payback can fall after depletion and distinguishes zero investment 
   assert.ok(zeroInvestment.years.at(-1).netJ > 0);
   assert.throws(() => energyReturn({}, { ...intensities, usefulWattsPerSquareMeter: 1, operatingYears: 1001 }), RangeError);
   assert.throws(() => energyReturn({}, { ...intensities, usefulWattsPerSquareMeter: Infinity }), RangeError);
+});
+
+test('collector replacement keeps the original zero-loss trajectory and spends delivered film only once', () => {
+  const settings = { ...defaults, usableMass: 35, thickness: 400 };
+  const original = simulate(settings);
+  const zeroLoss = replacementTimeline(settings, { lossPercent: 0, operatingYears: 2 });
+  assert.equal(zeroLoss.completionYear, original.completionYear);
+  assert.deepEqual(zeroLoss.years.slice(0, -2).map(row => row.activeArea), original.years.map(row => row.area));
+  assert.equal(zeroLoss.years.at(-1).activeArea, original.years.at(-1).area);
+
+  assert.equal(defaultCollectorLossPercent, 0.5);
+  assert.equal(collectorLossSource, 'https://ntrs.nasa.gov/citations/20030068268');
+  const reference = replacementTimeline(settings, { operatingYears: 2 });
+  const { years, depletionYear } = reference;
+  assert.equal(reference.lossFraction, 0.005);
+  assert.equal(years[0].activeArea, 0);
+  assert.equal(years[1].lostArea, 0);
+  assert.ok(years[2].replacementKg > 0);
+  assert.ok(years[2].expansionKg > 0);
+  for (const row of years) {
+    assert.ok(row.replacementKg <= row.replacementNeedKg);
+    assert.ok(row.replacementKg >= 0 && row.expansionKg >= 0);
+    assert.ok(Math.abs(row.expansionKg + row.replacementKg - row.deliveredKg) <= row.deliveredKg * 1e-15);
+    assert.ok(row.activeArea >= 0 && row.activeArea <= row.grossArea * (1 + 1e-14));
+  }
+  assert.equal(years[depletionYear + 1].replacementKg, 0);
+  assert.equal(years[depletionYear + 1].deliveredKg, 0);
+  assert.ok(years[depletionYear + 1].replacementNeedKg > 0);
+  assert.equal(years[depletionYear + 1].activeArea,
+    years[depletionYear].activeArea - years[depletionYear + 1].lostArea);
+});
+
+test('replacement recurrence agrees with an independent early-year calculation and caps at delivery', () => {
+  const settings = { ...defaults, doubling: 1, efficiency: 100, thickness: 1, density: 500, usableMass: 1 };
+  const { years, depletionYear } = replacementTimeline(settings, { lossPercent: 100, operatingYears: 1 });
+  const firstKg = 1e9 / Math.log(2);
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 1e-12);
+  close(years[1].activeArea, firstKg / 0.0005);
+  close(years[2].lostArea, firstKg / 0.0005);
+  close(years[2].replacementNeedKg, firstKg);
+  close(years[2].replacementKg, firstKg);
+  close(years[2].expansionKg, firstKg);
+  close(years[2].activeArea, 2 * firstKg / 0.0005);
+  const final = years[depletionYear];
+  assert.ok(final.deliveredKg < final.replacementNeedKg);
+  assert.equal(final.replacementKg, final.deliveredKg);
+  assert.equal(final.expansionKg, 0);
+  assert.equal(years.at(-1).activeArea, 0);
+
+  const noDelivery = replacementTimeline({ efficiency: 0 });
+  assert.equal(noDelivery.completionYear, null);
+  assert.ok(noDelivery.years.every(row => row.activeArea === 0 && row.replacementKg === 0));
+  assert.throws(() => replacementTimeline({}, { lossPercent: 101 }), RangeError);
+  assert.throws(() => replacementTimeline({}, { operatingYears: -1 }), RangeError);
 });

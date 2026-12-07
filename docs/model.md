@@ -102,3 +102,9 @@ Annual investment is the existing modeled mining and delivery energy in joules. 
 Net energy is cumulative useful output minus cumulative investment. EROI is cumulative useful output divided by cumulative investment. The ratio is undefined at zero investment. Payback is the first whole year with positive cumulative investment and nonnegative net energy. The energy assumptions describe useful production and mining and delivery costs for the selected scenario.
 
 Open **Yearly mass and energy flows**, enter the two process intensities, and open **Cumulative energy return and payback**. The panel shows separate scales for EROI and net joules. Inspect a year for the cumulative numerical values. The CSV records annual and cumulative quantities, the model units, and the inputs used for Scenario A.
+
+## Collector degradation and replacement
+
+The illustrative default is 0.5% effective collector area lost each year. NASA Glenn measured a short-circuit current decline of 0.2–0.5% per year on the ISS P6 solar arrays. This model uses the upper end of that range as an effective-area proxy for a hypothetical swarm. [NASA Technical Memorandum 2003-212513](https://ntrs.nasa.gov/citations/20030068268)
+
+Annual lost area equals the previous active area times the selected loss fraction. The equivalent replacement need is lost area times the film's kilograms per square metre. Replacement uses the smaller of that need and the annual delivered film. Expansion uses the remaining delivered film. Active area is the surviving area plus the area of all newly installed film. After Mercury depletion, gross installed area stays fixed and active area continues to decline during the selected operating period.
