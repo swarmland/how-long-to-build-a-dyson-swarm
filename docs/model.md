@@ -208,3 +208,11 @@ The beamed-power input is average power already received, in petawatts (1 PW = 1
 Demand is the existing mining and delivery estimate for the selected year. Shortfall is **max(0, demand − available)** in joules. The supported share is **min(1, available / demand)**, defined to be one at zero demand and unavailable when either energy intensity is unset. The comparison uses the start-of-year disk as an upper bound and does not model conversion efficiency, how power is transmitted or a new mining trajectory.
 
 The yearly mass and energy panel stores received beamed power in share links and optional version 1 snapshot state. The default is zero, including for existing inputs.
+
+## Swarm power received at Mercury
+
+The model starts each annual interval with the preceding sample’s installed collector area. The existing shell-count and shading diagnostic determines intercepted direct sunlight P, already bounded by the Sun’s nominal luminosity.
+
+A fraction f allocates part of P to send power to Mercury, and an aggregate end-to-end efficiency η determines the received share. The power delivered is **P × f × η**. Unallocated power is P × (1−f). Transfer and conversion losses are P × f × (1−η). These three terms partition P. The [NASA OTPS space-based solar power study](https://ntrs.nasa.gov/citations/20230018600) treats collection, conversion, transmission and delivery as separate stages. The two percentages here are illustrative inputs, with a default zero allocation and a lossless efficiency bound.
+
+The received swarm power is added to the annual Mercury budget alongside the local sunlight ceiling and independent, externally supplied power. This is a scalar energy accounting model. It leaves the launch and construction timeline independent and does not specify a transmission or reception system.
