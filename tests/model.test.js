@@ -1,3 +1,5 @@
+import { photovoltaicThermal, photovoltaicThermalDefaults } from '../site/photovoltaic-thermal.js';
+
 import { hohmannTransfer, nominalSolarMassParameter, hohmannEquationSource } from '../site/hohmann-transfer.js';
 import { nominalSolarLuminosity, orbitalEnvironment, solarLuminositySource } from '../site/model.js';
 import { defaultUsableOrePercent, oreRefiningTimeline, usableOreSource } from '../site/ore-refining.js';
@@ -742,4 +744,25 @@ test('ideal Hohmann transfer agrees with independent inward and outward orbital 
   }
   assert.throws(() => hohmannTransfer(200001), RangeError);
   assert.throws(() => hohmannTransfer(NaN), RangeError);
+});
+
+test('collector thermal balance matches independent radius and PV temperature fixtures', () => {
+  const mercury = photovoltaicThermal();
+  const doubled = photovoltaicThermal(115818);
+  assert.ok(Math.abs(mercury.equilibriumTemperatureK - 506.7885906988) < 1e-9);
+  assert.ok(Math.abs(mercury.powerMultiplier - 0.1654456372) < 1e-10);
+  assert.ok(Math.abs(doubled.equilibriumTemperatureK - 358.3536491111) < 1e-9);
+  assert.ok(Math.abs(doubled.powerMultiplier - 0.7591854036) < 1e-10);
+  assert.equal(doubled.absorbedHeatFlux, mercury.absorbedHeatFlux / 4);
+  const { radiatingFaces, emissivity, stefanBoltzmann } = photovoltaicThermalDefaults;
+  assert.ok(Math.abs(radiatingFaces * emissivity * stefanBoltzmann *
+    mercury.equilibriumTemperatureK ** 4 - mercury.absorbedHeatFlux) < 1e-8);
+
+  const disabled = photovoltaicThermal(57909, 0);
+  assert.equal(disabled.powerMultiplier, 1);
+  assert.equal(disabled.equilibriumTemperatureK, mercury.equilibriumTemperatureK);
+  assert.equal(photovoltaicThermal(30000).powerMultiplier, 0);
+  assert.ok(photovoltaicThermal(200000).powerMultiplier > 1);
+  assert.throws(() => photovoltaicThermal(57909, NaN), RangeError);
+  assert.throws(() => photovoltaicThermal(200001), RangeError);
 });
