@@ -218,3 +218,11 @@ A fraction f allocates part of P to send power to Mercury, and an aggregate end-
 The received swarm power is added to the annual Mercury budget alongside the local sunlight ceiling and independent, externally supplied power. This is a scalar energy accounting model. It leaves the launch and construction timeline independent and does not specify a transmission or reception system.
 
 In the offline year panel, the two percentages persist in share links and optional version 1 snapshot state. Missing fields restore zero allocation and the 100% efficiency bound.
+
+## Ideal surface launch assistance
+
+The selected year’s planned delivered film defines a dry-equivalent shipment. Its mass at the handoff to the modeled heliocentric trajectory is the dry-equivalent film plus its previously modeled heliocentric propellant. The local ascent comparison uses the preceding sample’s Mercury escape speed vₑₛ꜀. Surface assistance and the downstream heliocentric maneuvers are separate ideal stages.
+
+For a shipment share f moved by a mass driver, the ideal lower bound on electrical work is **f × m_handoff × vₑₛ꜀²/2**, from the [kinetic-energy relation](https://openstax.org/books/university-physics-volume-1/pages/7-2-kinetic-energy). Average power divides work by the modeled year. This is an energy accounting limit before losses. It does not specify the launch system.
+
+The unassisted share uses the [NASA Glenn ideal rocket equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ideal-rocket-equation/) with the selected specific impulse, giving **(1−f) × m_handoff × expm1(vₑₛ꜀/(g₀ Isp))** kg of local propellant. Compare it with the all-rocket local case to determine propellant saved. The separate heliocentric requirement stays the same for both paths. The calculation leaves the material trajectory and separately specified process demand independent.
