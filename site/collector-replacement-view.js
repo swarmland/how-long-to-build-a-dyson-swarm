@@ -1,6 +1,8 @@
 import {
   collectorLossSource, collectorRecoveryRange, collectorRecoverySource, defaultCollectorLossPercent, replacementTimeline
 } from './collector-replacement.js';
+import { collectorEnergyRange, collectorEnergySource, collectorRecyclingEnergy } from './collector-recycling-energy.js';
+import { joulesPerKilowattHour } from './refining-energy.js';
 import { maxOperatingYears } from './energy-return.js';
 import { renderSankey, showQuantities } from './sankey.js';
 
@@ -9,11 +11,16 @@ function drawFilm(group, quantities, root, first, second) {
   showQuantities(group, quantities, 'kg');
 }
 
-export function collectorReplacementPanel(panel, getSettings, downloadFile) {
+export function collectorReplacementPanel(panel, getSettings, downloadFile, getSwarmAllocation) {
   const rate = panel.querySelector('#collector-loss');
   const rateValue = panel.querySelector('#collector-loss-value');
   const recovery = panel.querySelector('#collector-film-recovery');
   const recoveryValue = panel.querySelector('#collector-film-recovery-value');
+  const intensity = panel.querySelector('#collector-recycling-intensity');
+  const intensityValue = panel.querySelector('#collector-recycling-intensity-value');
+  const energyGroup = panel.querySelector('#collector-orbital-energy');
+  const energyStatus = panel.querySelector('#collector-orbital-energy-status');
+  const energyDiagram = energyGroup.querySelector('svg');
   const horizon = panel.querySelector('#replacement-operating-years');
   const inspect = panel.querySelector('#replacement-inspect-year');
   const status = panel.querySelector('#replacement-status');
@@ -27,11 +34,37 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile) {
   panel.querySelector('#collector-film-recovery-source').href = collectorRecoverySource;
   rate.value = defaultCollectorLossPercent;
   Object.assign(recovery, collectorRecoveryRange);
+  Object.assign(intensity, collectorEnergyRange);
+  panel.querySelector('#collector-recycling-energy-source').href = collectorEnergySource;
   horizon.max = maxOperatingYears;
 
   let timeline;
   let fingerprint;
+  let powerFingerprint;
+  let powerSettings;
+  let scenarioRadius;
   let selectedYear;
+
+  function showEnergy(row) {
+    const budget = collectorRecyclingEnergy(row, scenarioRadius, powerSettings);
+    const energies = { intercepted: budget.interceptedJ, mercury: budget.mercuryJ, draw: budget.drawJ, remaining: budget.remainingJ };
+    renderSankey(energyDiagram, energies, [['intercepted'], ['mercury', 'draw', 'remaining']],
+      [['intercepted', 'mercury'], ['intercepted', 'draw'], ['intercepted', 'remaining']]);
+    showQuantities(energyGroup, energies, 'J');
+    energyStatus.textContent = budget.shortfallJ > 0 ? 'Local swarm energy falls short of recycling demand.' :
+      budget.demandJ === 0 ? 'No recycling energy is required in this interval.' :
+        'Local swarm energy meets recycling demand in this interval.';
+    values.orbitalIntensity.textContent = budget.intensityKWhPerKg + ' kWh/kg × ' + joulesPerKilowattHour +
+      ' J/kWh = ' + budget.intensityJPerKg + ' J/kg';
+    values.orbitalSupply.textContent = budget.interceptedWatts + ' W across ' + budget.shellCount +
+      ' shell(s) at opening area ' + row.previousArea + ' m² × ' + budget.intervalSeconds + ' s = ' + budget.interceptedJ + ' J';
+    values.orbitalMercury.textContent = budget.interceptedJ + ' J × ' + budget.allocationPercent + '% = ' + budget.mercuryJ + ' J';
+    values.orbitalLocal.textContent = budget.interceptedJ + ' J − ' + budget.mercuryJ + ' J = ' + budget.localJ + ' J';
+    values.orbitalDemand.textContent = row.recoveredKg + ' kg × ' + budget.intensityJPerKg + ' J/kg = ' + budget.demandJ + ' J';
+    values.orbitalDraw.textContent = 'min(' + budget.localJ + ' J, ' + budget.demandJ + ' J) = ' + budget.drawJ + ' J';
+    values.orbitalRemaining.textContent = budget.localJ + ' J − ' + budget.drawJ + ' J = ' + budget.remainingJ + ' J';
+    values.orbitalShortfall.textContent = budget.demandJ + ' J − ' + budget.drawJ + ' J = ' + budget.shortfallJ + ' J';
+  }
 
   function showYear() {
     const { filmMassPerArea, areaTarget, recoveryPercent } = timeline;
@@ -53,6 +86,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile) {
       'retired', 'recovered', 'residue');
     drawFilm(virginFilm, { delivered: row.deliveredKg, replacement: row.replacementKg, expansion: row.expansionKg },
       'delivered', 'replacement', 'expansion');
+    showEnergy(row);
   }
 
   function render() {
@@ -64,8 +98,18 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile) {
       lossPercent: rate.valueAsNumber, operatingYears: horizon.valueAsNumber, recoveryPercent: recovery.valueAsNumber
     };
     const settings = getSettings();
+    powerSettings = { ...getSwarmAllocation(), intensityKWhPerKg: intensity.valueAsNumber };
+    scenarioRadius = settings.radius;
+    intensityValue.textContent = intensity.value + ' kWh/kg recovered';
+    intensity.setAttribute('aria-valuetext', intensity.value + ' kilowatt-hours per recovered kilogram');
+    const nextPower = JSON.stringify(powerSettings);
     const next = JSON.stringify([settings, options]);
-    if (next === fingerprint) return;
+    if (next === fingerprint) {
+      if (timeline && nextPower !== powerFingerprint) showEnergy(timeline.years[selectedYear]);
+      powerFingerprint = nextPower;
+      return;
+    }
+    powerFingerprint = nextPower;
     fingerprint = next;
     try {
       timeline = replacementTimeline(settings, options);
@@ -94,6 +138,8 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile) {
       '',
       'Annual collector loss ' + rate.value + '%',
       'In-orbit collector film recovery ' + timeline.recoveryPercent + '%',
+      'Orbital recycling energy intensity ' + powerSettings.intensityKWhPerKg + ' kWh/kg recovered',
+      'Swarm geometry ' + powerSettings.shellCount + ' shell(s), Mercury allocation ' + powerSettings.allocationPercent + '%',
       '',
       values.coverage.textContent,
       '',
@@ -101,12 +147,13 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile) {
       '',
       '- [NASA P6 degradation measurements](' + collectorLossSource + ')',
       '- [JRC photovoltaic recycling study](' + collectorRecoverySource + ')',
+      '- [FRELP recycling electricity inventory](' + collectorEnergySource + ')',
       ''
     ];
     downloadFile('collector-replacement-year-' + selectedYear + '.md', 'text/markdown;charset=utf-8', report.join('\n'));
   });
 
-  for (const control of [horizon, rate, recovery]) control.addEventListener('input', render);
+  for (const control of [horizon, rate, recovery, intensity]) control.addEventListener('input', render);
   inspect.addEventListener('input', () => {
     if (!timeline || !inspect.validity.valid) return;
     selectedYear = inspect.valueAsNumber;

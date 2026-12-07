@@ -97,6 +97,52 @@ export async function checkCollectorReplacement(page, address) {
   for (const key of ['recovered', 'residue', 'replacement', 'unfunded', 'expansion', 'active']) {
     assert.ok(report.includes(await read(key)));
   }
+  const intensity = panel.getByRole('slider', { name: 'Orbital recycling energy intensity' });
+  const energyGroup = panel.locator('#collector-orbital-energy');
+  const energyGraph = energyGroup.getByRole('img');
+  const energyStatus = energyGroup.locator('#collector-orbital-energy-status');
+  assert.equal(await intensity.inputValue(), '0.125');
+  assert.match(await panel.getByRole('link', { name: 'FRELP recycling electricity inventory' }).getAttribute('href'), /Latunussa/);
+  close(await value('orbitalDemand'), await value('recovered') * 450000);
+  assert.equal(await value('orbitalShortfall'), 0);
+  await intensity.press('Home');
+  assert.equal(await value('orbitalDemand'), 0);
+  assert.equal(await value('orbitalDraw'), 0);
+  assert.equal(await energyGraph.locator('path[data-flow="draw"]').count(), 0);
+  await intensity.fill('0.25');
+  close(await value('orbitalDemand'), await value('recovered') * 900000);
+
+  const process = page.locator('#process-flows');
+  await process.locator(':scope > summary').click();
+  const mercury = process.getByRole('slider', { name: 'Share of swarm power sent' });
+  const shells = process.locator('#shell-count');
+  await inspect.fill('350');
+  const priorSupply = await value('orbitalSupply');
+  await shells.fill('2');
+  assert.ok(await value('orbitalSupply') < priorSupply);
+  const demand = await value('orbitalDemand');
+  await mercury.fill('100');
+  assert.equal(await value('orbitalDemand'), demand);
+  assert.equal(await value('orbitalDraw'), 0);
+  assert.equal(await value('orbitalShortfall'), demand);
+  assert.match(await energyStatus.textContent(), /falls short/);
+  assert.equal(await energyGraph.locator('path').count(), 1);
+  await mercury.fill('50');
+  assert.equal(await value('orbitalShortfall'), 0);
+  close(await diagramMass(energyGroup, 'intercepted'), await diagramMass(energyGroup, 'mercury') +
+    await diagramMass(energyGroup, 'draw') + await diagramMass(energyGroup, 'remaining'));
+  assert.equal(await energyGraph.locator('path').count(), 3);
+  assert.equal(await inspect.inputValue(), '350');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const orbitalEvent = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Download collector replacement audit' }).click();
+  const orbitalReport = await readFile(await (await orbitalEvent).path(), 'utf8');
+  assert.match(orbitalReport, /Orbital recycling energy intensity 0.25 kWh\/kg recovered/);
+  assert.match(orbitalReport, /Mercury allocation 50%/);
+  assert.match(orbitalReport, /FRELP recycling electricity inventory/);
+  for (const key of ['orbitalIntensity', 'orbitalSupply', 'orbitalMercury', 'orbitalDemand', 'orbitalDraw', 'orbitalShortfall']) {
+    assert.ok(orbitalReport.includes(await read(key)));
+  }
   await page.locator('#efficiency').fill('0');
   assert.equal(await value('active'), 0);
   assert.match(await status.textContent(), /stays below the target/);
