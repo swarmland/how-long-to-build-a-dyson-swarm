@@ -2,7 +2,7 @@ import { assumptionDefaults, auditAtYear, defaults, simulate } from './model.js'
 import { idealPropellant, specificImpulseRange } from './ideal-propellant.js';
 import { maxOperatingYears, modeledYearSeconds } from './energy-return.js';
 import { shellCountRange, shellShading } from './shell-shading.js';
-import { jetEnergyJ, thrusterEfficiency, thrusterMassRange } from './stationkeeping-energy.js';
+import { jetEnergyJ, thrusterEfficiencyFraction, thrusterEfficiencyRange, thrusterMassRange } from './stationkeeping-energy.js';
 import { swarmTransferDefaults } from './swarm-power-transfer.js';
 
 export const defaultCollectorLossPercent = 0.5;
@@ -23,7 +23,8 @@ export const stationkeepingRange = Object.freeze({ min: 0, max: 1000, value: 1 }
 export function replacementTimeline(settings = {}, {
   lossPercent = defaultCollectorLossPercent, operatingYears = 0, recoveryPercent = 0, plantCapitalKg = 0,
   transmitterSpecificMass = 0, busPercent = 0, allocationPercent = swarmTransferDefaults.allocationPercent,
-  shellCount = shellCountRange.value, stationkeepingDeltaV = 0, stationkeepingIsp = specificImpulseRange.value, thrusterSpecificMass = 0
+  shellCount = shellCountRange.value, stationkeepingDeltaV = 0, stationkeepingIsp = specificImpulseRange.value, thrusterSpecificMass = 0,
+  thrusterEfficiencyPercent = thrusterEfficiencyRange.value
 } = {}) {
   if (!Number.isFinite(lossPercent) || lossPercent < 0 || lossPercent > 100) {
     throw new RangeError('Collector loss must be between 0% and 100%.');
@@ -60,6 +61,7 @@ export function replacementTimeline(settings = {}, {
       thrusterSpecificMass > thrusterMassRange.max) {
     throw new RangeError('Unsupported thruster specific mass.');
   }
+  const terminalEfficiency = thrusterEfficiencyFraction(thrusterEfficiencyPercent);
   const { exhaustSpeed, propellantDryRatio } = idealPropellant(stationkeepingDeltaV, stationkeepingIsp, 1);
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model: { filmMassPerArea } } = auditAtYear(scenario, 0);
@@ -109,7 +111,7 @@ export function replacementTimeline(settings = {}, {
     const stationkeepingDrawKg = Math.min(afterTransmitterKg, stationkeepingDemandKg);
     const stationkeepingShortfallKg = stationkeepingDemandKg - stationkeepingDrawKg;
     const afterPropellantKg = afterTransmitterKg - stationkeepingDrawKg;
-    const thrusterKW = jetEnergyJ(stationkeepingDrawKg, exhaustSpeed) / thrusterEfficiency / modeledYearSeconds / 1000;
+    const thrusterKW = jetEnergyJ(stationkeepingDrawKg, exhaustSpeed) / terminalEfficiency / modeledYearSeconds / 1000;
     const thrusterTargetKg = thrusterKW * thrusterSpecificMass;
     const newThrusterKg = Math.min(afterPropellantKg, Math.max(0, thrusterTargetKg - openingThrusterKg));
     const installedThrusterKg = openingThrusterKg + newThrusterKg;
@@ -145,5 +147,5 @@ export function replacementTimeline(settings = {}, {
     });
   }
   return { years, depletionYear, completionYear, areaTarget, filmMassPerArea, lossFraction, recoveryPercent, plantCapitalKg, transmitterSpecificMass, busPercent, allocationPercent, shellCount,
-    stationkeepingDeltaV, stationkeepingIsp, thrusterSpecificMass, stationkeepingExhaustSpeed: exhaustSpeed, stationkeepingPropellantRatio: propellantDryRatio };
+    stationkeepingDeltaV, stationkeepingIsp, thrusterSpecificMass, terminalEfficiency, stationkeepingExhaustSpeed: exhaustSpeed, stationkeepingPropellantRatio: propellantDryRatio };
 }
