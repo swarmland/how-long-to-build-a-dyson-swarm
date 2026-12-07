@@ -1,6 +1,10 @@
 # how-long-to-build-a-dyson-swarm
 How long to build a Dyson swarm?: An open browser simulator for dismantling Mercury into a Dyson swarm, with every assumption a slider.
 
+## Download the simulator
+
+[Download the verified release ZIP](https://raw.githubusercontent.com/swarmland/how-long-to-build-a-dyson-swarm/c2d7e4a03e7617ab1d19a2fc99e76bbf98e2bee8/preview/mercury-swarm.zip), extract it, and open `offline.html` in your browser. The archive includes the model notes, the MIT license, and the payload checksums. It was built and tested from [source revision e664f6d](https://github.com/swarmland/how-long-to-build-a-dyson-swarm/commit/e664f6d0957ca7a08cdaccdc7d166e0a3f41801d).
+
 ## Run locally
 
 Use Node 20 or newer. Run `npm ci`, `npm run build` and `python3 -m http.server 8000 --directory dist`. Open http://localhost:8000. The built site uses only local files. After adjusting the sliders, copy the address to share the scenario. For example, `/?doubling=20&efficiency=30&thickness=200` selects a 20-year doubling time, 30% delivery and 200 μm film. Missing or invalid settings use their respective defaults.
