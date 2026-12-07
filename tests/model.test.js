@@ -1,3 +1,4 @@
+import { shellShading } from '../site/shell-shading.js';
 import { circularReleaseBeta, criticalArealMass, radiationPressure } from '../site/radiation-pressure.js';
 import { collectorFilmMassPerArea } from '../site/model.js';
 import { photovoltaicThermal, photovoltaicThermalDefaults } from '../site/photovoltaic-thermal.js';
@@ -803,4 +804,50 @@ test('solar pressure beta scales with areal mass and classifies a circular-speed
   for (const invalid of [0, -1, undefined, NaN, Infinity]) {
     assert.throws(() => radiationPressure(radius, invalid), RangeError);
   }
+});
+
+test('independent opaque shells intercept direct sunlight without exceeding the solar budget', () => {
+  const radius = 57909;
+  const { areaTarget } = orbitalEnvironment(radius);
+  const luminosity = 3.828e26;
+  assert.deepEqual(shellShading(radius, 0, 4), {
+    coverPerShell: 0, interceptedFraction: 0, interceptedWatts: 0, transmittedWatts: luminosity,
+    unshadedWatts: 0, shadingMultiplier: 1
+  });
+  const partial = shellShading(radius, areaTarget / 2);
+  assert.equal(partial.coverPerShell, 0.5);
+  assert.equal(partial.interceptedFraction, 0.5);
+  assert.equal(partial.shadingMultiplier, 1);
+
+  const double = shellShading(radius, areaTarget, 2);
+  assert.equal(double.coverPerShell, 0.5);
+  assert.equal(double.interceptedFraction, 0.75);
+  assert.equal(double.shadingMultiplier, 0.75);
+  assert.equal(double.interceptedWatts, luminosity * 0.75);
+  assert.equal(double.transmittedWatts, luminosity * 0.25);
+  assert.equal(shellShading(radius, areaTarget, 4).interceptedFraction, 175 / 256);
+
+  const saturated = shellShading(radius, areaTarget * 2, 1);
+  assert.equal(saturated.coverPerShell, 1);
+  assert.equal(saturated.interceptedWatts, luminosity);
+  assert.equal(saturated.transmittedWatts, 0);
+  assert.equal(saturated.shadingMultiplier, 0.5);
+  assert.ok(Math.abs(saturated.unshadedWatts - 2 * luminosity) <= 2 * luminosity * 1e-15);
+
+  const tiny = shellShading(radius, areaTarget * 1e-20, 64);
+  assert.ok(Math.abs(tiny.interceptedFraction / 1e-20 - 1) < 1e-15);
+  for (const shellCount of [1, 2, 4, 16, 64]) {
+    for (const coverage of [0, 1e-20, 0.01, 1, 5, 100]) {
+      const outcome = shellShading(radius, areaTarget * coverage, shellCount);
+      assert.ok(outcome.interceptedWatts <= luminosity);
+      assert.ok(outcome.interceptedWatts <= outcome.unshadedWatts + luminosity * 1e-15);
+      assert.ok(Math.abs((outcome.interceptedWatts + outcome.transmittedWatts) / luminosity - 1) < 1e-15);
+      assert.ok(outcome.shadingMultiplier >= 0 && outcome.shadingMultiplier <= 1);
+    }
+  }
+  assert.throws(() => shellShading(radius, -1), RangeError);
+  assert.throws(() => shellShading(radius, NaN), RangeError);
+  assert.throws(() => shellShading(radius, areaTarget, 0), RangeError);
+  assert.throws(() => shellShading(radius, areaTarget, 2.5), RangeError);
+  assert.throws(() => shellShading(radius, areaTarget, 65), RangeError);
 });
