@@ -27,128 +27,14 @@
 #preset-controls select,#secondary-preset-controls select {display:block;width:100%;margin-top:.2rem;padding:.35rem;color:inherit;background:#14222b;border:1px solid #81919b;font:inherit}
 .preset-source {font-size:.85rem;margin:.25rem 0;color:#dce9e9}
 
-#sensitivity-method').textContent =
-  'Scenario A · Each input changes by ±' + sensitivityPercent +
-  '%, rounded to at least one whole step and clipped to the slider limits.';
-
-function signedYears(years) {
-  if (years === 0) return '0';
-  return (years < 0 ? '−' : '+') + Math.abs(years);
-}
-
-function renderSensitivity() {
-  const { baselineYear, rows } = sweepCompletion(settings);
-  const relative = baselineYear !== null;
-  const yearValue = point => relative ? point.delta : point.completionYear;
-  const limit = Math.max(0, ...rows.flatMap(({ low, high }) =>
-    [low, high].map(point => Math.abs(yearValue(point) ?? 0))));
-  const axis = document.querySelector('#sensitivity-axis');
-  if (relative) {
-    axis.textContent = 'Change from year ' + baselineYear + ' · −' + limit + ' to +' + limit + ' years';
-  } else {
-    axis.textContent = limit ? 'Current scenario unreachable · Completion years 0 to ' + limit :
-      'Current scenario and all tested endpoints are unreachable.';
-  }
-  sensitivityRows.classList.toggle('relative-years', relative);
-
-  const entries = rows.map(({ key, low, high }) => {
-    const [, title, unit] = controlFields.find(([field]) => field === key);
-    const item = document.createElement('li');
-    item.dataset.setting = key;
-    const heading = document.createElement('h3');
-    heading.textContent = title;
-    item.append(heading);
-    for (const [name, point] of [['Low', low], ['High', high]]) {
-      const endpoint = document.createElement('div');
-      endpoint.className = 'sensitivity-endpoint';
-      const label = document.createElement('span');
-      label.textContent = name + ' ' + point.value.toLocaleString('en-US') + ' ' + unit;
-      const result = document.createElement('span');
-      const year = yearValue(point);
-      result.textContent = year === null ? 'Unreachable' :
-        relative ? signedYears(year) + (Math.abs(year) === 1 ? ' year' : ' years') : 'Year ' + year;
-      const track = document.createElement('span');
-      track.className = 'sensitivity-track';
-      track.setAttribute('aria-hidden', 'true');
-      if (year !== null) {
-        const bar = document.createElement('span');
-        bar.className = 'sensitivity-bar';
-        const width = Math.abs(year) / (limit || 1) * (relative ? 50 : 100);
-        bar.style.width = width + '%';
-        bar.style.left = (relative ? 50 - (year < 0 ? width : 0) : 0) + '%';
-        track.append(bar);
-      }
-      endpoint.append(label, track, result);
-      item.append(endpoint);
-    }
-    return item;
-  });
-  sensitivityRows.replaceChildren(...entries);
-}
-sensitivity.addEventListener('toggle', () => {
-  if (sensitivity.open) renderSensitivity();
-});
-
-const annualResults = document.querySelector('#annual-results');
-const tableBody = annualResults.querySelector('tbody');
-function renderAnnualTable() {
-  tableBody.innerHTML = current.years.map(r =>
-    '<tr><td>' + [r.year, ...rowValues(r)].join('</td><td>') + '</td></tr>').join('');
-}
-annualResults.addEventListener('toggle', () => {
-  if (annualResults.open) renderAnnualTable();
-  else tableBody.replaceChildren();
-});
-
-function render() {
-  current = simulate(settings);
-  reference = simulate(secondarySettings);
-  const last = current.years.at(-1);
-  document.querySelector('#result').textContent = current.completionYear === null ? 'Unreachable' : current.completionYear + ' years';
-  let comparison = 'Default reaches the target in ' + reference.completionYear + ' years.';
-  if (current.completionYear !== null) {
-    const delta = current.completionYear - reference.completionYear;
-    comparison = delta === 0 ? 'Same completion year as the default.' :
-      Math.abs(delta) + ' years ' + (delta < 0 ? 'earlier' : 'later') + ' than the default (' + reference.completionYear + ' years).';
-  }
-  pair.hidden = !comparing;
-  comparisonDownload.hidden = !comparing;
-  document.querySelector('#primary-heading').textContent = comparing ? 'Scenario A assumptions' : 'Build assumptions';
-  document.querySelector('#year-values').hidden = comparing;
-  document.querySelector('#comparison').hidden = comparing;
-  document.querySelector('#current-legend').textContent = comparing ? 'Scenario A' : 'Current scenario';
-  document.querySelector('#reference-legend').textContent = comparing ? 'Scenario B' : 'Default scenario';
-  if (comparing) {
-    for (const [id, series] of [['scenario-a-result', current], ['scenario-b-result', reference]]) {
-      const completion = series.completionYear === null ? 'Target unreachable' : 'Target reached in year ' + series.completionYear;
-      document.querySelector('#' + id).textContent = completion + ' · Depleted in year ' + series.years.at(-1).year;
-    }
-  }
-  document.querySelector('#comparison').textContent = comparison;
-  let coverage = targetPercent.format(last.area / current.areaTarget);
-  if (coverage === '100%' && last.area !== current.areaTarget) {
-    coverage = last.area < current.areaTarget ? 'just under 100%' : 'just over 100%';
-  }
-  const material = settings.usableMass === 100 ? 'Mercury' : 'Available Mercury material';
-  document.querySelector('#summary').textContent = material + ' is exhausted in year ' + last.year + ', yielding ' + coverage + ' of the target.';
-  if (current.completionYear === null) {
-    const explanation = settings.efficiency === 0
-      ? 'At 0% launch efficiency, no collector material reaches orbit.'
-      : current.maxThicknessMicrons < 1
-        ? 'The available mass cannot supply even the minimum 1 μm film.'
-        : 'At this launch efficiency, the available mass can cover the target with film up to ' +
-          current.maxThicknessMicrons + ' μm thick.';
-    document.querySelector('#summary').textContent += ' ' + explanation;
-  }
-  inspectOutcome.textContent = current.completionYear === null ? 'Inspect depletion year' : 'Inspect first year at target';
-  const inspectionEnd = comparing ? Math.max(last.year, reference.years.at(-1).year) : last.year;
-  inspector.max = inspectionEnd;
-  inspectedYear = Math.min(inspectedYear, inspectionEnd);
-  inspector.value = inspectedYear;
-  updateInspection();
-  if (annualResults.open) renderAnnualTable();
-  if (sensitivity.open) renderSensitivity();
-  chart();
-}
-new ResizeObserver(chart).observe(canvas);
-render();
+#sensitivity-method,#sensitivity-axis {font-size:.875rem;color:#dce9e9}
+#sensitivity-rows {padding:0;list-style:none}
+#sensitivity-rows li {padding:.65rem 0;border-top:1px solid #485761}
+#sensitivity-rows h3 {margin:0 0 .3rem}
+.sensitivity-endpoint {display:grid;grid-template-columns:minmax(0, 12rem) minmax(2rem,1fr) minmax(4.5rem,6rem);gap:.5rem;align-items:center;font-size:.8rem;font-variant-numeric:tabular-nums}
+.sensitivity-endpoint + .sensitivity-endpoint {margin-top:.3rem}
+.sensitivity-track {display:block;position:relative;height:.55rem;background:#21343e}
+.relative-years .sensitivity-track::after {content:"";position:absolute;inset-block:0;left:50%;border-left:1px solid #a6b3b8}
+.sensitivity-bar {position:absolute;inset-block:0;background:#98e4d0}
+.sensitivity-endpoint + .sensitivity-endpoint .sensitivity-bar {background:#fbcd8d}
+@media(max-width:520px){.sensitivity-endpoint{grid-template-columns:minmax(0,1fr) minmax(2rem,1fr) 4.75rem;gap:.35rem}}
