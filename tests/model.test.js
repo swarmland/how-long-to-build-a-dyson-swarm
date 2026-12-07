@@ -1,4 +1,4 @@
-import { electricStationkeepingIsp, stationkeepingEnergy, stationkeepingSystemEfficiency } from '../site/stationkeeping-energy.js';
+import { electricStationkeepingIsp, stationkeepingEnergy, stationkeepingSystemEfficiency, thrusterMassRange } from '../site/stationkeeping-energy.js';
 import { radiatorCapitalRange, radiatorCapitalTimeline } from '../site/radiator-capital.js';
 import { rectennaCapitalRange, rectennaCapitalTimeline } from '../site/rectenna-capital.js';
 import { collectorEnergyRange, collectorRecyclingEnergy } from '../site/collector-recycling-energy.js';
@@ -1771,7 +1771,7 @@ test('collector support consumes only the expansion package and contributes no c
 
   const capped = simulate({ ...defaults, ...settings });
   for (const timeline of [zero, partial, full]) {
-    const running = { delivered: 0, replacement: 0, plant: 0, transmitter: 0, stationkeeping: 0, support: 0, expansion: 0 };
+    const running = { delivered: 0, replacement: 0, plant: 0, transmitter: 0, stationkeeping: 0, thruster: 0, support: 0, expansion: 0 };
     for (const row of timeline.years) {
       const { deliveredKg, replacementKg, newPlantKg, newTransmitterKg, supportKg, expansionKg } = row;
       near(replacementKg + newPlantKg + newTransmitterKg + supportKg + expansionKg, deliveredKg);
@@ -1887,4 +1887,53 @@ test('electric stationkeeping draws only the swarm energy left after recycling',
   assert.ok(cases[1].energy > cases[0].energy);
   assert.throws(() => stationkeepingEnergy(row, { remainingJ: -1, intervalSeconds: 8 }, 100), RangeError);
   assert.throws(() => stationkeepingEnergy(row, { remainingJ: 1, intervalSeconds: 8 }, 99), RangeError);
+});
+
+test('thruster capital uses terminal-power demand, carries stock and conserves orbital material', () => {
+  const settings = { usableMass: 50 };
+  const options = { lossPercent: 0, busPercent: 25, operatingYears: 2, stationkeepingDeltaV: 1, stationkeepingIsp: 4190 };
+  const zero = replacementTimeline(settings, options);
+  assert.deepEqual(replacementTimeline(settings, { ...options, thrusterSpecificMass: 0 }), zero);
+  assert.equal(thrusterMassRange.value, 1.86);
+  const noStationkeeping = { ...options, stationkeepingDeltaV: 0 };
+  assert.deepEqual(replacementTimeline(settings, { ...noStationkeeping, thrusterSpecificMass: 1.86 }).years,
+    replacementTimeline(settings, noStationkeeping).years);
+  const funded = replacementTimeline(settings, { ...options, thrusterSpecificMass: 1.86 });
+  const constrained = replacementTimeline(settings, { ...options, stationkeepingDeltaV: 250, thrusterSpecificMass: 10000 });
+  const near = (actual, expected) => {
+    assert.ok(Math.abs(actual - expected) <= Math.max(1, Math.abs(expected)) * 1e-12, `${actual} vs ${expected}`);
+  };
+  for (const timeline of [funded, constrained]) {
+    assert.equal(timeline.years[0].thruster.targetKg, 0);
+    assert.equal(timeline.years[1].thruster.reservedKg, 0);
+    for (const row of timeline.years) {
+      const { deliveredKg, replacementKg, newPlantKg, newTransmitterKg, stationkeepingDrawKg,
+        supportKg, expansionKg, thruster, cumulative } = row;
+      near(thruster.terminalKW, 0.5 * stationkeepingDrawKg * (9.80665 * 4190) ** 2 / (0.71 * 31536000 * 1000));
+      near(thruster.targetKg, thruster.terminalKW * timeline.thrusterSpecificMass);
+      assert.equal(thruster.openingKg, timeline.years[row.year - 1]?.thruster.installedKg ?? 0);
+      assert.equal(thruster.installedKg, thruster.openingKg + thruster.reservedKg);
+      assert.equal(cumulative.thruster, thruster.installedKg);
+      near(deliveredKg, replacementKg + newPlantKg + newTransmitterKg + stationkeepingDrawKg + thruster.reservedKg + supportKg + expansionKg);
+      near(cumulative.delivered, cumulative.replacement + cumulative.plant + cumulative.transmitter +
+        cumulative.stationkeeping + cumulative.thruster + cumulative.support + cumulative.expansion);
+      near(row.openingDryKg, row.previousArea * timeline.filmMassPerArea + thruster.openingKg +
+        (timeline.years[row.year - 1]?.cumulative.support ?? 0));
+      assert.equal(deliveredKg, zero.years[row.year].deliveredKg);
+    }
+    near(timeline.years.at(-1).cumulative.delivered, 0.6 * 0.5 * mercuryMass);
+    assert.equal(timeline.years.at(-1).thruster.reservedKg, 0);
+    assert.ok(timeline.years.at(-1).thruster.installedKg > 0);
+  }
+  const financed = funded.years[2];
+  assert.ok(financed.thruster.reservedKg > 0);
+  assert.equal(financed.thruster.reservedKg, financed.thruster.targetKg);
+  assert.equal(financed.thruster.unfundedKg, 0);
+  const binding = constrained.years[2];
+  assert.ok(binding.thruster.unfundedKg > 0);
+  near(binding.thruster.reservedKg, binding.deliveredKg - binding.stationkeepingDrawKg);
+  assert.equal(binding.expansionKg, 0);
+  for (const thrusterSpecificMass of [-1, 10001, '1.86', Infinity, NaN]) {
+    assert.throws(() => replacementTimeline(settings, { thrusterSpecificMass }), RangeError);
+  }
 });
