@@ -1,4 +1,5 @@
 import { simulate, defaults, assumptionDefaults, scenarioRanges } from './model.js';
+import { sensitivityPercent, sweepCompletion } from './sensitivity.js';
 
 const scenarioDefaults = { ...defaults, ...assumptionDefaults };
 const settings = { ...scenarioDefaults };
@@ -309,6 +310,70 @@ function chart() {
   if (comparing) drawMarker(reference, '#fbcd8d', 6);
   drawMarker(current, '#ffffff', 4);
 }
+const sensitivity = document.querySelector('#sensitivity');
+const sensitivityRows = document.querySelector('#sensitivity-rows');
+document.querySelector('#sensitivity-method').textContent =
+  'Scenario A · Each input changes by ±' + sensitivityPercent +
+  '%, rounded to at least one whole step and clipped to the slider limits.';
+
+function signedYears(years) {
+  if (years === 0) return '0';
+  return (years < 0 ? '−' : '+') + Math.abs(years);
+}
+
+function renderSensitivity() {
+  const { baselineYear, rows } = sweepCompletion(settings);
+  const relative = baselineYear !== null;
+  const yearValue = point => relative ? point.delta : point.completionYear;
+  const limit = Math.max(0, ...rows.flatMap(({ low, high }) =>
+    [low, high].map(point => Math.abs(yearValue(point) ?? 0))));
+  const axis = document.querySelector('#sensitivity-axis');
+  if (relative) {
+    axis.textContent = 'Change from year ' + baselineYear + ' · −' + limit + ' to +' + limit + ' years';
+  } else {
+    axis.textContent = limit ? 'Current scenario unreachable · Completion years 0 to ' + limit :
+      'Current scenario and all tested endpoints are unreachable.';
+  }
+  sensitivityRows.classList.toggle('relative-years', relative);
+
+  const entries = rows.map(({ key, low, high }) => {
+    const [, title, unit] = controlFields.find(([field]) => field === key);
+    const item = document.createElement('li');
+    item.dataset.setting = key;
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    item.append(heading);
+    for (const [name, point] of [['Low', low], ['High', high]]) {
+      const endpoint = document.createElement('div');
+      endpoint.className = 'sensitivity-endpoint';
+      const label = document.createElement('span');
+      label.textContent = name + ' ' + point.value.toLocaleString('en-US') + ' ' + unit;
+      const result = document.createElement('span');
+      const year = yearValue(point);
+      result.textContent = year === null ? 'Unreachable' :
+        relative ? signedYears(year) + (Math.abs(year) === 1 ? ' year' : ' years') : 'Year ' + year;
+      const track = document.createElement('span');
+      track.className = 'sensitivity-track';
+      track.setAttribute('aria-hidden', 'true');
+      if (year !== null) {
+        const bar = document.createElement('span');
+        bar.className = 'sensitivity-bar';
+        const width = Math.abs(year) / (limit || 1) * (relative ? 50 : 100);
+        bar.style.width = width + '%';
+        bar.style.left = (relative ? 50 - (year < 0 ? width : 0) : 0) + '%';
+        track.append(bar);
+      }
+      endpoint.append(label, track, result);
+      item.append(endpoint);
+    }
+    return item;
+  });
+  sensitivityRows.replaceChildren(...entries);
+}
+sensitivity.addEventListener('toggle', () => {
+  if (sensitivity.open) renderSensitivity();
+});
+
 const annualResults = document.querySelector('#annual-results');
 const tableBody = annualResults.querySelector('tbody');
 function renderAnnualTable() {
@@ -367,6 +432,7 @@ function render() {
   inspector.value = inspectedYear;
   updateInspection();
   if (annualResults.open) renderAnnualTable();
+  if (sensitivity.open) renderSensitivity();
   chart();
 }
 new ResizeObserver(chart).observe(canvas);
