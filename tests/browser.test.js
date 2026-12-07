@@ -309,6 +309,39 @@ test('built chart responds to each input', async () => {
     assert.equal(await inspector.inputValue(), '500');
     assert.match(await page.locator('#scenario-a-year').textContent(), /At depletion \(year 48\)/);
     assert.equal(await page.locator('#scenario-b-result').textContent(), 'Target reached in year 817 · Depleted in year 868');
+    const exportedSettings = [
+      { doubling: 20, efficiency: 30, thickness: 200, seedRate: 1800, usableMass: 80, density: 2750, radius: 58000 },
+      { doubling: 1, efficiency: 0, thickness: 300, seedRate: 2500, usableMass: 25, density: 3100, radius: 100000 }
+    ];
+    const pairedParams = new URLSearchParams();
+    for (const [index, settings] of exportedSettings.entries()) {
+      for (const [key, value] of Object.entries(settings)) pairedParams.set((index ? 'b-' : '') + key, value);
+    }
+    const exportPage = await browser.newPage({ viewport: size });
+    try {
+      await exportPage.goto(root + '/?' + pairedParams);
+      await exportPage.getByText('Year-by-year results', { exact: true }).click();
+      const exportEvent = exportPage.waitForEvent('download');
+      await exportPage.getByRole('button', { name: 'Download comparison (CSV)' }).click();
+      const file = await exportEvent;
+      assert.equal(file.suggestedFilename(), 'mercury-swarm-comparison.csv');
+      const [header, ...rows] = (await readFile(await file.path(), 'utf8')).trimEnd().split(/\r?\n/);
+      assert.equal(header, 'scenario,year,harvested_kg,launched_kg,collector_area_m2,doubling_years,delivery_percent,thickness_um,initial_harvest_million_kg_per_year,usable_mercury_percent,density_kg_per_m3,orbital_radius_thousand_km');
+      const sequences = await exportPage.evaluate(async settings => {
+        const { simulate } = await import('./model.js');
+        return settings.map(scenario => simulate(scenario).years);
+      }, exportedSettings);
+      assert.notEqual(sequences[0].length, sequences[1].length);
+      const expected = sequences.flatMap((series, index) => series.map(({year, harvested, launched, area}) =>
+        [index ? 'B' : 'A', year, harvested, launched, area, ...Object.values(exportedSettings[index])]));
+      assert.equal(rows.length, expected.length);
+      rows.forEach((row, i) => {
+        const [scenario, ...numbers] = row.split(',');
+        assert.deepEqual([scenario, ...numbers.map(Number)], expected[i]);
+      });
+    } finally {
+      await exportPage.close();
+    }
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

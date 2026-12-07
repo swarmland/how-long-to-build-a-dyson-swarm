@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium, firefox } from 'playwright';
 
@@ -68,7 +69,7 @@ async function checkLocalFile(browser, errors) {
   const file = pathToFileURL(process.argv[3]).href;
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => {
-    if (request.url().split('#')[0] !== file && !request.url().startsWith('data:')) {
+    if (request.url().split('#')[0] !== file && !request.url().startsWith('data:') && !request.url().startsWith('blob:')) {
       errors.push('Single-file preview requested another resource: ' + request.url());
     }
   });
@@ -116,6 +117,14 @@ async function checkLocalFile(browser, errors) {
   assert.equal(await page.locator('#b-efficiency').inputValue(), '0');
   assert.equal(await page.getByLabel('Inspect year').inputValue(), '100');
   assert.match(await page.locator('#scenario-b-year').textContent(), /At depletion \(year 48\)/);
+  await page.getByText('Year-by-year results', { exact: true }).click();
+  const event = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download comparison (CSV)' }).click();
+  const download = await event;
+  const [, ...rows] = (await readFile(await download.path(), 'utf8')).trimEnd().split(/\r?\n/);
+  assert.equal(download.suggestedFilename(), 'mercury-swarm-comparison.csv');
+  assert.ok(rows[0].startsWith('A,0,'));
+  assert.ok(rows.at(-1).startsWith('B,48,'));
 }
 
 const firefoxBrowser = await firefox.launch();

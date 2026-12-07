@@ -6,7 +6,7 @@ By default 100% of Mercury is available. M = 3.3010 × 10²³ kg and orbital rad
 
 The target 4πr² represents enough projected collector area for an ideal spherical arrangement. The first whole year reaching this area is reported. Sampling ends at depletion, including scenarios where available mass cannot supply that area. The seed rate, ten-year doubling time, 60% delivery and 100 μm film are illustrative scenario choices. The model treats delivered material as usable film and omits orbital packing, structural mass, losses after delivery, energy constraints and the composition of Mercury.
 
-The Physical assumptions controls use millions of kg/year for the initial rate, percent of Mercury for available mass, kg/m³ for collector density, and thousands of km for orbital radius. The shareable address preserves all seven inputs. Keep that address when exporting a single-scenario CSV, which records the three core slider settings.
+The Physical assumptions controls use millions of kg/year for the initial rate, percent of Mercury for available mass, kg/m³ for collector density, and thousands of km for orbital radius. The shareable address preserves all seven inputs. The single-scenario CSV keeps its original seven columns. The comparison CSV records all seven input settings and the annual series for each scenario.
 
 Open **Edit Scenario B** to choose an independent set of assumptions. Both curves use the same elapsed-year axis and show coverage relative to their own targets. The shared inspector shows each scenario's annual sample. After either scenario depletes, its values stay at the final sample. The URL restores Scenario B alongside Scenario A and the shared year.
 
