@@ -53,5 +53,5 @@
 #mc-bounds-fields fieldset {min-width:0;margin:0;border:1px solid #485761;display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
 #mc-bounds-fields label {margin:0;font-size:.85rem}
 #mc-bounds-fields input {display:block;width:100%;padding:.3rem;color:inherit;background:#14222b;border:1px solid #81919b;border-radius:.25rem;font:inherit}
-#mc-bounds-apply {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}
+#mc-bounds-apply,#mc-download {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}
 #mc-bounds-error:empty {display:none}

@@ -170,6 +170,17 @@ async function checkLocalFile(browser, errors) {
     assert.equal(await fresh.locator('#mc-efficiency-low').inputValue(), '0');
     assert.equal(await fresh.locator('#mc-efficiency-high').inputValue(), '0');
     assert.equal(await fresh.locator('#mc-completion').textContent(), bounded);
+    const downloadEvent = fresh.waitForEvent('download');
+    await fresh.getByRole('button', { name: 'Download Monte Carlo data (CSV)' }).click();
+    const download = await downloadEvent;
+    assert.equal(download.suggestedFilename(), 'mercury-swarm-monte-carlo.csv');
+    const [heading, first] = (await readFile(await download.path(), 'utf8')).split(/\r?\n/);
+    const exported = Object.fromEntries(heading.split(',').map((key, index) => [key, first.split(',')[index]]));
+    assert.equal(exported.completion_p90_year, 'unreachable');
+    assert.equal(exported.reachable_count, '0');
+    assert.equal(exported.seed, '42');
+    assert.equal(exported.delivery_percent_min, '0');
+    assert.equal(exported.delivery_percent_max, '0');
   } finally {
     await fresh.close();
   }

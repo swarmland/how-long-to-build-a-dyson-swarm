@@ -35,3 +35,5 @@ Open **Monte Carlo uncertainty** and set a spread and a random seed. The shareab
 For each year, the sweep sorts coverage as a percentage of each sample's own target. A sample keeps its final coverage after its material runs out. P10, P50, and P90 use the smallest ranks covering 10%, 50%, and 90% of the samples. Each curve is calculated year by year across all samples. The year range ends at the last depletion in the sweep.
 
 Completion-year percentiles include every sample. Runs that never reach their target rank after every finite completion year. A percentile in that part of the distribution is unreachable. The fraction that reaches the target is reported separately.
+
+**Download Monte Carlo data (CSV)** saves one row per year with unrounded coverage percentiles. Each row also includes the completion-year percentiles, seed, spread, total and reachable counts, and the effective min/max pair for all seven inputs. A completion percentile beyond the reachable runs is written as `unreachable`.

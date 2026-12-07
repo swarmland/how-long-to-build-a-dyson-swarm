@@ -7,6 +7,33 @@ const traces = [
   ['p90', '#c7b2ef', [2, 3]]
 ];
 
+const boundUnits = {
+  doubling: 'doubling_years',
+  efficiency: 'delivery_percent',
+  thickness: 'thickness_um',
+  seedRate: 'initial_harvest_million_kg_per_year',
+  usableMass: 'usable_mercury_percent',
+  density: 'density_kg_per_m3',
+  radius: 'orbital_radius_thousand_km'
+};
+
+function exportMonteCarlo(result, state, downloadCsv) {
+  const bounds = Object.entries(result.bounds);
+  const columns = [
+    'year', 'coverage_p10_percent', 'coverage_p50_percent', 'coverage_p90_percent',
+    'completion_p10_year', 'completion_p50_year', 'completion_p90_year',
+    'seed', 'uncertainty_spread_percent', 'sample_count', 'reachable_count',
+    ...bounds.flatMap(([key]) => [boundUnits[key] + '_min', boundUnits[key] + '_max'])
+  ];
+  const metadata = [
+    ...traces.map(([key]) => result.completion[key] ?? 'unreachable'),
+    state.seed, state.uncertaintyPercent, result.sampleCount, result.completedCount,
+    ...bounds.flatMap(([, interval]) => interval)
+  ];
+  const rows = result.years.map(({ year, p10, p50, p90 }) => [year, p10, p50, p90, ...metadata]);
+  downloadCsv('mercury-swarm-monte-carlo.csv', columns, rows);
+}
+
 function drawCoverage(canvas, years, inspected) {
   const { width, height } = canvas.getBoundingClientRect();
   if (width === 0 || height === 0) return;
@@ -116,7 +143,7 @@ function samplingBoundsForm(panel, query, fields, apply) {
   return { overrides, inputs };
 }
 
-export function monteCarloPanel(panel, query, getSettings, changed, fields) {
+export function monteCarloPanel(panel, query, getSettings, changed, fields, downloadCsv) {
   const spread = panel.querySelector('#mc-spread');
   const seed = panel.querySelector('#mc-seed');
   const chart = panel.querySelector('#mc-chart');
@@ -198,6 +225,11 @@ export function monteCarloPanel(panel, query, getSettings, changed, fields) {
     render();
   });
   new ResizeObserver(draw).observe(chart);
+  panel.querySelector('#mc-download').addEventListener('click', () => {
+    if (!panel.open) return;
+    render();
+    exportMonteCarlo(result, state, downloadCsv);
+  });
 
   function shareParameters() {
     const parameters = { mc: Number(panel.open), 'mc-spread': state.uncertaintyPercent, 'mc-seed': state.seed };
