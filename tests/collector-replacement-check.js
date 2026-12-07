@@ -29,6 +29,10 @@ export async function checkCollectorReplacement(page, address) {
   assert.match(await panel.getByRole('link', { name: 'NASA orbital transmission mass budget' }).getAttribute('href'), /19760008509.*page=127/);
   const stationkeeping = panel.getByRole('slider', { name: 'Annual stationkeeping delta-v' });
   assert.equal(await stationkeeping.inputValue(), '1');
+  const stationkeepingIsp = panel.getByRole('slider', { name: 'Stationkeeping specific impulse' });
+  assert.equal(await stationkeepingIsp.inputValue(), '4190');
+  assert.match(await panel.getByRole('link', { name: 'NASA NEXT propulsion performance' }).getAttribute('href'),
+    /20080010688.*page=15/);
   assert.match(await panel.getByRole('link', { name: 'NASA ACE and WIND stationkeeping experience' }).getAttribute('href'),
     /20110008638/);
   await stationkeeping.press('Home');
@@ -296,7 +300,7 @@ export async function checkCollectorReplacement(page, address) {
 
   await inspect.fill('2');
   close(await value('stationkeepingDry'), firstDelivery);
-  close(await value('stationkeepingDemand'), firstDelivery * Math.expm1(1 / (9.80665 * 350)));
+  close(await value('stationkeepingDemand'), firstDelivery * Math.expm1(1 / (9.80665 * 4190)));
   close(await value('stationkeepingDraw'), await value('stationkeepingDemand'));
   assert.equal(await value('stationkeepingShortfall'), 0);
   close(await diagramMass(virginGroup, 'stationkeeping'), await value('stationkeepingDraw'));
@@ -305,8 +309,36 @@ export async function checkCollectorReplacement(page, address) {
   close(await value('cumulativeDelivery'), firstDelivery + secondDelivery);
   assert.match(await read('deliveryBalance'), /stationkeeping propellant/);
 
+  if (!await mercury.isVisible()) await process.locator(':scope > summary').click();
+  await mercury.fill('50');
+  await stationkeepingIsp.fill('2000');
+  const propellantAt2000 = await value('stationkeepingDraw');
+  const electricityAt2000 = await value('stationkeepingElectricDemand');
+  close(electricityAt2000, 0.5 * propellantAt2000 * (9.80665 * 2000) ** 2 / 0.67);
+  close(await value('stationkeepingPower'), electricityAt2000 / 31536000);
+  close(await diagramMass(energyGroup, 'stationkeepingEnergy'), electricityAt2000);
+  assert.equal(await energyGraph.locator('path[data-flow="stationkeepingEnergy"]').count(), 1);
+  close(await diagramMass(energyGroup, 'intercepted'), await diagramMass(energyGroup, 'mercury') +
+    await diagramMass(energyGroup, 'draw') + await diagramMass(energyGroup, 'stationkeepingEnergy') +
+    await diagramMass(energyGroup, 'remaining'));
+  await stationkeepingIsp.fill('4000');
+  assert.ok(await value('stationkeepingDraw') < propellantAt2000);
+  assert.ok(await value('stationkeepingElectricDemand') > electricityAt2000);
+
   await page.getByText('Physical assumptions', { exact: true }).click();
-  await page.locator('#specific-impulse').fill('100');
+  const transferIsp = page.locator('#specific-impulse');
+  const beforeTransferChange = await value('stationkeepingElectricDemand');
+  await transferIsp.fill('600');
+  assert.equal(await stationkeepingIsp.inputValue(), '4000');
+  assert.equal(await value('stationkeepingElectricDemand'), beforeTransferChange);
+  await mercury.fill('100');
+  assert.equal(await value('stationkeepingElectricDraw'), 0);
+  assert.equal(await value('stationkeepingPower'), 0);
+  assert.equal(await value('stationkeepingElectricShortfall'), beforeTransferChange);
+  assert.match(await energyGroup.locator('#stationkeeping-energy-status').textContent(), /falls short/);
+  assert.equal(await energyGraph.locator('path[data-flow="stationkeepingEnergy"]').count(), 0);
+
+  await stationkeepingIsp.fill('100');
   close(await value('stationkeepingDemand'), firstDelivery * Math.expm1(1 / (9.80665 * 100)));
   await stationkeeping.press('End');
   close(await value('stationkeepingDraw'), secondDelivery);
@@ -318,8 +350,12 @@ export async function checkCollectorReplacement(page, address) {
   const stationkeepingReport = await readFile(await (await stationkeepingDownload).path(), 'utf8');
   assert.match(stationkeepingReport, /Stationkeeping delta-v 1000 m\/s per year at Isp 100 s/);
   assert.match(stationkeepingReport, /20110008638/);
+  assert.match(stationkeepingReport, /NASA NEXT propulsion efficiency and specific impulse/);
+  assert.match(stationkeepingReport, /JPL jet-power equation/);
   for (const key of ['stationkeepingDry', 'stationkeepingRatio', 'stationkeepingDemand', 'stationkeepingDraw',
-    'stationkeepingShortfall', 'deliveryBalance', 'cumulativeDelivery']) {
+    'stationkeepingShortfall', 'deliveryBalance', 'cumulativeDelivery', 'stationkeepingExhaust',
+    'stationkeepingElectricDemand', 'stationkeepingElectricDraw', 'stationkeepingElectricShortfall',
+    'stationkeepingPower', 'orbitalBalance']) {
     assert.ok(stationkeepingReport.includes(await read(key)));
   }
   await inspect.fill('445');
@@ -328,12 +364,17 @@ export async function checkCollectorReplacement(page, address) {
   assert.equal(await value('stationkeepingShortfall'), await value('stationkeepingDemand'));
   assert.equal(await page.locator('#result').textContent(), '403 years');
   await stationkeeping.fill('12.5');
+  await stationkeepingIsp.fill('3200');
   const stationkeepingUrl = new URL(page.url());
   const stationkeepingParams = stationkeepingUrl.protocol === 'file:' ?
     new URLSearchParams(stationkeepingUrl.hash.slice(1)) : stationkeepingUrl.searchParams;
   assert.equal(stationkeepingParams.get('stationkeeping-dv'), '12.5');
+  assert.equal(stationkeepingParams.get('stationkeeping-isp'), '3200');
+  assert.equal(stationkeepingParams.get('isp'), '600');
   await page.goto(stationkeepingUrl.href);
   await page.reload();
   if (!await stationkeeping.isVisible()) await panel.locator('summary').click();
   assert.equal(await stationkeeping.inputValue(), '12.5');
+  assert.equal(await stationkeepingIsp.inputValue(), '3200');
+  assert.equal(await transferIsp.inputValue(), '600');
 }

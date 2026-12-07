@@ -155,6 +155,7 @@
 #collector-replacement [data-node="delivered"] {--flow-color:#95b9f2}
 #collector-replacement [data-node="plant"],#collector-replacement [data-flow="plant"] {--flow-color:#d6a6e6}
 #collector-replacement [data-node="transmitter"],#collector-replacement [data-flow="transmitter"] {--flow-color:#efb58f}
+#collector-replacement [data-node="stationkeepingEnergy"],#collector-replacement [data-flow="stationkeepingEnergy"] {--flow-color:#c4b2f4}
 #collector-replacement [data-node="stationkeeping"],#collector-replacement [data-flow="stationkeeping"] {--flow-color:#c4b2f4}
 #collector-replacement [data-node="support"],#collector-replacement [data-flow="support"] {--flow-color:#f1ce7d}
 #collector-replacement [data-node="expansion"],#collector-replacement [data-flow="expansion"] {--flow-color:#add9e7}
