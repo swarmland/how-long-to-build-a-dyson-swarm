@@ -15,6 +15,8 @@ export async function checkProcessFlows(page, address) {
   const status = panel.locator('#flow-status');
   const beam = panel.getByRole('slider', { name: 'Received beamed power' });
   const powerStatus = panel.locator('#mercury-power-status');
+  const refiningSlider = panel.getByRole('slider', { name: 'Refining and smelting intensity' });
+  const refiningReadout = panel.locator('#mercury-refining-energy');
   const powerEnergy = panel.locator('#mercury-power-energy');
   const powerShortfall = panel.locator('#mercury-power-shortfall');
   const value = (group, key) => group.locator('[data-flow-value="' + key + '"]');
@@ -31,6 +33,9 @@ export async function checkProcessFlows(page, address) {
   assert.equal(await energy.isVisible(), false);
   assert.match(await status.textContent(), /Enter both intensities/);
   assert.equal(await beam.inputValue(), '0');
+  assert.equal(await refiningSlider.inputValue(), '22.85');
+  assert.ok(parseFloat(await refiningReadout.textContent()) > 0);
+  assert.match(await panel.getByRole('link', { name: 'U.S. DOE refining and smelting energy table' }).getAttribute('href'), /energy\.gov/);
   assert.equal(await powerShortfall.textContent(), 'Unavailable');
   assert.match(await powerStatus.textContent(), /Enter both process intensities/);
 
@@ -88,7 +93,7 @@ export async function checkProcessFlows(page, address) {
   await audit.locator('summary').click();
   const result = key => audit.locator('[data-equation-result="' + key + '"]');
   await result('mercuryEnergyShortfall').filter({ hasText: / J/ }).waitFor({ state: 'visible' });
-  const demand = await quantity(energy, 'total', 'J');
+  const demand = await quantity(energy, 'total', 'J') + parseFloat(await result('refiningEnergy').textContent());
   const solarEnergy = 5.356723950164589e24;
   close(parseFloat(await result('mercuryEnergyShortfall').textContent()), demand - solarEnergy);
   await beam.fill('200');
@@ -178,4 +183,32 @@ export async function checkProcessFlows(page, address) {
   await scrubber.press('Home');
   assert.equal(await result('launchAveragePower').textContent(), '0 W');
   assert.equal(await result('launchLocalPropellant').textContent(), '0 kg');
+
+  await beam.fill('0');
+  await swarmShare.fill('0');
+  await mining.fill('0');
+  await delivery.fill('0');
+  await scrubber.press('End');
+  await refiningSlider.press('Home');
+  assert.equal(await result('refiningEnergy').textContent(), '0 J');
+  assert.match(await powerStatus.textContent(), /within the ideal power ceiling/);
+  await refiningSlider.fill('22.85');
+  assert.equal(await result('refiningIntensity').textContent(), '82260000 J/kg');
+  const annualHarvest = await quantity(mass, 'harvested', 'kg');
+  close(parseFloat(await result('refiningEnergy').textContent()), annualHarvest * 0.071 * 82260000);
+  assert.match(await powerStatus.textContent(), /Power-limited/);
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const refineryEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const refineryReport = await readFile(await (await refineryEvent).path(), 'utf8');
+  assert.match(refineryReport, /Refining and smelting intensity \| 22.85 \| kWh\/kg refined/);
+  assert.match(refineryReport, /U.S. DOE terrestrial process-energy proxy/);
+  for (const key of ['annualRefinedMass','refiningIntensity','refiningEnergy','mercuryDemand','mercuryEnergyShortfall']) {
+    assert.ok(refineryReport.includes(await result(key).locator('..').textContent()));
+  }
+  const ore = panel.locator('#ore-refining');
+  await ore.locator('summary').click();
+  await ore.getByRole('slider', { name: 'Usable ore fraction' }).fill('0');
+  assert.equal(await result('refiningEnergy').textContent(), '0 J');
+  assert.match(await powerStatus.textContent(), /within the ideal power ceiling/);
 }

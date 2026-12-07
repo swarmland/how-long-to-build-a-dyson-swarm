@@ -42,7 +42,7 @@ test('versioned snapshot keeps all applied settings, zero, and unset inputs', ()
       open: true, points: 21, horizontal: { key: 'thickness', min: 1740, max: 1741 },
       vertical: { key: 'efficiency', min: 59, max: 60 }
     },
-    flow: { open: true, auditOpen: true, year: 350, shellCount: 2, oreFraction: 50.1, slagRecovery: 25, beamedPowerPW: 200, swarmShare: 2, swarmEfficiency: 50, assistedLaunchPercent: 40, miningJoulesPerKg: 0, deliveryJoulesPerKg: null }
+    flow: { open: true, auditOpen: true, year: 350, shellCount: 2, oreFraction: 50.1, slagRecovery: 25, beamedPowerPW: 200, swarmShare: 2, swarmEfficiency: 50, assistedLaunchPercent: 40, refiningIntensity: 20.75, miningJoulesPerKg: 0, deliveryJoulesPerKg: null }
   };
   const encoded = encodeSnapshot(custom);
   const restored = decodeSnapshot(encoded);
@@ -87,6 +87,7 @@ test('snapshot validation rejects malformed and incompatible data before returni
     [{ flow: { ...state.flow, beamedPowerPW: 1001 } }, /Received beamed power/],
     [{ flow: { ...state.flow, swarmEfficiency: 101 } }, /Swarm transfer efficiency/],
     [{ flow: { ...state.flow, assistedLaunchPercent: 101 } }, /Assisted launch fraction/],
+    [{ flow: { ...state.flow, refiningIntensity: 22.851 } }, /Refining intensity/],
     [{ flow: { ...state.flow, miningJoulesPerKg: -1 } }, /Mining intensity/]
   ]) {
     const input = JSON.stringify({ ...valid, state: { ...state, ...change } });

@@ -58,6 +58,7 @@ export async function checkSnapshots(page, address) {
   await page.getByRole('slider', { name: 'Share of swarm power sent' }).fill('2');
   await page.getByRole('slider', { name: 'End-to-end transfer efficiency' }).fill('50');
   await page.getByRole('slider', { name: 'Mass-driver launch fraction' }).fill('40');
+  await page.getByRole('slider', { name: 'Refining and smelting intensity' }).fill('20.75');
   await open(page, '#ore-refining');
   await page.getByRole('slider', { name: 'Usable ore fraction' }).fill('50');
   await page.getByRole('slider', { name: 'Recoverable slag fraction' }).fill('25');
@@ -80,7 +81,7 @@ export async function checkSnapshots(page, address) {
   assert.equal(expected.monteCarlo.year, 300);
   assert.deepEqual(expected.grid.horizontal, { key: 'thickness', min: 1740, max: 1741 });
   assert.deepEqual(expected.flow, {
-    open: true, auditOpen: true, year: 350, shellCount: 3, oreFraction: 50, slagRecovery: 25, beamedPowerPW: 200, swarmShare: 2, swarmEfficiency: 50, assistedLaunchPercent: 40, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
+    open: true, auditOpen: true, year: 350, shellCount: 3, oreFraction: 50, slagRecovery: 25, beamedPowerPW: 200, swarmShare: 2, swarmEfficiency: 50, assistedLaunchPercent: 40, refiningIntensity: 20.75, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
   });
 
   const fresh = await page.context().browser().newPage({ offline: address.startsWith('file:') });
@@ -122,6 +123,7 @@ export async function checkSnapshots(page, address) {
     assert.equal(await fresh.locator('#swarm-power-share').inputValue(), '2');
     assert.equal(await fresh.locator('#swarm-power-efficiency').inputValue(), '50');
     assert.equal(await fresh.locator('#mass-driver-share').inputValue(), '40');
+    assert.equal(await fresh.locator('#refining-intensity').inputValue(), '20.75');
     assert.equal(await fresh.locator('#usable-ore-percent').inputValue(), '50');
     assert.equal(await fresh.locator('#slag-recovery').inputValue(), '25');
     assert.equal(await fresh.locator('#flow-delivery').inputValue(), '');
@@ -140,6 +142,7 @@ export async function checkSnapshots(page, address) {
     delete legacy.state.flow.swarmShare;
     delete legacy.state.flow.swarmEfficiency;
     delete legacy.state.flow.assistedLaunchPercent;
+    delete legacy.state.flow.refiningIntensity;
     await file.setInputFiles({
       name: 'legacy-snapshot.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(legacy))
     });
@@ -152,6 +155,7 @@ export async function checkSnapshots(page, address) {
     assert.equal(await fresh.locator('#swarm-power-share').inputValue(), '0');
     assert.equal(await fresh.locator('#swarm-power-efficiency').inputValue(), '100');
     assert.equal(await fresh.locator('#mass-driver-share').inputValue(), '0');
+    assert.equal(await fresh.locator('#refining-intensity').inputValue(), '22.85');
     assert.equal(await fresh.locator('#usable-ore-percent').inputValue(), '7.1');
     assert.equal(await fresh.locator('#slag-recovery').inputValue(), '0');
     assert.deepEqual(errors, []);
