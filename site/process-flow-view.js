@@ -351,5 +351,9 @@ export function processFlowPanel(panel, query, settings, outcome, downloadFile, 
       'flow-delivery': readIntensity(delivery) ?? undefined
     };
   }
-  return { render, shareParameters, snapshot };
+  function swarmAllocation() {
+    return { shellCount, allocationPercent: swarmShare.valueAsNumber };
+  }
+
+  return { render, shareParameters, snapshot, swarmAllocation };
 }

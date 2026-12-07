@@ -587,9 +587,15 @@ function render() {
 const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
+let collectorReplacement;
+function syncProcessFlows() {
+  syncAddress();
+  collectorReplacement?.render();
+}
 const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
-  downloadFile, syncAddress, downloadCsv, () => ({ pvCoefficient, planeAngle, specificImpulse }));
-const collectorReplacement = collectorReplacementPanel(document.querySelector('#collector-replacement'), () => settings, downloadFile);
+  downloadFile, syncProcessFlows, downloadCsv, () => ({ pvCoefficient, planeAngle, specificImpulse }));
+collectorReplacement = collectorReplacementPanel(document.querySelector('#collector-replacement'), () => settings, downloadFile,
+  processFlows.swarmAllocation);
 const goalSeek = goalSeekPanel(document.querySelector('#goal-seek'), controlFields, () => settings, applyScenarioA);
 snapshotTools(document.querySelector('#snapshot-tools'), () => ({
   scenarioA: settings,

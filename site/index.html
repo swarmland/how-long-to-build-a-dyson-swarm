@@ -394,10 +394,13 @@
 <output id="collector-loss-value" for="collector-loss"></output>
 <label>In-orbit collector film recovery <input id="collector-film-recovery" type="range" step="0.1" aria-describedby="collector-film-recovery-value collector-film-recovery-method"></label>
 <output id="collector-film-recovery-value" for="collector-film-recovery"></output>
+<label>Orbital recycling energy intensity <input id="collector-recycling-intensity" type="range" step="0.001" aria-describedby="collector-recycling-intensity-value collector-recycling-intensity-method"></label>
+<output id="collector-recycling-intensity-value" for="collector-recycling-intensity"></output>
 <label>Operating years after depletion <input id="replacement-operating-years" type="number" min="0" step="1" value="100" required></label>
 </div>
 <p>The illustrative default uses the upper end of the annual short-circuit current decline measured on the ISS P6 solar arrays as an effective-area proxy. <a id="collector-loss-source">NASA P6 degradation measurements</a></p>
 <p id="collector-film-recovery-method">Recovered film offsets replacement before newly delivered material. The starting yield is a terrestrial photovoltaic recycling proxy. <a id="collector-film-recovery-source">JRC photovoltaic recycling study</a></p>
+<p id="collector-recycling-intensity-method">Recycling can use intercepted sunlight left after the Mercury share set in Yearly mass and energy flows. The comparison treats that energy as an ideal supply ceiling. <a id="collector-recycling-energy-source">FRELP recycling electricity inventory</a></p>
 <p id="replacement-status" role="status"></p>
 <div id="replacement-results" hidden>
 <label class="inspect">Inspect replacement year <input id="replacement-inspect-year" type="number" min="0" step="1" required></label>
@@ -422,7 +425,18 @@
 </dl>
 </section>
 </div>
-<h4>Replacement mass audit for the selected year</h4>
+<section id="collector-orbital-energy" aria-labelledby="collector-orbital-energy-heading">
+<h4 id="collector-orbital-energy-heading">Swarm energy for recycling</h4>
+<p id="collector-orbital-energy-status" aria-live="polite"></p>
+<svg viewBox="0 0 462 176" role="img" aria-label="Selected-year orbital recycling energy flows"></svg>
+<dl class="flow-values">
+<div><dt data-node="intercepted">Intercepted energy</dt><dd data-flow-value="intercepted"></dd></div>
+<div><dt data-node="mercury">Reserved for Mercury</dt><dd data-flow-value="mercury"></dd></div>
+<div><dt data-node="draw">Used by recycling</dt><dd data-flow-value="draw"></dd></div>
+<div><dt data-node="remaining">Unused local energy</dt><dd data-flow-value="remaining"></dd></div>
+</dl>
+</section>
+<h4>Replacement audit for the selected year</h4>
 <dl class="replacement-audit">
 <dt>Film areal mass</dt><dd data-replacement-value="film"></dd>
 <dt>Lost effective area</dt><dd data-replacement-value="loss"></dd>
@@ -433,6 +447,14 @@
 <dt>Unfunded replacement</dt><dd data-replacement-value="unfunded"></dd>
 <dt>Expansion film</dt><dd data-replacement-value="expansion"></dd>
 <dt>Active collector area</dt><dd data-replacement-value="active"></dd>
+<dt>Orbital recycling intensity</dt><dd data-replacement-value="orbitalIntensity"></dd>
+<dt>Intercepted swarm energy</dt><dd data-replacement-value="orbitalSupply"></dd>
+<dt>Reserved for Mercury</dt><dd data-replacement-value="orbitalMercury"></dd>
+<dt>Local energy available</dt><dd data-replacement-value="orbitalLocal"></dd>
+<dt>Orbital recycling demand</dt><dd data-replacement-value="orbitalDemand"></dd>
+<dt>Orbital recycling energy drawn</dt><dd data-replacement-value="orbitalDraw"></dd>
+<dt>Unused orbital energy</dt><dd data-replacement-value="orbitalRemaining"></dd>
+<dt>Orbital recycling shortfall</dt><dd data-replacement-value="orbitalShortfall"></dd>
 </dl>
 <p><button id="download-collector-replacement" type="button">Download collector replacement audit</button></p>
 </div>

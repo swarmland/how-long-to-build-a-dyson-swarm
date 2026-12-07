@@ -148,6 +148,10 @@
 #replacement-operating-years {width:8rem}
 
 .collector-film-flows {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 19rem),1fr));gap:1rem}
+#collector-replacement [data-node="intercepted"] {--flow-color:#dce3df}
+#collector-replacement [data-node="mercury"],#collector-replacement [data-flow="mercury"] {--flow-color:#95b9f2}
+#collector-replacement [data-node="draw"],#collector-replacement [data-flow="draw"] {--flow-color:#9edbb5}
+#collector-replacement [data-node="remaining"],#collector-replacement [data-flow="remaining"] {--flow-color:#b9b4c7}
 #collector-replacement [data-node="delivered"] {--flow-color:#95b9f2}
 #collector-replacement [data-node="expansion"],#collector-replacement [data-flow="expansion"] {--flow-color:#add9e7}
 .replacement-audit {display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2.5fr);gap:.55rem .85rem}
