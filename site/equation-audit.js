@@ -1,3 +1,5 @@
+import { escapeEquationSource, gravitationalConstant, gravitationalConstantSource,
+  mercuryRadiusMeters, mercuryRadiusSource, mercurySurfaceEscape } from './mercury-escape.js';
 import { opaqueShellSource, shellCountRange, shellShading } from './shell-shading.js';
 import { circularReleaseBeta, radiationMomentumSource, radiationPressure, radiationPressureSource,
   speedOfLight, speedOfLightSource } from './radiation-pressure.js';
@@ -11,6 +13,10 @@ export const equationLabels = {
   potential: 'Uncapped harvest',
   limit: 'Usable Mercury limit',
   harvested: 'Cumulative harvest',
+  mercuryRemaining: 'Whole-planet Mercury mass remaining',
+  mercuryRemnantRadius: 'Mercury remnant mean radius',
+  mercuryEscapeEnergy: 'Ideal Mercury surface escape energy',
+  mercuryEscapeSpeed: 'Ideal Mercury surface escape speed',
   delivered: 'Delivered mass',
   film: 'Film mass per area',
   area: 'Collector area',
@@ -53,11 +59,23 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
     photovoltaicThermalDefaults;
   const radiation = radiationPressure(scenario.radius, filmMassPerArea);
   const sunlight = shellShading(scenario.radius, sample.area, shellCount);
+  const surface = mercurySurfaceEscape(sample.harvested);
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
     limit: [`${mercuryMass} kg × ${usableMass}%`, `${massLimit} kg`],
     harvested: [`min(${potential} kg, ${massLimit} kg)`, `${sample.harvested} kg`],
+    mercuryRemaining: [`max(0, ${mercuryMass} kg − ${sample.harvested} kg)`, `${surface.remainingMercury} kg`],
+    mercuryRemnantRadius: [
+      `${mercuryRadiusMeters} m × (${surface.remainingMercury} kg ÷ ${mercuryMass} kg)¹⁄³`,
+      `${surface.radius} m`
+    ],
+    mercuryEscapeEnergy: [
+      surface.radius === 0 ? 'Limit at zero remaining mass' :
+        `${gravitationalConstant} m³/(kg s²) × ${surface.remainingMercury} kg ÷ ${surface.radius} m`,
+      `${surface.specificEnergy} J/kg`
+    ],
+    mercuryEscapeSpeed: [`√(2 × ${surface.specificEnergy} J/kg)`, `${surface.speed} m/s`],
     delivered: [`${sample.harvested} kg × ${deliveryFraction}`, `${sample.launched} kg`],
     film: [`${density} kg/m³ × ${thickness} μm × 1e−6 m/μm`, `${filmMassPerArea} kg/m²`],
     area: [`${sample.launched} kg ÷ ${filmMassPerArea} kg/m²`, `${sample.area} m²`],
@@ -150,7 +168,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     '',
     'Harvest grows exponentially until the usable material limit. Delivered mass becomes collector film. The target area is a sphere at the selected radius. The model uses an ideal shell and illustrative engineering assumptions. The Hohmann calculation starts in a circular heliocentric orbit at Mercury’s semimajor axis.',
     '',
-    '- [NASA Mercury Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html) for Mercury’s mass and default orbital radius.',
+    `- [NASA Mercury Fact Sheet](${mercuryRadiusSource}) for Mercury’s mass, mean radius and default orbital radius.`,
+    `- [CODATA gravitational constant](${gravitationalConstantSource}) and the [Newtonian escape equation](${escapeEquationSource}) for the ideal surface escape estimate.`,
     `- [IAU 2015 Resolution B3](${solarLuminositySource}) for nominal solar luminosity and the nominal solar mass parameter.`,
     `- [JPL Hohmann transfer equations](${hohmannEquationSource}) for the ideal circular-to-circular transfer and vis-viva relation.`,
     `- [NASA spacecraft thermal balance](${nasaThermalBalanceSource}) for the steady-state radiative balance of the two-sided sheet.`,

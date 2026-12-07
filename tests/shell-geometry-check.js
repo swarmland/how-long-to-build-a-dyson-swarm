@@ -10,6 +10,9 @@ export async function checkShellGeometry(page, address) {
   const ring = geometry.locator('#swarm-shell-coverage');
   const remaining = geometry.locator('#remaining-mercury');
   const usable = geometry.locator('#remaining-usable');
+  const remnantRadius = geometry.locator('#mercury-remnant-radius');
+  const escapeSpeed = geometry.locator('#mercury-escape-speed');
+  const escapeEnergy = geometry.locator('#mercury-escape-energy');
   const coverage = geometry.locator('#shell-coverage-value');
   const orbit = geometry.locator('#shell-orbital-radius');
   const scrubber = panel.getByRole('slider', { name: 'Flow year' });
@@ -23,6 +26,9 @@ export async function checkShellGeometry(page, address) {
   assert.equal(await exact.inputValue(), '444');
   assert.equal(await planet.getAttribute('r'), '0');
   assert.equal(await remaining.textContent(), '0e+0 kg');
+  assert.equal(await remnantRadius.textContent(), '0.00 km');
+  assert.equal(await escapeSpeed.textContent(), '0.000 km/s');
+  assert.equal(await escapeEnergy.textContent(), '0.000 MJ/kg');
   assert.equal(await fraction(), 1);
   assert.ok(Number((await coverage.textContent()).slice(0, -1)) > 100);
 
@@ -30,6 +36,9 @@ export async function checkShellGeometry(page, address) {
   assert.equal(await exact.inputValue(), '0');
   assert.equal(await planet.getAttribute('r'), '50');
   assert.equal(await remaining.textContent(), '3.301e+23 kg');
+  assert.equal(await remnantRadius.textContent(), '2439.70 km');
+  assert.equal(await escapeSpeed.textContent(), '4.250 km/s');
+  assert.equal(await escapeEnergy.textContent(), '9.031 MJ/kg');
   assert.equal(await coverage.textContent(), '0%');
   assert.equal(await fraction(), 0);
 
@@ -48,6 +57,9 @@ export async function checkShellGeometry(page, address) {
   close(Number(await planet.getAttribute('r')), 50 * Math.cbrt(0.5));
   assert.equal(await usable.textContent(), '0e+0 kg');
   assert.equal(await remaining.textContent(), '1.6505e+23 kg');
+  assert.equal(await remnantRadius.textContent(), '1936.39 km');
+  assert.equal(await escapeSpeed.textContent(), '3.373 km/s');
+  assert.equal(await escapeEnergy.textContent(), '5.689 MJ/kg');
 
   const currentYear = await scrubber.inputValue();
   await page.locator('#efficiency').fill('0');
