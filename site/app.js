@@ -1,3 +1,4 @@
+import { collectorReplacementPanel } from './collector-replacement-view.js';
 import { goalSeekPanel } from './goal-seek-view.js';
 import { snapshotTools } from './snapshot-view.js';
 import { processFlowPanel } from './process-flow-view.js';
@@ -463,6 +464,7 @@ function render() {
   bottlenecks.render();
   processFlows.render();
   goalSeek.render();
+  collectorReplacement.render();
   chart();
 }
 const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress, controlFields, downloadCsv);
@@ -470,6 +472,7 @@ const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid
 const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
 const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
   downloadFile, syncAddress, downloadCsv);
+const collectorReplacement = collectorReplacementPanel(document.querySelector('#collector-replacement'), () => settings);
 const goalSeek = goalSeekPanel(document.querySelector('#goal-seek'), controlFields, () => settings, applyScenarioA);
 snapshotTools(document.querySelector('#snapshot-tools'), () => ({
   scenarioA: settings,
