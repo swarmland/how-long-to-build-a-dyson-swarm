@@ -137,7 +137,6 @@ async function checkLocalFile(browser, errors) {
   await checkProcessFlows(page, file);
   await checkShellGeometry(page, file);
   await checkEquationAudit(page, file);
-  await checkSnapshots(page, file);
   await page.getByLabel('Scenario A preset').selectOption('baseline');
   const sensitivity = page.locator('#sensitivity');
   await sensitivity.getByText('Completion-year sensitivity', { exact: true }).click();
@@ -212,6 +211,7 @@ async function checkLocalFile(browser, errors) {
   } finally {
     await fresh.close();
   }
+  await checkSnapshots(page, file);
 }
 
 async function checkSharedPresets(page, browser, file) {
