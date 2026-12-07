@@ -198,3 +198,11 @@ Let S be the discarded slag and F the refined film that the ordinary delivery mo
 All settings are fixed within one modeled run, so the allocation scales linearly with harvested mass. Its cumulative result is the same allocation applied to cumulative capped harvest. The model assumes same-year availability without a separate stockpile, external supply, extraction losses, tankage or Mercury ascent. The constrained timeline compares with the existing unbudgeted refined coverage.
 
 In the offline simulator, the Ore refining and slag panel previews the original delivery and the propellant-constrained allocation at the selected flow year. Its recovery and ore settings persist in share links and version 1 snapshots. Older inputs use the ore default and zero recoverable slag.
+
+## Annual Mercury processing power ceiling
+
+The ideal local solar power ceiling is **S_M × πR²**, where S_M is incident irradiance at Mercury’s mean orbital distance and R is the start-of-interval remnant mean radius. The [NASA projected solar input relation](https://ntrs.nasa.gov/api/citations/19960044619/downloads/19960044619.pdf#page=21) uses projected area normal to the sunlight. Here a spherical remnant presents a disk, with all incident power counted as an upper bound. The solar flux uses the existing [IAU nominal luminosity](https://www.iau.org/static/resolutions/IAU2015_English.pdf#page=7), Mercury radius, and inverse-square geometry.
+
+The beamed-power input is average power already received, in petawatts (1 PW = 10¹⁵ W). Add the received watts to the local ceiling and multiply by the model’s 365-day year to obtain maximum joules for the selected interval. Year zero has no elapsed interval.
+
+Demand is the existing mining and delivery estimate for the selected year. Shortfall is **max(0, demand − available)** in joules. The supported share is **min(1, available / demand)**, defined to be one at zero demand and unavailable when either energy intensity is unset. The comparison uses the start-of-year disk as an upper bound and does not model conversion efficiency, how power is transmitted or a new mining trajectory.
