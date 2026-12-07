@@ -9,3 +9,5 @@
 #year-values {color:#dce9e9;font-variant-numeric:tabular-nums}
 
 #download-series {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}
+
+.axis-choice {margin:.5rem 0;font-size:.9rem}.axis-choice select {font:inherit;color:inherit;background:#14222b;padding:.25rem;border:1px solid #81919b}
