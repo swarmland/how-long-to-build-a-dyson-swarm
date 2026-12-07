@@ -66,3 +66,9 @@ For the selected year, the mass flow remains the annual breakdown in kilograms. 
 These intensities are scenario inputs. The energy calculation measures the process demands implied by those inputs and leaves the original exponential growth and depletion model in place. It includes no power supply, orbital dynamics or energy feedback. Mass and energy use separate units and flow scales.
 
 Open **Yearly mass and energy flows** and move the year slider or enter a year. Each ribbon represents a share of that diagram's total. The labelled values report quantities even when a zero branch has no ribbon. The diagrams share the selected year.
+
+## Mercury remnant and collector shell geometry
+
+For the selected whole year, subtract cumulative harvested mass from Mercury's original mass to obtain the planetary remnant. Subtract it from the usable mass budget to obtain the remaining harvest reserve. A spherical, uniform-density illustration has remnant radius proportional to the cube root of the remaining whole-planet mass fraction. Exhausting a partial reserve leaves a planetary remnant.
+
+The shell coverage is collector area divided by the scenario's sphere area. The ring length represents that fraction up to one circumference, while the numeric coverage keeps values above 100%. The schematic does not resolve collector positions or orbital stability.

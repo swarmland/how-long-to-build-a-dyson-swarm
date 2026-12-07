@@ -1,3 +1,4 @@
+import { shellGeometry } from '../site/shell-geometry.js';
 import { flowAtYear } from '../site/process-flows.js';
 import { materialBottlenecks } from '../site/material-bottlenecks.js';
 import { completionGrid, gridPointRange } from '../site/parameter-grid.js';
@@ -419,4 +420,50 @@ test('process energy uses independent J/kg inputs and distinguishes missing inpu
     assert.throws(() => flowAtYear(annual, 0, { miningJoulesPerKg: invalid }), RangeError);
   }
   assert.throws(() => flowAtYear(annual, depletionYear, { ...intensities, miningJoulesPerKg: Number.MAX_VALUE }), RangeError);
+});
+
+test('Mercury silhouette uses the cube root of the whole-planet mass fraction', () => {
+  for (const usableMass of [1, 50, 87, 100]) {
+    const scenario = { ...defaults, usableMass };
+    const { years, areaTarget } = simulate(scenario);
+    const preview = row => shellGeometry(row, areaTarget, usableMass);
+    const reserve = mercuryMass * (usableMass / 100);
+    assert.deepEqual(preview(years[0]), {
+      remainingUsable: reserve, remainingMercury: mercuryMass, radiusFraction: 1, coverageFraction: 0, arcFraction: 0
+    });
+    let radius = 1;
+    for (const row of years) {
+      const geometry = preview(row);
+      assert.ok(geometry.radiusFraction <= radius);
+      assert.ok(Math.abs(geometry.radiusFraction ** 3 - (1 - row.harvested / mercuryMass)) < 1e-14);
+      radius = geometry.radiusFraction;
+    }
+    const final = preview(years.at(-1));
+    assert.equal(final.remainingUsable, 0);
+    assert.equal(final.remainingMercury, mercuryMass - reserve);
+    assert.ok(Math.abs(final.radiusFraction - Math.cbrt(1 - usableMass / 100)) < 1e-14);
+  }
+});
+
+test('swarm circumference clips visual coverage while retaining the numerical area ratio', () => {
+  const baseline = simulate();
+  const complete = shellGeometry(baseline.years[baseline.completionYear], baseline.areaTarget, 100);
+  assert.ok(complete.coverageFraction >= 1);
+  assert.equal(complete.arcFraction, 1);
+  const final = shellGeometry(baseline.years.at(-1), baseline.areaTarget, 100);
+  assert.ok(final.coverageFraction > 1);
+  assert.equal(final.arcFraction, 1);
+  const stranded = simulate({ ...defaults, efficiency: 0 });
+  const zero = shellGeometry(stranded.years.at(-1), stranded.areaTarget, 100);
+  assert.equal(zero.coverageFraction, 0);
+  assert.equal(zero.arcFraction, 0);
+
+  const inner = simulate({ ...defaults, radius: 50_000 });
+  const outer = simulate({ ...defaults, radius: 100_000 });
+  const inside = shellGeometry(inner.years[350], inner.areaTarget, 100);
+  const outside = shellGeometry(outer.years[350], outer.areaTarget, 100);
+  assert.ok(inside.coverageFraction > 0 && inside.coverageFraction < 1);
+  assert.equal(inside.coverageFraction, outside.coverageFraction * 4);
+  assert.equal(inside.arcFraction, inside.coverageFraction);
+  assert.equal(outside.arcFraction, outside.coverageFraction);
 });
