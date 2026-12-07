@@ -40,18 +40,36 @@ function syncAddress() {
   if (fromDisk) url.hash = params.toString();
   if (url.href !== location.href) history.replaceState(history.state, '', url);
 }
-document.querySelector('#download-series').addEventListener('click', () => {
-  const header = 'year,harvested_kg,launched_kg,collector_area_m2,doubling_years,delivery_percent,thickness_um';
-  const rows = current.years.map(({ year, harvested, launched, area }) =>
-    [year, harvested, launched, area, settings.doubling, settings.efficiency, settings.thickness].join(','));
-  const file = new Blob([[header, ...rows, ''].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+const annualColumns = ['year', 'harvested_kg', 'launched_kg', 'collector_area_m2'];
+const coreColumns = ['doubling_years', 'delivery_percent', 'thickness_um'];
+const comparisonDownload = document.querySelector('#download-comparison');
+
+function downloadCsv(filename, columns, rows) {
+  const lines = [columns, ...rows].map(row => row.join(','));
+  const file = new Blob([lines.join('\r\n'), '\r\n'], { type: 'text/csv;charset=utf-8' });
   const url = URL.createObjectURL(file);
   const link = document.createElement('a');
   link.href = url;
-  link.download = 'mercury-swarm.csv';
+  link.download = filename;
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+document.querySelector('#download-series').addEventListener('click', () => {
+  const rows = current.years.map(({ year, harvested, launched, area }) =>
+    [year, harvested, launched, area, settings.doubling, settings.efficiency, settings.thickness]);
+  downloadCsv('mercury-swarm.csv', [...annualColumns, ...coreColumns], rows);
 });
+comparisonDownload.addEventListener('click', () => {
+  const columns = ['scenario', ...annualColumns, ...coreColumns, 'initial_harvest_million_kg_per_year',
+    'usable_mercury_percent', 'density_kg_per_m3', 'orbital_radius_thousand_km'];
+  const rows = [['A', current, settings], ['B', reference, secondarySettings]].flatMap(([id, series, values]) =>
+    series.years.map(({ year, harvested, launched, area }) => [
+      id, year, harvested, launched, area, values.doubling, values.efficiency, values.thickness,
+      values.seedRate, values.usableMass, values.density, values.radius
+    ]));
+  downloadCsv('mercury-swarm-comparison.csv', columns, rows);
+});
+
 function rowValues(row) {
   return [row.harvested, row.launched, row.area / 1e6].map(value => value.toExponential(4));
 }
@@ -256,6 +274,7 @@ function render() {
       Math.abs(delta) + ' years ' + (delta < 0 ? 'earlier' : 'later') + ' than the default (' + reference.completionYear + ' years).';
   }
   pair.hidden = !comparing;
+  comparisonDownload.hidden = !comparing;
   document.querySelector('#primary-heading').textContent = comparing ? 'Scenario A assumptions' : 'Build assumptions';
   document.querySelector('#year-values').hidden = comparing;
   document.querySelector('#comparison').hidden = comparing;
