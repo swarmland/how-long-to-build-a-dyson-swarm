@@ -180,6 +180,7 @@ function addControls(values, coreContainer, physicalContainer, presetContainer, 
   });
   select.addEventListener('change', () => {
     Object.assign(values, presets[select.value].settings);
+    if (prefix) comparing = true;
     refresh.forEach(update => update());
     syncPreset();
     render();
@@ -213,6 +214,7 @@ function addControl({ values, coreContainer, physicalContainer, prefix, key, tit
   Object.assign(exact, { min, max, value: values[key] });
   function update(value) {
     values[key] = value;
+    if (prefix) comparing = true;
     input.value = value;
     if (exact.valueAsNumber !== value) exact.value = value;
     syncPreset();

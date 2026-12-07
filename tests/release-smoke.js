@@ -144,6 +144,7 @@ async function checkSharedPresets(page, browser, file) {
   await page.getByLabel('Scenario A preset').selectOption('slow');
   await page.getByText('Edit Scenario B', { exact: true }).click();
   await page.getByLabel('Scenario B preset').selectOption('budget');
+  await page.locator('#scenario-pair').waitFor({ state: 'visible' });
   await page.getByLabel('Inspect year').fill('500');
   const readouts = ['#scenario-a-year', '#scenario-b-year'];
   const inspected = await Promise.all(readouts.map(id => page.locator(id).textContent()));
