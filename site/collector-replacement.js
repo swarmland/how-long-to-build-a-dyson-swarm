@@ -82,7 +82,7 @@ export function replacementTimeline(settings = {}, {
     activeArea = previousArea - lostArea + (deliveredKg - newPlantKg - newTransmitterKg + recoveredKg) / filmMassPerArea;
     if (lossFraction === 0 || recoveryFraction === 1) {
       activeArea = Math.max(0, grossArea - (installedPlantKg + installedTransmitterKg) / filmMassPerArea);
-    } else if (recoveryFraction > 0 || transmitterSpecificMass > 0) {
+    } else if (recoveryFraction > 0 || installedTransmitterKg > 0) {
       activeArea = Math.min(grossArea, activeArea);
     }
     if (completionYear === null && activeArea >= areaTarget) completionYear = year;

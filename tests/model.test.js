@@ -1647,6 +1647,9 @@ test('transmitter reserve uses allocated input power and only undedicated virgin
   const noMass = replacementTimeline(settings, { ...options, allocationPercent: 1 });
   assert.equal(transmitterMassRange.value, Math.round(6.02e6 / 7.9e6 * 100) / 100);
   assert.deepEqual(noAllocation.years, nominal.years);
+  const noRecovery = { ...options, recoveryPercent: 0 };
+  assert.deepEqual(replacementTimeline(settings, { ...noRecovery, transmitterSpecificMass: 0.76 }).years,
+    replacementTimeline(settings, noRecovery).years);
   assert.deepEqual(noMass.years.map(row => row.activeArea), nominal.years.map(row => row.activeArea));
 
   const funded = replacementTimeline(settings, { ...options, allocationPercent: 1, transmitterSpecificMass: 0.001 });
