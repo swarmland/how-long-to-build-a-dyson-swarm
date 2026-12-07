@@ -7,7 +7,7 @@ import test from 'node:test';
 import { sweepCompletion } from '../site/sensitivity.js';
 import { runMonteCarlo, sampleScenarios } from '../site/monte-carlo.js';
 import assert from 'node:assert/strict';
-import { simulate, defaults, mercuryMass, targetArea, scenarioRanges } from '../site/model.js';
+import { auditAtYear, simulate, defaults, mercuryMass, targetArea, scenarioRanges } from '../site/model.js';
 
 for (const [changes, expected] of [[{},403],[{doubling:20},786],[{efficiency:30},413],[{thickness:200},413],[{efficiency:0},null],[{thickness:1},337],[{thickness:5000},null]]) {
   test(JSON.stringify(changes), () => {
@@ -466,4 +466,37 @@ test('swarm circumference clips visual coverage while retaining the numerical ar
   assert.equal(inside.coverageFraction, outside.coverageFraction * 4);
   assert.equal(inside.arcFraction, inside.coverageFraction);
   assert.equal(outside.arcFraction, outside.coverageFraction);
+});
+
+test('equation audit terms reproduce the selected annual sample and units', () => {
+  for (const settings of [
+    defaults,
+    { ...defaults, efficiency: 0 },
+    { doubling: 17, efficiency: 37, thickness: 876, seedRate: 235, usableMass: 40, density: 1220, radius: 73777 }
+  ]) {
+    const { years, areaTarget } = simulate(settings);
+    const lastYear = years.at(-1).year;
+    for (const year of [0, Math.floor(lastYear / 2), lastYear]) {
+      const { model, sample, potential, coverageFraction } = auditAtYear(settings, year);
+      assert.deepEqual(sample, years[year]);
+      assert.equal(model.depletionYear, lastYear);
+      assert.equal(model.growth, Math.LN2 / settings.doubling);
+      assert.equal(model.initialRate, (settings.seedRate ?? 1000) * 1e6);
+      assert.equal(model.massLimit, mercuryMass * ((settings.usableMass ?? 100) / 100));
+      assert.equal(model.deliveryFraction, settings.efficiency / 100);
+      assert.equal(model.filmMassPerArea, (settings.density ?? 2700) * settings.thickness * 1e-6);
+      assert.equal(model.orbitalRadiusMeters, (settings.radius ?? 57909) * 1e6);
+      assert.equal(model.areaTarget, 4 * Math.PI * model.orbitalRadiusMeters ** 2);
+      assert.equal(model.areaTarget, areaTarget);
+      assert.equal(potential, model.initialRate * Math.expm1(model.growth * year) / model.growth);
+      assert.equal(sample.harvested, Math.min(potential, model.massLimit));
+      assert.equal(sample.launched, sample.harvested * model.deliveryFraction);
+      assert.equal(sample.area, sample.launched / model.filmMassPerArea);
+      assert.equal(coverageFraction, sample.area / areaTarget);
+      assert.equal(potential > model.massLimit, year === lastYear);
+    }
+    assert.throws(() => auditAtYear(settings, lastYear + 1), RangeError);
+  }
+  assert.throws(() => auditAtYear(undefined, -1), RangeError);
+  assert.throws(() => auditAtYear(undefined, 1.5), RangeError);
 });

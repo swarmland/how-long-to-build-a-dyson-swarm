@@ -10,10 +10,10 @@ export const assumptionDefaults = Object.fromEntries(
   Object.entries(physicalAssumptions).map(([name, { value }]) => [name, value])
 );
 
-function sphereArea(radius) {
-  return 4 * Math.PI * (radius * 1e6) ** 2;
+function sphereArea(radiusMeters) {
+  return 4 * Math.PI * radiusMeters ** 2;
 }
-export const targetArea = sphereArea(assumptionDefaults.radius);
+export const targetArea = sphereArea(assumptionDefaults.radius * 1e6);
 export const defaults = { doubling: 10, efficiency: 60, thickness: 100 };
 export const scenarioRanges = {
   doubling: { min: 1, max: 50 },
@@ -22,7 +22,7 @@ export const scenarioRanges = {
   ...physicalAssumptions
 };
 
-export function simulate({
+function prepareScenario({
   doubling, efficiency, thickness,
   seedRate = assumptionDefaults.seedRate,
   usableMass = assumptionDefaults.usableMass,
@@ -44,18 +44,49 @@ export function simulate({
   }
   const massLimit = mercuryMass * (usableMass / 100);
   const initialRate = seedRate * 1e6;
-  const areaTarget = sphereArea(radius);
+  const orbitalRadiusMeters = radius * 1e6;
+  const areaTarget = sphereArea(orbitalRadiusMeters);
   const growth = Math.LN2 / doubling;
   const depletionYear = Math.ceil(Math.log1p(massLimit * growth / initialRate) / growth);
+  const deliveryFraction = efficiency / 100;
+  const filmMassPerArea = density * thickness * 1e-6;
+  return {
+    doubling, density, thickness, usableMass, massLimit, initialRate, orbitalRadiusMeters, areaTarget,
+    growth, depletionYear, deliveryFraction, filmMassPerArea
+  };
+}
+
+function harvestPotential(year, { initialRate, growth }) {
+  return initialRate * Math.expm1(growth * year) / growth;
+}
+
+function annualSample(year, { massLimit, deliveryFraction, filmMassPerArea }, potential) {
+  const harvested = Math.min(massLimit, potential);
+  const launched = harvested * deliveryFraction;
+  const area = launched / filmMassPerArea;
+  return { year, harvested, launched, area };
+}
+
+export function simulate(settings) {
+  const model = prepareScenario(settings);
+  const { depletionYear, areaTarget, density } = model;
   const years = [];
   let completionYear = null;
   for (let year = 0; year <= depletionYear; year++) {
-    const harvested = Math.min(massLimit, initialRate * Math.expm1(growth * year) / growth);
-    const launched = harvested * (efficiency / 100);
-    const area = launched / (density * thickness * 1e-6);
-    years.push({ year, harvested, launched, area });
-    if (completionYear === null && area >= areaTarget) completionYear = year;
+    const sample = annualSample(year, model, harvestPotential(year, model));
+    years.push(sample);
+    if (completionYear === null && sample.area >= areaTarget) completionYear = year;
   }
   const maxThicknessMicrons = Math.floor((years.at(-1).launched / areaTarget) / density * 1e6);
   return { years, completionYear, maxThicknessMicrons, areaTarget };
+}
+
+export function auditAtYear(settings, year) {
+  const model = prepareScenario(settings);
+  if (!Number.isInteger(year) || year < 0 || year > model.depletionYear) {
+    throw new RangeError('Select a year between zero and depletion.');
+  }
+  const potential = harvestPotential(year, model);
+  const sample = annualSample(year, model, potential);
+  return { model, sample, potential, coverageFraction: sample.area / model.areaTarget };
 }

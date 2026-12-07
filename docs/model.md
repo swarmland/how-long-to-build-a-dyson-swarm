@@ -74,3 +74,7 @@ For the selected whole year, subtract cumulative harvested mass from Mercury's o
 The shell coverage is collector area divided by the scenario's sphere area. The ring length represents that fraction up to one circumference, while the numeric coverage keeps values above 100%. The schematic does not resolve collector positions or orbital stability.
 
 The **Yearly mass and energy flows** year control also drives the remnant and shell diagrams. The shell figure labels the chosen orbital radius. The two schematics use independent scales.
+
+## Selected-year equation audit
+
+The equation audit reports the terms used by the simulator's chosen annual sample in SI units. It shows the computed harvest potential before the usable Mercury limit, the applied limit, the resulting harvest, delivered mass and collector area. Film mass per area uses film density and thickness. The audit divides collector area by the same target sphere area used to determine completion.
