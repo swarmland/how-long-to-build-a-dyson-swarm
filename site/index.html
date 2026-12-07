@@ -396,11 +396,14 @@
 <output id="collector-film-recovery-value" for="collector-film-recovery"></output>
 <label>Orbital recycling energy intensity <input id="collector-recycling-intensity" type="range" step="0.001" aria-describedby="collector-recycling-intensity-value collector-recycling-intensity-method"></label>
 <output id="collector-recycling-intensity-value" for="collector-recycling-intensity"></output>
+<label>Orbital recycling plant mass <input id="collector-plant-mass" type="range" step="1" aria-describedby="collector-plant-mass-method"></label>
+<label>Exact plant mass (kg) <input id="collector-plant-mass-number" type="number" step="1" required></label>
 <label>Operating years after depletion <input id="replacement-operating-years" type="number" min="0" step="1" value="100" required></label>
 </div>
 <p>The illustrative default uses the upper end of the annual short-circuit current decline measured on the ISS P6 solar arrays as an effective-area proxy. <a id="collector-loss-source">NASA P6 degradation measurements</a></p>
 <p id="collector-film-recovery-method">Recovered film offsets replacement before newly delivered material. The starting yield is a terrestrial photovoltaic recycling proxy. <a id="collector-film-recovery-source">JRC photovoltaic recycling study</a></p>
 <p id="collector-recycling-intensity-method">Recycling can use intercepted sunlight left after the Mercury share set in Yearly mass and energy flows. The comparison treats that energy as an ideal supply ceiling. <a id="collector-recycling-energy-source">FRELP recycling electricity inventory</a></p>
+<p id="collector-plant-mass-method">The target starts with the first recovered film. Newly delivered material pays for replacement and then the recycling plant before the rest expands collector area. <a id="collector-plant-mass-source">NASA rack-mounted recycler mass estimate</a></p>
 <p id="replacement-status" role="status"></p>
 <div id="replacement-results" hidden>
 <label class="inspect">Inspect replacement year <input id="replacement-inspect-year" type="number" min="0" step="1" required></label>
@@ -417,10 +420,11 @@
 </section>
 <section id="collector-virgin-film" aria-labelledby="collector-virgin-heading">
 <h4 id="collector-virgin-heading">Newly delivered film</h4>
-<svg viewBox="0 0 462 166" role="img" aria-label="Selected-year virgin collector film flows"></svg>
+<svg viewBox="0 0 462 176" role="img" aria-label="Selected-year virgin collector film flows"></svg>
 <dl class="flow-values">
 <div><dt data-node="delivered">Delivered film</dt><dd data-flow-value="delivered"></dd></div>
 <div><dt data-node="replacement">Virgin replacement</dt><dd data-flow-value="replacement"></dd></div>
+<div><dt data-node="plant">Orbital recycling plant</dt><dd data-flow-value="plant"></dd></div>
 <div><dt data-node="expansion">Virgin expansion</dt><dd data-flow-value="expansion"></dd></div>
 </dl>
 </section>
@@ -445,6 +449,10 @@
 <dt>Unrecovered film</dt><dd data-replacement-value="residue"></dd>
 <dt>Virgin replacement film</dt><dd data-replacement-value="replacement"></dd>
 <dt>Unfunded replacement</dt><dd data-replacement-value="unfunded"></dd>
+<dt>Activated plant mass target</dt><dd data-replacement-value="plantTarget"></dd>
+<dt>Material reserved for the plant</dt><dd data-replacement-value="plantReserve"></dd>
+<dt>Installed plant mass</dt><dd data-replacement-value="plantInstalled"></dd>
+<dt>Unfunded plant mass</dt><dd data-replacement-value="plantGap"></dd>
 <dt>Expansion film</dt><dd data-replacement-value="expansion"></dd>
 <dt>Active collector area</dt><dd data-replacement-value="active"></dd>
 <dt>Orbital recycling intensity</dt><dd data-replacement-value="orbitalIntensity"></dd>
