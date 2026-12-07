@@ -50,3 +50,9 @@ The driver ranking uses [Spearman's rank-order correlation](https://docs.scipy.o
 A parameter grid varies two distinct Scenario A inputs and holds the other five fixed. Each axis includes its chosen bounds and rounds intermediate samples to whole control units. A short range uses fewer points so each tested value appears once. Results are ordered by ascending vertical value, then ascending horizontal value. A target that cannot be met has an unreachable cell.
 
 Open **Two-input completion heatmap** to set the two axes, their bounds and the maximum points per axis. Applying a sweep commits those choices to the shareable address. The heatmap shows elapsed years and labels targets that exceed the mass budget as unreachable. Its CSV contains one record per cell in the same row order, including all seven input values and the completion year or an explicit unreachable result.
+
+## Annual material bottlenecks
+
+Each year after zero accounts for the interval since the preceding sample. Potential harvest follows the same exponential integral without the usable Mercury cap. The cap can reduce harvest in the final interval. Of what is harvested, the selected delivery fraction becomes collector film and the rest is a delivery loss. Potential harvest is the sum of delivered film, delivery loss and harvest curtailed by depletion. These figures describe the simulator's material assumptions. No further years are computed once the material budget runs out.
+
+Coverage milestones report the first whole year at or above 1%, 10%, 50%, and 100% of the target area. A threshold beyond the final coverage is unreachable. Depletion is always reported.
