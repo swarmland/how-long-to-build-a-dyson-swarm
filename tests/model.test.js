@@ -1,3 +1,4 @@
+import { rectennaCapitalRange, rectennaCapitalTimeline } from '../site/rectenna-capital.js';
 import { collectorEnergyRange, collectorRecyclingEnergy } from '../site/collector-recycling-energy.js';
 import { capitalRecyclingDemand, capitalRecyclingEnergyRange } from '../site/capital-recycling-energy.js';
 import { capitalRecoveryRange, capitalLifetimeRange, capitalLifetimeTimeline } from '../site/capital-lifetime.js';
@@ -1575,4 +1576,65 @@ test('orbital recycling plant capital uses virgin expansion stock and is funded 
   close(partialRecovery.years[2].expansionKg, firstKg * 1.5 - 150);
   assert.equal(partialRecovery.years[2].newPlantKg, 150);
   assert.throws(() => replacementTimeline(settings, { plantCapitalKg: -1 }), RangeError);
+});
+
+test('rectenna reserves remaining refined mass only when power is received', () => {
+  const rows = [
+    { harvested: 0, refined: 0, slag: 0, capital: 0, plant: 0, launcher: 0, replacement: 0 },
+    { harvested: 14, refined: 10, slag: 4, capital: 3, plant: 2, launcher: 2, replacement: 1 },
+    { harvested: 17, refined: 14, slag: 3, capital: 3, plant: 2, launcher: 1, replacement: 1 },
+    { harvested: 4, refined: 3, slag: 1, capital: 0, plant: 0, launcher: 0, replacement: 0 }
+  ];
+  const totals = { ...rows[0] };
+  const equipment = {
+    years: rows.map((annual, year) => {
+      for (const key of Object.keys(annual)) totals[key] += annual[key];
+      return { year, annual, cumulative: { ...totals } };
+    }),
+    areaTarget: 3, depletionYear: 3, deliveryFraction: 0.5, filmMassPerArea: 1
+  };
+  const radius = 57909;
+  const orbitalYears = rows.map(() => ({ area: 0 }));
+  const budget = rectennaCapitalTimeline(equipment, orbitalYears, radius, { beamedPowerPW: 4e-12 });
+  assert.equal(rectennaCapitalRange.value, 1);
+  assert.deepEqual(budget.years.map(row => row.receivedKW), [0, 4, 4, 4]);
+  assert.deepEqual(budget.years.map(row => row.annual.receiver), [0, 2, 2, 0]);
+  assert.deepEqual(budget.years.map(row => row.installedMass), [0, 2, 4, 4]);
+  assert.deepEqual(budget.years.map(row => row.unmetMass), [0, 2, 0, 0]);
+  assert.deepEqual(budget.years.map(row => row.annual.delivered), [0, 0, 2.5, 1.5]);
+  for (const row of budget.years) {
+    for (const { harvested, slag, capital, plant, launcher, replacement, receiver, delivered, undelivered } of [row.annual, row.cumulative]) {
+      assert.equal(harvested, slag + capital + plant + launcher + replacement + receiver + delivered + undelivered);
+    }
+  }
+  const noPower = rectennaCapitalTimeline(equipment, orbitalYears, radius);
+  const noMass = rectennaCapitalTimeline(equipment, orbitalYears, radius, { beamedPowerPW: 4e-12, specificMass: 0 });
+  assert.deepEqual(noPower.years.map(row => row.annual), noMass.years.map(row => row.annual));
+  assert.deepEqual(noPower.years.map(row => row.annual.delivered), [0, 1, 3.5, 1.5]);
+  assert.throws(() => rectennaCapitalTimeline(equipment, orbitalYears, radius, { specificMass: 11 }), RangeError);
+});
+
+test('rectenna received power combines prescribed beam and delivered swarm inputs', () => {
+  const settings = { ...defaults, usableMass: 50 };
+  const factory = factoryCapitalTimeline(settings, 50);
+  const slag = slagPropellantTimeline(settings, { usableOrePercent: 50 });
+  const { annual } = materialBottlenecks(settings);
+  const plant = surfacePowerPlantTimeline(factory, annual, slag);
+  const launcher = launcherCapitalTimeline(plant, annual);
+  const equipment = capitalLifetimeTimeline(launcher, factory.seedCapital);
+  const { years } = simulate(settings);
+  const options = { beamedPowerPW: 1, allocationPercent: 20, efficiencyPercent: 50 };
+  const timeline = rectennaCapitalTimeline(equipment, years, settings.radius, options);
+  const row = timeline.years[2];
+  const expectedSwarmW = shellShading(settings.radius, years[1].area).interceptedWatts * 0.2 * 0.5;
+  assert.equal(row.swarmWatts, expectedSwarmW);
+  const wattsPerPetawatt = 1e15;
+  assert.equal(row.independentWatts, wattsPerPetawatt);
+  assert.equal(row.receivedKW, (wattsPerPetawatt + expectedSwarmW) / 1000);
+  assert.equal(row.requiredMass, row.receivedKW);
+  assert.ok(row.unmetMass > 0);
+  assert.equal(timeline.depletionYear, equipment.depletionYear);
+  assert.equal(timeline.years.at(-1).cumulative.harvested, mercuryMass / 2);
+  const zero = rectennaCapitalTimeline(equipment, years, settings.radius, { ...options, specificMass: 0 });
+  assert.deepEqual(zero.years.map(row => row.area), equipment.years.map(row => row.area));
 });

@@ -60,5 +60,5 @@ export function capitalLifetimeTimeline(launcherBudget, seedMass, lifetime = cap
       installedReplacement, recovery, cumulativeRecovery, annual: annualMass, cumulative: cumulativeMass, area
     };
   });
-  return { years, lifetime, seedMass, recoveryPercent, areaTarget, depletionYear, completionYear };
+  return { years, lifetime, seedMass, recoveryPercent, areaTarget, depletionYear, completionYear, deliveryFraction, filmMassPerArea };
 }
