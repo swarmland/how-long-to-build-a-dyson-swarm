@@ -272,6 +272,43 @@ test('built chart responds to each input', async () => {
     assert.equal(await physical.getByText('Illustrative starting rate.').count(), 1);
     await page.goto(root + '/?usableMass=101&density=0&radius=1.5&seedRate=malformed');
     assert.equal(await page.locator('#result').textContent(), '403 years');
+    await page.goto(root + '/?doubling=20&efficiency=30&thickness=200');
+    await page.getByText('Edit Scenario B', { exact: true }).click();
+    const beforeComparison = await getChart();
+    await page.locator('#b-doubling').fill('1');
+    await page.locator('#b-efficiency').fill('0');
+    await page.getByText('Scenario B physical assumptions', { exact: true }).click();
+    await page.locator('#b-radius').fill('100000');
+    assert.notEqual(await getChart(), beforeComparison);
+    assert.equal(await page.locator('#doubling').inputValue(), '20');
+    assert.equal(await page.locator('#efficiency').inputValue(), '30');
+    assert.equal(await page.locator('#scenario-a-result').textContent(), 'Target reached in year 826 · Depleted in year 868');
+    assert.equal(await page.locator('#scenario-b-result').textContent(), 'Target unreachable · Depleted in year 48');
+    await inspector.fill('500');
+    const aRow = simulate({ doubling: 20, efficiency: 30, thickness: 200 }).years[500];
+    const aText = aRow.harvested.toExponential(4) + ' kg harvested · ' +
+      aRow.launched.toExponential(4) + ' kg launched · ' +
+      (aRow.area / 1e6).toExponential(4) + ' km² of collectors';
+    const bText = 'At depletion (year 48) · 3.3010e+23 kg harvested · 0.0000e+0 kg launched · 0.0000e+0 km² of collectors';
+    assert.equal(await page.locator('#scenario-a-year').textContent(), aText);
+    assert.equal(await page.locator('#scenario-b-year').textContent(), bText);
+    const comparisonAddress = new URL(page.url());
+    const restoredComparison = await browser.newPage({ viewport: size });
+    try {
+      await restoredComparison.goto(comparisonAddress.href);
+      assert.equal(await restoredComparison.locator('#doubling').inputValue(), '20');
+      assert.equal(await restoredComparison.locator('#b-doubling').inputValue(), '1');
+      assert.equal(await restoredComparison.locator('#b-radius').inputValue(), '100000');
+      assert.equal(await restoredComparison.getByLabel('Inspect year').inputValue(), '500');
+      assert.equal(await restoredComparison.locator('#scenario-a-year').textContent(), aText);
+      assert.equal(await restoredComparison.locator('#scenario-b-year').textContent(), bText);
+    } finally {
+      await restoredComparison.close();
+    }
+    await page.goto(root + '/?doubling=1&b-doubling=20&b-radius=100000&year=500');
+    assert.equal(await inspector.inputValue(), '500');
+    assert.match(await page.locator('#scenario-a-year').textContent(), /At depletion \(year 48\)/);
+    assert.equal(await page.locator('#scenario-b-result').textContent(), 'Target reached in year 817 · Depleted in year 868');
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

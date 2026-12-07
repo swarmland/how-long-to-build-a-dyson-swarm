@@ -8,6 +8,8 @@ The target 4πr² represents enough projected collector area for an ideal spheri
 
 The Physical assumptions controls use millions of kg/year for the initial rate, percent of Mercury for available mass, kg/m³ for collector density, and thousands of km for orbital radius. The shareable address preserves all seven inputs. Keep that address when exporting a single-scenario CSV, which records the three core slider settings.
 
+Open **Edit Scenario B** to choose an independent set of assumptions. Both curves use the same elapsed-year axis and show coverage relative to their own targets. The shared inspector shows each scenario's annual sample. After either scenario depletes, its values stay at the final sample. The URL restores Scenario B alongside Scenario A and the shared year.
+
 ## A published mass-budget check
 
 Armstrong and Sandberg estimate a sphere area of 4.21 × 10²² m² at Mercury’s orbit. Allocating half of Mercury’s mass to reflective surfaces gives about 3.92 kg per square metre. Their 0.5 mm figure is an equivalent uniform iron thickness for that material budget. [Armstrong and Sandberg (2013), section 4.1](https://doi.org/10.1016/j.actaastro.2013.04.002)
