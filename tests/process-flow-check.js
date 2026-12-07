@@ -211,4 +211,34 @@ export async function checkProcessFlows(page, address) {
   await ore.getByRole('slider', { name: 'Usable ore fraction' }).fill('0');
   assert.equal(await result('refiningEnergy').textContent(), '0 J');
   assert.match(await powerStatus.textContent(), /within the ideal power ceiling/);
+
+  const production = panel.getByRole('slider', { name: 'Propellant production intensity' });
+  const recovery = ore.getByRole('slider', { name: 'Recoverable slag fraction' });
+  assert.equal(await production.inputValue(), '55');
+  assert.match(await panel.getByRole('link', { name: 'U.S. DOE system energy benchmark' }).getAttribute('href'), /energy\.gov/);
+  await refiningSlider.press('Home');
+  await ore.getByRole('slider', { name: 'Usable ore fraction' }).fill('50');
+  await page.getByRole('slider', { name: 'Orbital plane-change angle' }).fill('12');
+  await page.getByRole('slider', { name: 'Specific impulse (Isp)' }).fill('2000');
+  assert.equal(await result('propellantProductionEnergy').textContent(), '0 J');
+  await recovery.fill('5');
+  const allocatedPropellant = parseFloat(await result('slagBudgetUsed').textContent());
+  assert.ok(allocatedPropellant > 0);
+  assert.equal(await result('propellantProductionIntensity').textContent(), '198000000 J/kg');
+  close(parseFloat(await result('propellantProductionEnergy').textContent()), allocatedPropellant * 198000000);
+  close(parseFloat(await result('mercuryDemand').textContent()), allocatedPropellant * 198000000);
+  assert.match(await powerStatus.textContent(), /Power-limited/);
+  const productionEvent = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const productionReport = await readFile(await (await productionEvent).path(), 'utf8');
+  assert.match(productionReport, /Propellant production intensity \| 55 \| kWh\/kg propellant/);
+  assert.match(productionReport, /U.S. DOE hydrogen system-status proxy/);
+  for (const key of ['propellantProductionIntensity','propellantProductionEnergy','mercuryDemand','mercuryEnergyShortfall']) {
+    assert.ok(productionReport.includes(await result(key).locator('..').textContent()));
+  }
+  await production.press('Home');
+  assert.equal(await result('propellantProductionEnergy').textContent(), '0 J');
+  close(parseFloat(await result('slagBudgetUsed').textContent()), allocatedPropellant);
+  assert.match(await powerStatus.textContent(), /within the ideal power ceiling/);
+  assert.equal(await page.locator('#result').textContent(), '403 years');
 }

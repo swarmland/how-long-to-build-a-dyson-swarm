@@ -1,3 +1,4 @@
+import { propellantProductionRange } from './propellant-production.js';
 import { refiningIntensityRange } from './refining-energy.js';
 import { beamedPowerRange } from './mercury-power.js';
 import { specificImpulseRange } from './ideal-propellant.js';
@@ -124,6 +125,7 @@ function canonicalState(value) {
   const hasSwarmEfficiency = Object.hasOwn(rawFlow, 'swarmEfficiency');
   const hasAssistedLaunch = Object.hasOwn(rawFlow, 'assistedLaunchPercent');
   const hasRefiningIntensity = Object.hasOwn(rawFlow, 'refiningIntensity');
+  const hasPropellantProductionIntensity = Object.hasOwn(rawFlow, 'propellantProductionIntensity');
   const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg',
     ...(hasShellCount ? ['shellCount'] : []),
     ...(hasOreFraction ? ['oreFraction'] : []),
@@ -132,7 +134,8 @@ function canonicalState(value) {
     ...(hasSwarmShare ? ['swarmShare'] : []),
     ...(hasSwarmEfficiency ? ['swarmEfficiency'] : []),
     ...(hasAssistedLaunch ? ['assistedLaunchPercent'] : []),
-    ...(hasRefiningIntensity ? ['refiningIntensity'] : [])], 'Flow settings');
+    ...(hasRefiningIntensity ? ['refiningIntensity'] : []),
+    ...(hasPropellantProductionIntensity ? ['propellantProductionIntensity'] : [])], 'Flow settings');
   if (hasRefiningIntensity && (!Number.isFinite(flow.refiningIntensity) ||
       flow.refiningIntensity < refiningIntensityRange.min || flow.refiningIntensity > refiningIntensityRange.max ||
       Number(flow.refiningIntensity.toFixed(2)) !== flow.refiningIntensity)) {
@@ -179,6 +182,8 @@ function canonicalState(value) {
       ...(hasSwarmEfficiency ? { swarmEfficiency: integer(flow.swarmEfficiency, 0, 100, 'Swarm transfer efficiency') } : {}),
       ...(hasAssistedLaunch ? { assistedLaunchPercent: integer(flow.assistedLaunchPercent, 0, 100, 'Assisted launch fraction') } : {}),
       ...(hasRefiningIntensity ? { refiningIntensity: flow.refiningIntensity } : {}),
+      ...(hasPropellantProductionIntensity ? { propellantProductionIntensity: integer(flow.propellantProductionIntensity,
+        propellantProductionRange.min, propellantProductionRange.max, 'Propellant production intensity') } : {}),
       miningJoulesPerKg: energy(flow.miningJoulesPerKg, 'Mining intensity'),
       deliveryJoulesPerKg: energy(flow.deliveryJoulesPerKg, 'Delivery intensity')
     }
