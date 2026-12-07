@@ -48,5 +48,5 @@ export function rectennaCapitalTimeline(equipment, orbitalYears, radius, {
     return { year, independentWatts, swarmWatts, receivedKW, requiredMass, installedAtStart, installedMass, unmetMass,
       annual: annualMass, cumulative: cumulativeMass, area };
   });
-  return { years, specificMass, areaTarget, depletionYear, completionYear };
+  return { years, specificMass, areaTarget, depletionYear, completionYear, deliveryFraction, filmMassPerArea };
 }

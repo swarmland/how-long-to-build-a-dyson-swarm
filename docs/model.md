@@ -340,3 +340,9 @@ The illustrative transmitter specific mass is **0.76 kg per input kW**, rounded 
 The receiver-bound allocation fraction applies to the opening active collector area's intercepted watts. Dividing by 1,000 gives the input kW used to size the transmitter. Virgin film replacement and the orbital recycling plant take priority in the newly delivered material. The transmitter uses the lesser of the remaining delivery and its unfunded target. Paid equipment carries forward and is excluded from active collector area. The selected allocation and nominal Mercury deliveries are scenario inputs to the material budget.
 
 The offline collector panel reports transmitter input power and capital for the selected year. The virgin-film Sankey separates new transmitter hardware from the recycling plant, replacement and expansion. The selected-year Markdown and live audit use the same balances and source.
+
+## Waste-heat radiator mass
+
+The illustrative radiator mass is **3.9 kg per thermal kW**, the radiator assumption in the [NASA Compass-based lunar analysis](https://ntrs.nasa.gov/api/citations/20230014839/downloads/H2%20Liq%20Pres_v1.pdf#page=12). The model uses the existing total process energy, including capital recycling, as a heat-equivalent load. Dividing annual joules by 31,536,000 seconds and 1,000 W/kW gives average thermal kW. This proxy treats the modeled energy as heat to be rejected and leaves detailed heat flows outside the calculation.
+
+The radiator target is average thermal kW times the selected kg/kW. It uses refined material left after factory, surface power, launcher, virgin replacement and receiver reservations. Installed radiator stock carries forward, and the gap is reported if material is insufficient. Without complete process energy inputs the target is unavailable and no new mass is reserved. This diagnostic uses the prescribed harvest and power results.
