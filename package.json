@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.js",
-    "test": "node --test tests/model.test.js",
+    "test": "node --test tests/model.test.js tests/simulator-snapshot.test.js",
     "check:browser": "node --test tests/browser.test.js"
   },
   "devDependencies": {
