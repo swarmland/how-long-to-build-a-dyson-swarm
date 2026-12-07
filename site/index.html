@@ -118,6 +118,7 @@
 <p>Ideal escape energy is the kinetic energy per kilogram to leave Mercury from its surface. The readout approaches zero as the modeled body disappears. <a id="escape-radius-source">NASA Mercury mean radius</a> · <a id="escape-gravity-source">CODATA gravitational constant</a> · <a id="escape-equation-source">Newtonian escape equation</a></p>
 <p>The plane-change calculation assumes circular heliocentric orbits of the same radius. <a id="plane-change-audit-source">JPL plane-change equation 7-99</a></p>
 <p>The year’s cumulative delivered film is the dry-mass equivalent for the propellant estimate. The heliocentric budget excludes Mercury surface escape, vehicle dry mass and trajectory losses. <a id="rocket-equation-source">NASA Glenn ideal rocket equation</a> · <a id="standard-gravity-source">NIST standard gravity</a></p>
+<p>The slag budget uses a hypothetical recovery fraction from the ore refining panel. Its annual and cumulative mass allocations use the same capped harvest. <a id="slag-ore-source">MESSENGER feedstock proxy</a></p>
 <dl aria-label="Substituted simulator equations"></dl>
 <p><code>expm1(x)</code> means <code>exp(x) − 1</code>.</p>
 <button id="download-equation-audit" type="button">Download Markdown audit report</button>
@@ -193,6 +194,24 @@
 <div><dt data-node="delivered">Delivered film</dt><dd data-flow-value="delivered"></dd></div>
 <div><dt data-node="undelivered">Delivery losses</dt><dd data-flow-value="undelivered"></dd></div>
 </dl>
+<section id="slag-propellant" aria-labelledby="slag-propellant-title">
+<h3 id="slag-propellant-title">Propellant limited by refining slag</h3>
+<label>Recoverable slag fraction <input id="slag-recovery" type="range" min="0" max="100" step="1" aria-describedby="slag-recovery-value slag-propellant-method"></label>
+<output id="slag-recovery-value" for="slag-recovery"></output>
+<p id="slag-propellant-method">The model treats this fraction of the current year’s slag as usable propellant. It limits delivery to the existing planned film and uses the selected heliocentric burn and specific impulse.</p>
+<p id="slag-propellant-status" role="status"></p>
+<p id="slag-propellant-coverage"></p>
+<svg viewBox="0 0 462 196" role="img" aria-label="Selected-year refining and propellant mass flows"></svg>
+<dl class="flow-values">
+<div><dt data-node="harvested">Raw harvested ore</dt><dd data-slag-mass="harvested"></dd></div>
+<div><dt data-node="refined">Refined material</dt><dd data-slag-mass="refined"></dd></div>
+<div><dt data-node="slag">Refining slag</dt><dd data-slag-mass="slag"></dd></div>
+<div><dt data-node="delivered">Delivered film</dt><dd data-slag-mass="delivered"></dd></div>
+<div><dt data-node="undelivered">Undelivered refined material</dt><dd data-slag-mass="undelivered"></dd></div>
+<div><dt data-node="propellant">Propellant consumed</dt><dd data-slag-mass="propellant"></dd></div>
+<div><dt data-node="residualSlag">Residual slag</dt><dd data-slag-mass="residualSlag"></dd></div>
+</dl>
+</section>
 </details>
 <details id="energy-return"><summary>Cumulative energy return and payback</summary>
 <div class="flow-controls">

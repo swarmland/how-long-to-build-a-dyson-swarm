@@ -1,3 +1,5 @@
+import { slagPropellantTimeline } from './slag-propellant.js';
+import { usableOreSource } from './ore-refining.js';
 import { idealPropellant, rocketEquationSource, specificImpulseRange, standardGravity,
   standardGravitySource } from './ideal-propellant.js';
 import { planeChange, planeChangeAngleRange, planeChangeSource } from './plane-change.js';
@@ -37,6 +39,12 @@ export const equationLabels = {
   propellantWetDry: 'Wet-to-dry mass ratio',
   propellantPerDryKg: 'Ideal propellant per dry kilogram',
   propellantFilm: 'Ideal propellant for cumulative film equivalent',
+  slagBudgetAvailable: 'Annual propellant available from slag',
+  slagBudgetDelivered: 'Annual constrained film delivery',
+  slagBudgetUsed: 'Annual slag propellant consumed',
+  slagBudgetPartition: 'Annual mined mass partition with propellant',
+  slagCumulativeDelivered: 'Cumulative constrained film delivery',
+  slagCumulativePartition: 'Cumulative mined mass partition with propellant',
   specificTransferEnergy: 'Signed specific orbital energy change',
   deliveredTransferEnergy: 'Orbital energy change for cumulative delivered film',
   absorbedHeat: 'PV absorbed heat flux',
@@ -57,7 +65,8 @@ export const equationLabels = {
 };
 
 export function equationAudit(settings, year, pvCoefficient = photovoltaicThermalDefaults.coefficientPercentPerK,
-  shellCount = shellCountRange.value, planeAngle = planeChangeAngleRange.value, specificImpulse = specificImpulseRange.value) {
+  shellCount = shellCountRange.value, planeAngle = planeChangeAngleRange.value, specificImpulse = specificImpulseRange.value,
+  slagBudget = slagPropellantTimeline(settings, { planeAngle, specificImpulse })) {
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model, sample, potential, coverageFraction } = auditAtYear(scenario, year);
   const { doubling, growth, initialRate, massLimit, usableMass, deliveryFraction,
@@ -74,6 +83,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   const plane = planeChange(scenario.radius, planeAngle);
   const heliocentricDeltaV = totalDeltaV + plane.deltaV;
   const propellant = idealPropellant(heliocentricDeltaV, specificImpulse, sample.launched);
+  const { annual: slagYear, cumulative: slagTotal } = slagBudget.years[year];
+  const slagRatio = slagBudget.maneuver.propellantDryRatio;
+  const slagRecovery = slagBudget.recoveryPercent;
+  const oreFraction = slagBudget.usableOrePercent;
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -114,6 +127,25 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       `expm1(${heliocentricDeltaV} m/s ÷ ${propellant.exhaustSpeed} m/s)`, `${propellant.propellantDryRatio} kg/kg`
     ],
     propellantFilm: [`${propellant.propellantDryRatio} kg/kg × ${sample.launched} kg`, `${propellant.propellantMass} kg`],
+    slagBudgetAvailable: [`${slagYear.slag} kg × ${slagRecovery}%`, `${slagYear.availablePropellant} kg`],
+    slagBudgetDelivered: [
+      slagRatio === 0 ? `${slagYear.plannedDelivery} kg (zero propellant demand)` :
+        `min(${slagYear.plannedDelivery} kg, ${slagYear.availablePropellant} kg ÷ ${slagRatio} kg/kg)`,
+      `${slagYear.delivered} kg`
+    ],
+    slagBudgetUsed: [`${slagYear.delivered} kg × ${slagRatio} kg/kg`, `${slagYear.propellant} kg`],
+    slagBudgetPartition: [
+      `${slagYear.delivered} kg delivered + ${slagYear.undelivered} kg undelivered + ${slagYear.propellant} kg propellant + ${slagYear.residualSlag} kg residual slag`,
+      `${slagYear.harvested} kg`
+    ],
+    slagCumulativeDelivered: [
+      `${slagTotal.refined} kg cumulative refined − ${slagTotal.undelivered} kg cumulative undelivered`,
+      `${slagTotal.delivered} kg`
+    ],
+    slagCumulativePartition: [
+      `${slagTotal.delivered} kg delivered + ${slagTotal.undelivered} kg undelivered + ${slagTotal.propellant} kg propellant + ${slagTotal.residualSlag} kg residual slag`,
+      `${slagTotal.harvested} kg`
+    ],
     specificTransferEnergy: [
       `${nominalSolarMassParameter} m³/s² × (${arrivalRadius} m − ${departureRadius} m) ÷ (2 × ${departureRadius} m × ${arrivalRadius} m)`,
       `${specificEnergyChange} J/kg`
@@ -158,10 +190,10 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount, planeAngle, specificImpulse, oreFraction, slagRecovery }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -174,7 +206,9 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     ['PV power temperature coefficient', pvCoefficient, '%/K'],
     ['Collector shells', shellCount, 'count'],
     ['Orbital plane-change angle', planeAngle, 'degrees'],
-    ['Specific impulse', specificImpulse, 's']
+    ['Specific impulse', specificImpulse, 's'],
+    ['Usable ore fraction', oreFraction, '%'],
+    ['Recoverable slag fraction', slagRecovery, '%']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -202,6 +236,7 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, s
     `- [NASA Mercury Fact Sheet](${mercuryRadiusSource}) for Mercury’s mass, mean radius and default orbital radius.`,
     `- [CODATA gravitational constant](${gravitationalConstantSource}) and the [Newtonian escape equation](${escapeEquationSource}) for the ideal surface escape estimate.`,
     `- [IAU 2015 Resolution B3](${solarLuminositySource}) for nominal solar luminosity and the nominal solar mass parameter.`,
+    `- [MESSENGER feedstock proxy](${usableOreSource}) for the illustrative ore fraction. Slag recovery is a hypothetical scenario input.`,
     `- [NASA Glenn ideal rocket equation](${rocketEquationSource}) and [NIST standard gravity](${standardGravitySource}) for the heliocentric propellant calculation.`,
     'The cumulative delivered film is the dry-mass equivalent. Surface escape, tanks, engines and trajectory losses are outside this ideal estimate.',
     `- [JPL plane-change equation 7-99](${planeChangeSource}) for a single equal-speed circular-orbit maneuver.`,

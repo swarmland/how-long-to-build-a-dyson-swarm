@@ -39,6 +39,13 @@ function integer(value, min, max, label) {
   return value;
 }
 
+function oreFraction(value) {
+  if (!Number.isFinite(value) || value < 0 || value > 100 || Number(value.toFixed(1)) !== value) {
+    throw new RangeError('Usable ore fraction must be between 0 and 100 percent in tenths.');
+  }
+  return value;
+}
+
 function flag(value, label) {
   if (typeof value !== 'boolean') throw new TypeError(label + ' must be true or false.');
   return value;
@@ -106,9 +113,14 @@ function canonicalState(value) {
   const horizontal = axis(grid.horizontal);
   const vertical = axis(grid.vertical);
   if (horizontal.key === vertical.key) throw new RangeError('Heatmap axes must use different inputs.');
-  const hasShellCount = Object.hasOwn(object(state.flow, 'Flow settings'), 'shellCount');
+  const rawFlow = object(state.flow, 'Flow settings');
+  const hasShellCount = Object.hasOwn(rawFlow, 'shellCount');
+  const hasOreFraction = Object.hasOwn(rawFlow, 'oreFraction');
+  const hasSlagRecovery = Object.hasOwn(rawFlow, 'slagRecovery');
   const flow = shape(state.flow, ['open', 'auditOpen', 'year', 'miningJoulesPerKg', 'deliveryJoulesPerKg',
-    ...(hasShellCount ? ['shellCount'] : [])], 'Flow settings');
+    ...(hasShellCount ? ['shellCount'] : []),
+    ...(hasOreFraction ? ['oreFraction'] : []),
+    ...(hasSlagRecovery ? ['slagRecovery'] : [])], 'Flow settings');
 
   return {
     scenarioA: a,
@@ -142,6 +154,8 @@ function canonicalState(value) {
       auditOpen: flag(flow.auditOpen, 'Audit disclosure'),
       year: integer(flow.year, 0, depletionA, 'Flow year'),
       ...(hasShellCount ? { shellCount: integer(flow.shellCount, shellCountRange.min, shellCountRange.max, 'Collector shell count') } : {}),
+      ...(hasOreFraction ? { oreFraction: oreFraction(flow.oreFraction) } : {}),
+      ...(hasSlagRecovery ? { slagRecovery: integer(flow.slagRecovery, 0, 100, 'Recoverable slag fraction') } : {}),
       miningJoulesPerKg: energy(flow.miningJoulesPerKg, 'Mining intensity'),
       deliveryJoulesPerKg: energy(flow.deliveryJoulesPerKg, 'Delivery intensity')
     }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { oreRefiningTimeline } from '../site/ore-refining.js';
 
 export async function checkOreRefining(page, address) {
@@ -14,6 +15,12 @@ export async function checkOreRefining(page, address) {
   assert.equal(await rate.inputValue(), '7.1');
   assert.equal(await panel.locator('#usable-ore-value').textContent(), '7.1% by mass');
   assert.equal(await panel.getByRole('link').getAttribute('href'), 'https://doi.org/10.1029/2012JE004178');
+  const budget = panel.locator('#slag-propellant');
+  const recovery = budget.getByRole('slider', { name: 'Recoverable slag fraction' });
+  const budgetGraph = budget.getByRole('img', { name: 'Selected-year refining and propellant mass flows' });
+  const budgetValue = async key => parseFloat(await budget.locator('[data-slag-mass="' + key + '"]').textContent());
+  assert.equal(await recovery.inputValue(), '0');
+  assert.equal(await budgetValue('propellant'), 0);
   assert.equal(await graph.locator('path').count(), 4);
 
   const value = async key => Number((await panel.locator('[data-flow-value="' + key + '"]').textContent()).split(' ')[0]);
@@ -42,4 +49,44 @@ export async function checkOreRefining(page, address) {
   assert.equal(await value('refined'), await value('undelivered'));
   assert.equal(await value('delivered'), 0);
   assert.match(await status.textContent(), /stays below the target/);
+
+  await page.locator('#efficiency').fill('60');
+  await rate.fill('50');
+  await page.getByText('Physical assumptions', { exact: true }).click();
+  await page.locator('#usableMass').fill('50');
+  await page.getByRole('slider', { name: 'Orbital plane-change angle' }).fill('12');
+  await page.getByRole('slider', { name: 'Specific impulse (Isp)' }).fill('2000');
+  await page.getByRole('slider', { name: 'Flow year' }).press('End');
+  const initialYear = await page.locator('#flow-year-number').inputValue();
+  assert.equal(await budgetValue('delivered'), 0);
+  assert.equal(await budgetValue('propellant'), 0);
+  assert.match(await budget.locator('#slag-propellant-status').textContent(), /stays below the target/);
+
+  const flow = page.locator('#process-flows');
+  const audit = flow.locator('#equation-audit');
+  await audit.locator('summary').click();
+  await recovery.fill('5');
+  const boundDelivery = await budgetValue('delivered');
+  assert.ok(boundDelivery > 0 && boundDelivery < await value('delivered'));
+  const usedPropellant = await budgetValue('propellant');
+  assert.ok(usedPropellant > 0);
+  close(boundDelivery + await budgetValue('undelivered') + usedPropellant +
+    await budgetValue('residualSlag'), await budgetValue('harvested'));
+  assert.equal(await budgetGraph.locator('path').count(), 6);
+  assert.equal(await page.locator('#flow-year-number').inputValue(), initialYear);
+  const result = key => audit.locator('[data-equation-result="' + key + '"]');
+  close(parseFloat(await result('slagBudgetDelivered').textContent()), boundDelivery);
+  close(parseFloat(await result('slagBudgetUsed').textContent()), usedPropellant);
+  close(parseFloat(await result('slagCumulativePartition').textContent()), 1.6505e23);
+  const event = page.waitForEvent('download');
+  await audit.getByRole('button', { name: 'Download Markdown audit report' }).click();
+  const report = await readFile(await (await event).path(), 'utf8');
+  assert.match(report, /Recoverable slag fraction \| 5 \| %/);
+  assert.match(report, /MESSENGER feedstock proxy/);
+  for (const key of ['slagBudgetDelivered', 'slagBudgetUsed', 'slagCumulativePartition']) {
+    assert.ok(report.includes(await result(key).locator('..').textContent()));
+  }
+  await recovery.fill('100');
+  close(await budgetValue('delivered'), await value('delivered'));
+  assert.ok(await budgetValue('delivered') > boundDelivery);
 }
