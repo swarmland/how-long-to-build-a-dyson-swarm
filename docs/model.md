@@ -374,3 +374,9 @@ For the propellant mass funded in a modeled year, electrical demand is half that
 Stationkeeping can draw the lesser of its electrical demand and intercepted swarm energy still available after the Mercury allocation and the orbital recycling draw. Average input power is the funded draw divided by the number of seconds in the modeled interval. The audit reports this draw, remaining energy and shortfall. The electrical comparison and the separate propellant material allocation can each show their own shortfall.
 
 The offline orbital energy Sankey shows the funded electrical draw separately from propellant mass. The selected-year audit and its Markdown export include the balance against intercepted energy, average draw in watts and the unmet electrical demand. Shared scenario URLs restore the specific impulse independently of transfer propulsion.
+
+## Thruster hardware mass
+
+The illustrative hardware specific mass is **1.86 kg per input kW** and terminal efficiency is **0.71**, from [NASA/TM-2008-215029, Table 1](https://ntrs.nasa.gov/api/citations/20080012739/downloads/20080012739.pdf#page=7). The budget uses annual average terminal power as a sizing proxy. It divides the mass-funded propellant's jet energy by terminal efficiency, the modeled year's seconds and 1,000 W/kW. This terminal rating sizes the thruster hardware. The earlier electrical supply calculation uses the upstream efficiency of the full propulsion system.
+
+The new reserve pays the positive difference between target and opening installed hardware, up to the newly delivered material left after replacement, recycling plant, transmitter and stationkeeping propellant. The rest goes to support and film. The installed thruster stock carries forward and contributes to the following year's dry mass. If hardware is unfunded, the shortfall is reported separately from the propellant and electrical shortfalls.

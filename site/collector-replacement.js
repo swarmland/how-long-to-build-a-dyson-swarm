@@ -1,7 +1,8 @@
 import { assumptionDefaults, auditAtYear, defaults, simulate } from './model.js';
 import { idealPropellant, specificImpulseRange } from './ideal-propellant.js';
-import { maxOperatingYears } from './energy-return.js';
+import { maxOperatingYears, modeledYearSeconds } from './energy-return.js';
 import { shellCountRange, shellShading } from './shell-shading.js';
+import { jetEnergyJ, thrusterEfficiency, thrusterMassRange } from './stationkeeping-energy.js';
 import { swarmTransferDefaults } from './swarm-power-transfer.js';
 
 export const defaultCollectorLossPercent = 0.5;
@@ -22,7 +23,7 @@ export const stationkeepingRange = Object.freeze({ min: 0, max: 1000, value: 1 }
 export function replacementTimeline(settings = {}, {
   lossPercent = defaultCollectorLossPercent, operatingYears = 0, recoveryPercent = 0, plantCapitalKg = 0,
   transmitterSpecificMass = 0, busPercent = 0, allocationPercent = swarmTransferDefaults.allocationPercent,
-  shellCount = shellCountRange.value, stationkeepingDeltaV = 0, stationkeepingIsp = specificImpulseRange.value
+  shellCount = shellCountRange.value, stationkeepingDeltaV = 0, stationkeepingIsp = specificImpulseRange.value, thrusterSpecificMass = 0
 } = {}) {
   if (!Number.isFinite(lossPercent) || lossPercent < 0 || lossPercent > 100) {
     throw new RangeError('Collector loss must be between 0% and 100%.');
@@ -55,6 +56,10 @@ export function replacementTimeline(settings = {}, {
       stationkeepingDeltaV > stationkeepingRange.max) {
     throw new RangeError('Unsupported annual stationkeeping delta-v.');
   }
+  if (!Number.isFinite(thrusterSpecificMass) || thrusterSpecificMass < thrusterMassRange.min ||
+      thrusterSpecificMass > thrusterMassRange.max) {
+    throw new RangeError('Unsupported thruster specific mass.');
+  }
   const { exhaustSpeed, propellantDryRatio } = idealPropellant(stationkeepingDeltaV, stationkeepingIsp, 1);
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model: { filmMassPerArea } } = auditAtYear(scenario, 0);
@@ -65,7 +70,7 @@ export function replacementTimeline(settings = {}, {
   const busFraction = busPercent / 100;
   const years = [];
   const addsOperationalCosts = busFraction > 0 || stationkeepingDeltaV > 0;
-  const cumulative = { delivered: 0, replacement: 0, plant: 0, transmitter: 0, stationkeeping: 0, support: 0, expansion: 0 };
+  const cumulative = { delivered: 0, replacement: 0, plant: 0, transmitter: 0, stationkeeping: 0, thruster: 0, support: 0, expansion: 0 };
   let activeArea = 0;
   let completionYear = null;
   let capitalTargetKg = 0;
@@ -97,12 +102,18 @@ export function replacementTimeline(settings = {}, {
     const newTransmitterKg = Math.min(afterRecyclingPlantKg, Math.max(0, transmitterTargetKg - openingTransmitterKg));
     installedTransmitterKg += newTransmitterKg;
     const unfundedTransmitterKg = Math.max(0, transmitterTargetKg - installedTransmitterKg);
-    const openingDryKg = previousArea * filmMassPerArea + cumulative.support;
+    const openingThrusterKg = cumulative.thruster;
+    const openingDryKg = previousArea * filmMassPerArea + cumulative.support + openingThrusterKg;
     const stationkeepingDemandKg = openingDryKg * propellantDryRatio;
     const afterTransmitterKg = afterRecyclingPlantKg - newTransmitterKg;
     const stationkeepingDrawKg = Math.min(afterTransmitterKg, stationkeepingDemandKg);
     const stationkeepingShortfallKg = stationkeepingDemandKg - stationkeepingDrawKg;
-    const expansionPackageKg = afterTransmitterKg - stationkeepingDrawKg;
+    const afterPropellantKg = afterTransmitterKg - stationkeepingDrawKg;
+    const thrusterKW = jetEnergyJ(stationkeepingDrawKg, exhaustSpeed) / thrusterEfficiency / modeledYearSeconds / 1000;
+    const thrusterTargetKg = thrusterKW * thrusterSpecificMass;
+    const newThrusterKg = Math.min(afterPropellantKg, Math.max(0, thrusterTargetKg - openingThrusterKg));
+    const installedThrusterKg = openingThrusterKg + newThrusterKg;
+    const expansionPackageKg = afterPropellantKg - newThrusterKg;
     const supportKg = expansionPackageKg * busFraction;
     const expansionKg = expansionPackageKg - supportKg;
     const installedFilmKg = !addsOperationalCosts
@@ -120,6 +131,7 @@ export function replacementTimeline(settings = {}, {
     cumulative.plant += newPlantKg;
     cumulative.transmitter += newTransmitterKg;
     cumulative.stationkeeping += stationkeepingDrawKg;
+    cumulative.thruster = installedThrusterKg;
     cumulative.support += supportKg;
     cumulative.expansion += expansionKg;
     years.push({
@@ -127,9 +139,11 @@ export function replacementTimeline(settings = {}, {
       replacementKg, expansionPackageKg, supportKg, expansionKg, unfundedKg, capitalTargetKg, openingPlantKg, newPlantKg, installedPlantKg,
       unfundedPlantKg, allocatedKW, transmitterTargetKg, openingTransmitterKg, newTransmitterKg,
       installedTransmitterKg, unfundedTransmitterKg, openingDryKg, stationkeepingDemandKg, stationkeepingDrawKg,
-      stationkeepingShortfallKg, grossArea, activeArea, cumulative: { ...cumulative }
+      stationkeepingShortfallKg, grossArea, activeArea, cumulative: { ...cumulative },
+      thruster: { terminalKW: thrusterKW, targetKg: thrusterTargetKg, openingKg: openingThrusterKg,
+        reservedKg: newThrusterKg, installedKg: installedThrusterKg, unfundedKg: Math.max(0, thrusterTargetKg - installedThrusterKg) }
     });
   }
   return { years, depletionYear, completionYear, areaTarget, filmMassPerArea, lossFraction, recoveryPercent, plantCapitalKg, transmitterSpecificMass, busPercent, allocationPercent, shellCount,
-    stationkeepingDeltaV, stationkeepingIsp, stationkeepingExhaustSpeed: exhaustSpeed, stationkeepingPropellantRatio: propellantDryRatio };
+    stationkeepingDeltaV, stationkeepingIsp, thrusterSpecificMass, stationkeepingExhaustSpeed: exhaustSpeed, stationkeepingPropellantRatio: propellantDryRatio };
 }
