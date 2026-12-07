@@ -96,6 +96,26 @@ test('built chart responds to each input', async () => {
       assert.equal(await fresh.locator('#efficiency').inputValue(), '0');
       assert.equal(await fresh.locator('#thickness').inputValue(), '100');
     } finally { await fresh.close(); }
+    await page.goto(root);
+    await page.getByText('Year-by-year results', {exact:true}).click();
+    for (const settings of [defaults, {doubling: 20, efficiency: 0, thickness: 200}]) {
+      for (const [key, value] of Object.entries(settings)) await page.locator('#' + key).fill(String(value));
+      const downloadEvent = page.waitForEvent('download');
+      await page.getByRole('button', {name:'Download annual data (CSV)'}).click();
+      const download = await downloadEvent;
+      assert.equal(download.suggestedFilename(), 'mercury-swarm.csv');
+      const csv = await readFile(await download.path(), 'utf8');
+      const [header, ...lines] = csv.trimEnd().split(/\r?\n/);
+      assert.equal(header, 'year,harvested_kg,launched_kg,collector_area_m2,doubling_years,delivery_percent,thickness_um');
+      // Test exact CSV round-tripping against the engine in the exporting runtime.
+      const years = await page.evaluate(async values => {
+        const { simulate } = await import('./model.js');
+        return simulate(values).years;
+      }, settings);
+      assert.equal(lines.length, years.length);
+      years.forEach((row, index) => assert.deepEqual(lines[index].split(',').map(Number),
+        [row.year, row.harvested, row.launched, row.area, settings.doubling, settings.efficiency, settings.thickness]));
+    }
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }
