@@ -1,3 +1,4 @@
+import { radiatorCapitalRange, radiatorCapitalTimeline } from '../site/radiator-capital.js';
 import { rectennaCapitalRange, rectennaCapitalTimeline } from '../site/rectenna-capital.js';
 import { collectorEnergyRange, collectorRecyclingEnergy } from '../site/collector-recycling-energy.js';
 import { capitalRecyclingDemand, capitalRecyclingEnergyRange } from '../site/capital-recycling-energy.js';
@@ -1675,4 +1676,64 @@ test('transmitter reserve uses allocated input power and only undedicated virgin
   assert.equal(binding.years[2].expansionKg, 0);
   assert.ok(binding.years[2].unfundedTransmitterKg > 0);
   assert.throws(() => replacementTimeline(settings, { transmitterSpecificMass: -1 }), RangeError);
+});
+
+test('radiator stock uses heat-equivalent annual energy and only the remaining refined material', () => {
+  const amounts = [
+    { harvested: 0, refined: 0, slag: 0, capital: 0, plant: 0, launcher: 0, replacement: 0, receiver: 0 },
+    { harvested: 14, refined: 10, slag: 4, capital: 2, plant: 2, launcher: 1, replacement: 1, receiver: 2 },
+    { harvested: 14, refined: 10, slag: 4, capital: 1, plant: 1, launcher: 1, replacement: 1, receiver: 1 },
+    { harvested: 3, refined: 2, slag: 1, capital: 0, plant: 0, launcher: 0, replacement: 0, receiver: 0 }
+  ];
+  const totals = { ...amounts[0] };
+  const receiver = {
+    years: amounts.map((annual, year) => {
+      for (const key of Object.keys(annual)) totals[key] += annual[key];
+      return { year, annual, cumulative: { ...totals } };
+    }),
+    areaTarget: 3, depletionYear: 3, deliveryFraction: 0.5, filmMassPerArea: 1
+  };
+  const annualKW = 31_536_000_000;
+  const recyclingJ = 25 * 4_327_200;
+  const power = { years: [0, annualKW, annualKW - recyclingJ, null].map(demandJ => ({ demandJ })) };
+  const equipment = { years: [0, 0, 25, 0].map(recovered => ({ recovery: { recovered } })) };
+  const radiator = radiatorCapitalTimeline(receiver, power, equipment);
+  assert.equal(radiatorCapitalRange.value, 3.9);
+  assert.deepEqual(radiator.years.map(row => row.thermalKW), [0, 1, 1, null]);
+  assert.deepEqual(radiator.years.map(row => row.requiredMass), [0, 3.9, 3.9, null]);
+  assert.deepEqual(radiator.years.map(row => row.annual.radiator), [0, 2, 1.9, 0]);
+  assert.deepEqual(radiator.years.map(row => row.installedMass), [0, 2, 3.9, 3.9]);
+  assert.deepEqual(radiator.years.map(row => row.unmetMass), [0, 1.9, 0, null]);
+  for (const row of radiator.years) {
+    for (const { harvested, slag, capital, plant, launcher, replacement, receiver, radiator, delivered, undelivered } of [row.annual, row.cumulative]) {
+      assert.ok(Math.abs(harvested - (slag + capital + plant + launcher + replacement + receiver + radiator + delivered +
+        undelivered)) <= harvested * 1e-14);
+    }
+  }
+  const zero = radiatorCapitalTimeline(receiver, power, equipment, { specificMass: 0 });
+  assert.deepEqual(zero.years.map(row => row.annual.delivered), [0, 1, 2.5, 1]);
+  assert.throws(() => radiatorCapitalTimeline(receiver, power, equipment, { specificMass: -1 }), RangeError);
+});
+
+test('radiator demand matches the existing annual process demand without modifying the scenario', () => {
+  const scenario = { ...defaults, usableMass: 50 };
+  const factory = factoryCapitalTimeline(scenario, 50);
+  const slag = slagPropellantTimeline(scenario, { usableOrePercent: 50 });
+  const { annual } = materialBottlenecks(scenario);
+  const plant = surfacePowerPlantTimeline(factory, annual, slag, { miningJoulesPerKg: 1e5, deliveryJoulesPerKg: 0,
+    refiningIntensity: 0, propellantProductionIntensity: 0 });
+  const launcher = launcherCapitalTimeline(plant, annual);
+  const equipment = capitalLifetimeTimeline(launcher, factory.seedCapital, 1, 90);
+  const { years } = simulate(scenario);
+  const receiver = rectennaCapitalTimeline(equipment, years, scenario.radius);
+  const radiator = radiatorCapitalTimeline(receiver, plant, equipment);
+  const zero = radiatorCapitalTimeline(receiver, plant, equipment, { specificMass: 0 });
+  const first = radiator.years[1];
+  assert.equal(first.heatJ, plant.years[1].demandJ + 378_000_000 * 4_327_200);
+  assert.equal(first.thermalKW, first.heatJ / (31_536_000 * 1000));
+  assert.equal(first.requiredMass, first.thermalKW * 3.9);
+  assert.ok(first.annual.radiator > 0);
+  assert.equal(radiator.depletionYear, receiver.depletionYear);
+  assert.equal(radiator.years.at(-1).cumulative.harvested, mercuryMass / 2);
+  assert.deepEqual(zero.years.map(row => row.area), receiver.years.map(row => row.area));
 });
