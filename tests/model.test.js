@@ -1,5 +1,6 @@
 import test from 'node:test';
 import { sweepCompletion } from '../site/sensitivity.js';
+import { runMonteCarlo, sampleScenarios } from '../site/monte-carlo.js';
 import assert from 'node:assert/strict';
 import { simulate, defaults, mercuryMass, targetArea } from '../site/model.js';
 
@@ -128,4 +129,55 @@ test('completion sensitivity keeps unreachable outcomes and bound-clipped values
   assert.deepEqual(efficiency.low, { value: 0, completionYear: null, delta: null });
   assert.deepEqual(efficiency.high, { value: 1, completionYear: null, delta: null });
   assert.deepEqual(sweepCompletion({ efficiency: 0 }), zero);
+});
+
+
+test('seeded Monte Carlo uses the clipped ranges and the capped Mercury model', () => {
+  const options = { seed: 1, sampleCount: 10, uncertaintyPercent: 20 };
+  const settings = { thickness: 1740 };
+  const draws = sampleScenarios(settings, options);
+  assert.deepEqual(draws, sampleScenarios(settings, options));
+  assert.notDeepEqual(draws, sampleScenarios(settings, { ...options, seed: 2 }));
+  assert.deepEqual(draws[0], {
+    doubling: 9, efficiency: 57, thickness: 1743, seedRate: 1082, usableMass: 81, density: 2559, radius: 64274
+  });
+  for (const sample of draws) {
+    assert.ok(sample.usableMass >= 80 && sample.usableMass <= 100);
+    assert.ok(sample.thickness >= 1392 && sample.thickness <= 2088);
+    assert.ok(simulate(sample).years.every(row =>
+      row.launched <= row.harvested && row.harvested <= mercuryMass * (sample.usableMass / 100)));
+  }
+  assert.throws(() => sampleScenarios({ radius: 9999 }, options), RangeError);
+  assert.throws(() => sampleScenarios({}, { sampleCount: 513 }), RangeError);
+});
+
+test('Monte Carlo nearest ranks preserve the unreachable tail and the depletion plateau', () => {
+  const result = runMonteCarlo({ thickness: 1740 }, { seed: 1, sampleCount: 10, uncertaintyPercent: 20 });
+  assert.equal(result.completedCount, 3);
+  assert.deepEqual(result.completion, { p10: 399, p50: null, p90: null });
+  assert.equal(result.years.at(-1).year, 524);
+  const terminal = result.years.at(-1);
+  // Independently computed with a decimal closed-form harvest and the fixed seeded draws.
+  assert.ok(Math.abs(terminal.p10 - 46.05204230082776) < 1e-10);
+  assert.ok(Math.abs(terminal.p50 - 74.9640776367175) < 1e-10);
+  assert.ok(Math.abs(terminal.p90 - 123.90321039899015) < 1e-10);
+  let previous = { p10: 0, p50: 0, p90: 0 };
+  for (const row of result.years) {
+    assert.ok(row.p10 <= row.p50 && row.p50 <= row.p90);
+    assert.ok(row.p10 >= previous.p10 && row.p50 >= previous.p50 && row.p90 >= previous.p90);
+    previous = row;
+  }
+});
+
+test('zero Monte Carlo uncertainty exactly reproduces the deterministic timeline', () => {
+  for (const settings of [defaults, { ...defaults, efficiency: 0 }]) {
+    const actual = runMonteCarlo(settings, { uncertaintyPercent: 0, seed: 0, sampleCount: 4 });
+    const model = simulate(settings);
+    assert.equal(actual.completedCount, settings.efficiency ? 4 : 0);
+    assert.deepEqual(actual.completion, { p10: model.completionYear, p50: model.completionYear, p90: model.completionYear });
+    assert.deepEqual(actual.years, model.years.map(({ year, area }) => {
+      const coverage = 100 * area / model.areaTarget;
+      return { year, p10: coverage, p50: coverage, p90: coverage };
+    }));
+  }
 });
