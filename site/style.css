@@ -158,6 +158,9 @@
 #collector-replacement [data-node="stationkeepingEnergy"],#collector-replacement [data-flow="stationkeepingEnergy"] {--flow-color:#c4b2f4}
 #collector-replacement [data-node="stationkeeping"],#collector-replacement [data-flow="stationkeeping"] {--flow-color:#c4b2f4}
 #collector-replacement [data-node="thruster"],#collector-replacement [data-flow="thruster"] {--flow-color:#e3aad1}
+#thruster-heat [data-node="input"],#thruster-heat [data-node="jet"],#thruster-heat [data-flow="jet"] {--flow-color:#9edbb5}
+#thruster-heat [data-node="thrusterHeat"],#thruster-heat [data-flow="thrusterHeat"] {--flow-color:#efb58f}
+#thruster-heat [data-node="processingHeat"],#thruster-heat [data-flow="processingHeat"] {--flow-color:#e3aad1}
 #collector-replacement [data-node="support"],#collector-replacement [data-flow="support"] {--flow-color:#f1ce7d}
 #collector-replacement [data-node="expansion"],#collector-replacement [data-flow="expansion"] {--flow-color:#add9e7}
 .replacement-audit {display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2.5fr);gap:.55rem .85rem}

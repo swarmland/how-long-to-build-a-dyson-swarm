@@ -33,6 +33,10 @@ export async function checkCollectorReplacement(page, address) {
   assert.equal(await stationkeepingIsp.inputValue(), '4190');
   const thrusterMass = panel.getByRole('slider', { name: 'Thruster specific mass' });
   assert.equal(await thrusterMass.inputValue(), '1.86');
+  const terminalEfficiency = panel.getByRole('slider', { name: 'Thruster terminal efficiency' });
+  assert.equal(await terminalEfficiency.inputValue(), '71');
+  assert.match(await panel.getByRole('link', { name: 'NASA NEXT terminal efficiency' }).getAttribute('href'),
+    /20080012739.*page=7/);
   assert.match(await panel.getByRole('link', { name: 'NASA NEXT thruster mass and terminal efficiency' }).getAttribute('href'),
     /20080012739.*page=7/);
   await thrusterMass.press('Home');
@@ -427,4 +431,58 @@ export async function checkCollectorReplacement(page, address) {
   await page.reload();
   if (!await thrusterMass.isVisible()) await panel.locator('summary').click();
   assert.equal(await thrusterMass.inputValue(), '5.25');
+
+  await status.filter({ hasText: /Mercury depletion in year 444/ }).waitFor({ state: 'visible' });
+  await rate.press('Home');
+  await transmitter.press('Home');
+  await stationkeeping.fill('1');
+  if (!await mercury.isVisible()) await process.locator(':scope > summary').click();
+  await mercury.fill('50');
+  await inspect.fill('2');
+  const nominalDemand = await value('stationkeepingElectricDemand');
+  const nominalTerminalKW = await value('thrusterPower');
+  const nominalJetJ = await value('jetEnergy');
+  await terminalEfficiency.fill('50');
+  close(await value('stationkeepingElectricDemand'), nominalDemand * 0.71 / 0.5);
+  close(await value('thrusterPower'), nominalTerminalKW * 0.71 / 0.5);
+  close(await value('jetEnergy'), nominalJetJ);
+  const heatGroup = panel.locator('#thruster-heat');
+  const heatGraph = heatGroup.getByRole('img');
+  const jet = await diagramMass(heatGroup, 'jet');
+  const thrusterHeat = await diagramMass(heatGroup, 'thrusterHeat');
+  const processingHeat = await diagramMass(heatGroup, 'processingHeat');
+  close(await diagramMass(heatGroup, 'input'), jet + thrusterHeat + processingHeat);
+  close(await diagramMass(heatGroup, 'input'), await value('stationkeepingElectricDraw'));
+  close(await value('thermalPower'), (thrusterHeat + processingHeat) / 31536000);
+  close(thrusterHeat, jet);
+  assert.ok(processingHeat > 0);
+  assert.equal(await heatGraph.locator('path').count(), 3);
+
+  await terminalEfficiency.press('End');
+  assert.equal(await value('thrusterHeat'), 0);
+  assert.ok(await value('processingHeat') > 0);
+  assert.equal(await heatGraph.locator('path[data-flow="thrusterHeat"]').count(), 0);
+  await terminalEfficiency.fill('55');
+  await mercury.fill('100');
+  assert.equal(await value('thermalPower'), 0);
+  assert.equal(await value('jetEnergy'), 0);
+  assert.ok(await value('stationkeepingElectricShortfall') > 0);
+  assert.equal(await heatGraph.locator('path').count(), 0);
+  assert.equal(await inspect.inputValue(), '2');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const heatDownload = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Download collector replacement audit' }).click();
+  const heatReport = await readFile(await (await heatDownload).path(), 'utf8');
+  assert.match(heatReport, /Thruster terminal efficiency 55%/);
+  assert.match(heatReport, /20080012739/);
+  for (const key of ['systemEfficiency', 'terminalEnergy', 'jetEnergy', 'thrusterHeat', 'processingHeat', 'thermalPower']) {
+    assert.ok(heatReport.includes(await read(key)));
+  }
+  const heatUrl = new URL(page.url());
+  const heatParams = heatUrl.protocol === 'file:' ? new URLSearchParams(heatUrl.hash.slice(1)) : heatUrl.searchParams;
+  assert.equal(heatParams.get('thruster-efficiency'), '55');
+  await page.goto(heatUrl.href);
+  await page.reload();
+  if (!await terminalEfficiency.isVisible()) await panel.locator('summary').click();
+  assert.equal(await terminalEfficiency.inputValue(), '55');
 }
