@@ -178,3 +178,11 @@ Zero degrees requires no burn. At 60° the impulse magnitude equals the local ci
 The modeled speed and heliocentric energy are equal before and after the burn. The result is a diagnostic for a chosen orbit pair, separate from the coplanar Hohmann calculation, optimization of combined maneuvers and the material timeline.
 
 Under Physical assumptions, the offline simulator accepts a whole angle in degrees. The angle follows shared URLs and is optional in version 1 snapshots. Without an angle, the estimate uses 0°.
+
+## Ideal propellant for the heliocentric maneuvers
+
+The ideal sequence starts in a Sun-centered circular orbit at Mercury’s semimajor axis. Add the existing two-burn coplanar transfer delta-v and the magnitude of one plane change after arrival. Mercury surface escape describes a different initial condition and is outside this heliocentric budget.
+
+For constant specific impulse Isp in seconds, equivalent exhaust speed is **vₑ = g₀ Isp** in m/s. The [NIST standard acceleration of gravity](https://physics.nist.gov/cgi-bin/cuu/Value?gn=) defines the conversion g₀ = 9.80665 m/s² and represents a unit convention here. [NASA Glenn’s ideal rocket equation](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/ideal-rocket-equation/) gives **wet mass / dry mass = exp(Δv_total / vₑ)**. Wet mass includes the propellant. The propellant mass per kilogram of dry mass is **expm1(Δv_total / vₑ)**. The illustrative 350 s default follows the NASA Glenn example.
+
+The dry-mass basis can be one kilogram or the selected year’s cumulative delivered film treated as a dry-mass equivalent. The latter excludes tanks, engines, staging and losses. This idealized scaling can imply very large mass ratios and does not establish a feasible mission or feed back into the material timeline.

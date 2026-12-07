@@ -1,3 +1,4 @@
+import { heliocentricPropellant, idealPropellant, standardGravity } from '../site/ideal-propellant.js';
 import { planeChange } from '../site/plane-change.js';
 import { mercurySurfaceEscape } from '../site/mercury-escape.js';
 import { shellShading } from '../site/shell-shading.js';
@@ -907,4 +908,40 @@ test('ideal circular plane change matches independent velocity-vector difference
     assert.throws(() => planeChange(radius, invalid), RangeError);
   }
   assert.throws(() => planeChange(0, 60), RangeError);
+});
+
+test('the ideal rocket equation estimates propellant for the sequential heliocentric maneuver budget', () => {
+  const exhaustSpeed = 9.80665 * 350;
+  assert.equal(standardGravity, 9.80665);
+  const zero = heliocentricPropellant(57909, 0, 350, 125);
+  assert.equal(zero.totalDeltaV, 0);
+  assert.equal(zero.propellantMass, 0);
+  assert.equal(zero.wetDryRatio, 1);
+  const ratioTwo = idealPropellant(exhaustSpeed * Math.log(2), 350, 125);
+  assert.equal(ratioTwo.exhaustSpeed, exhaustSpeed);
+  assert.equal(ratioTwo.wetDryRatio, 2);
+  assert.ok(Math.abs(ratioTwo.propellantMass - 125) < 1e-12);
+  const tiny = idealPropellant(exhaustSpeed * 1e-20, 350, 1);
+  assert.ok(Math.abs(tiny.propellantDryRatio / 1e-20 - 1) < 1e-15);
+
+  const result = heliocentricPropellant(115818, 60, 1000, 5);
+  assert.ok(Math.abs(result.transferDeltaV - 13617.565933067093) < 1e-8);
+  assert.ok(Math.abs(result.planeDeltaV - 33850.71033322226) < 1e-8);
+  assert.ok(Math.abs(result.totalDeltaV - 47468.27626628935) < 1e-8);
+  assert.ok(Math.abs(Math.log(result.wetDryRatio) * result.exhaustSpeed - result.totalDeltaV) < 1e-8);
+  assert.equal(result.propellantMass, result.propellantDryRatio * 5);
+  assert.ok(heliocentricPropellant(115818, 60, 2000, 5).propellantMass < result.propellantMass);
+  assert.equal(heliocentricPropellant(115818, 60, 1000, 0).propellantMass, 0);
+
+  for (const radius of [10000, 57909, 200000]) {
+    for (const angle of [0, 60, 180]) {
+      for (const isp of [100, 350, 10000]) {
+        assert.ok(Number.isFinite(heliocentricPropellant(radius, angle, isp, mercuryMass).propellantMass));
+      }
+    }
+  }
+  assert.throws(() => idealPropellant(-1, 350, 1), RangeError);
+  assert.throws(() => idealPropellant(1, 0, 1), RangeError);
+  assert.throws(() => idealPropellant(1, 350, -1), RangeError);
+  assert.throws(() => idealPropellant(Number.MAX_VALUE, 350, 1), RangeError);
 });
