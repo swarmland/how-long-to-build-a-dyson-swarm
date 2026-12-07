@@ -27,6 +27,11 @@ export async function checkCollectorReplacement(page, address) {
   const transmitter = panel.getByRole('slider', { name: 'Orbital transmitter specific mass' });
   assert.equal(await transmitter.inputValue(), '0.76');
   assert.match(await panel.getByRole('link', { name: 'NASA orbital transmission mass budget' }).getAttribute('href'), /19760008509.*page=127/);
+  const support = panel.getByRole('slider', { name: 'Collector structural support' });
+  assert.equal(await support.inputValue(), '47.5');
+  assert.match(await panel.getByRole('link', { name: 'NASA concentrator structural mass budget' }).getAttribute('href'),
+    /19880017013.*page=62/);
+  await support.press('Home');
   await transmitter.press('Home');
   await plant.press('Home');
   await recovery.press('Home');
@@ -232,4 +237,46 @@ export async function checkCollectorReplacement(page, address) {
   await page.locator('#efficiency').fill('0');
   assert.equal(await value('active'), 0);
   assert.match(await status.textContent(), /stays below the target/);
+
+  await page.locator('#efficiency').fill('60');
+  await rate.press('Home');
+  await transmitter.press('Home');
+  await inspect.fill('1');
+  assert.equal(await diagramMass(virginGroup, 'support'), 0);
+  const firstDelivery = await diagramMass(virginGroup, 'delivered');
+  close(await diagramMass(virginGroup, 'expansion'), firstDelivery);
+  await support.fill('47.5');
+  close(await value('support'), firstDelivery * 0.475);
+  close(await value('expansion'), firstDelivery * 0.525);
+  assert.equal(await virginGraph.locator('path[data-flow="support"]').count(), 1);
+
+  await inspect.fill('2');
+  const secondDelivery = await diagramMass(virginGroup, 'delivered');
+  close(await diagramMass(virginGroup, 'support') + await diagramMass(virginGroup, 'expansion'), secondDelivery);
+  close(await value('deliveryBalance'), secondDelivery);
+  close(await value('cumulativeDelivery'), firstDelivery + secondDelivery);
+  assert.match(await read('cumulativeDelivery'), /structural support.*expansion film/);
+  const supportDownload = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Download collector replacement audit' }).click();
+  const supportReport = await readFile(await (await supportDownload).path(), 'utf8');
+  assert.match(supportReport, /Collector structural support 47.5% of the expansion package/);
+  assert.match(supportReport, /19880017013.*page=62/);
+  for (const key of ['support', 'expansion', 'deliveryBalance', 'cumulativeDelivery']) {
+    assert.ok(supportReport.includes(await read(key)));
+  }
+
+  await support.press('End');
+  close(await diagramMass(virginGroup, 'support'), secondDelivery);
+  assert.equal(await diagramMass(virginGroup, 'expansion'), 0);
+  assert.equal(await value('active'), 0);
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  await support.fill('25');
+  const shared = new URL(page.url());
+  const sharedParams = shared.protocol === 'file:' ? new URLSearchParams(shared.hash.slice(1)) : shared.searchParams;
+  assert.equal(sharedParams.get('collector-support'), '25');
+  await page.goto(shared.href);
+  await page.reload();
+  if (!await support.isVisible()) await panel.locator('summary').click();
+  assert.equal(await support.inputValue(), '25');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
 }

@@ -110,6 +110,7 @@ function syncAddress() {
   const params = fromDisk ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
   const parameters = {
     ...settings, ...monteCarlo.shareParameters(), ...parameterGrid.shareParameters(), ...processFlows.shareParameters(),
+    ...collectorReplacement?.shareParameters(),
     'pv-coefficient': pvCoefficient,
     'plane-angle': planeAngle,
     isp: specificImpulse,
@@ -595,7 +596,7 @@ function syncProcessFlows() {
 const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
   downloadFile, syncProcessFlows, downloadCsv, () => ({ pvCoefficient, planeAngle, specificImpulse }));
 collectorReplacement = collectorReplacementPanel(document.querySelector('#collector-replacement'), () => settings, downloadFile,
-  processFlows.swarmAllocation);
+  processFlows.swarmAllocation, query, syncAddress);
 const goalSeek = goalSeekPanel(document.querySelector('#goal-seek'), controlFields, () => settings, applyScenarioA);
 snapshotTools(document.querySelector('#snapshot-tools'), () => ({
   scenarioA: settings,

@@ -1,5 +1,5 @@
 import {
-  collectorLossSource, collectorRecoveryRange, collectorRecoverySource, defaultCollectorLossPercent, orbitalPlantCapitalRange, orbitalPlantCapitalSource, replacementTimeline, transmitterMassRange, transmitterMassSource
+  collectorBusRange, collectorBusSource, collectorLossSource, collectorRecoveryRange, collectorRecoverySource, defaultCollectorLossPercent, orbitalPlantCapitalRange, orbitalPlantCapitalSource, replacementTimeline, transmitterMassRange, transmitterMassSource
 } from './collector-replacement.js';
 import { collectorEnergyRange, collectorEnergySource, collectorRecyclingEnergy } from './collector-recycling-energy.js';
 import { joulesPerKilowattHour } from './refining-energy.js';
@@ -11,7 +11,12 @@ function drawFilm(group, quantities, root, branches) {
   showQuantities(group, quantities, 'kg');
 }
 
-export function collectorReplacementPanel(panel, getSettings, downloadFile, getSwarmAllocation) {
+function deliveryBalance({ delivered, replacement, plant, transmitter, support, expansion }) {
+  return replacement + ' kg virgin replacement + ' + plant + ' kg recycling plant + ' + transmitter +
+    ' kg transmitter + ' + support + ' kg structural support + ' + expansion + ' kg expansion film = ' + delivered + ' kg delivered';
+}
+
+export function collectorReplacementPanel(panel, getSettings, downloadFile, getSwarmAllocation, query, syncAddress) {
   const rate = panel.querySelector('#collector-loss');
   const rateValue = panel.querySelector('#collector-loss-value');
   const recovery = panel.querySelector('#collector-film-recovery');
@@ -22,6 +27,8 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   const plantMassNumber = panel.querySelector('#collector-plant-mass-number');
   const transmitter = panel.querySelector('#collector-transmitter-mass');
   const transmitterValue = panel.querySelector('#collector-transmitter-mass-value');
+  const bus = panel.querySelector('#collector-support-share');
+  const busValue = panel.querySelector('#collector-support-share-value');
   const kilograms = new Intl.NumberFormat('en-US');
   const energyGroup = panel.querySelector('#collector-orbital-energy');
   const energyStatus = panel.querySelector('#collector-orbital-energy-status');
@@ -45,6 +52,12 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   panel.querySelector('#collector-plant-mass-source').href = orbitalPlantCapitalSource;
   panel.querySelector('#collector-transmitter-source').href = transmitterMassSource;
   Object.assign(transmitter, transmitterMassRange);
+  panel.querySelector('#collector-support-source').href = collectorBusSource;
+  const savedShare = query.get('collector-support');
+  const busPercent = Number(savedShare);
+  Object.assign(bus, collectorBusRange);
+  if (savedShare?.trim() && Number.isFinite(busPercent) && busPercent >= collectorBusRange.min &&
+      busPercent <= collectorBusRange.max) bus.value = busPercent;
   panel.querySelector('#collector-recycling-energy-source').href = collectorEnergySource;
   horizon.max = maxOperatingYears;
 
@@ -105,17 +118,23 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       ' kg = ' + row.installedTransmitterKg + ' kg';
     values.transmitterGap.textContent = 'max(0, ' + row.transmitterTargetKg + ' kg − ' + row.installedTransmitterKg +
       ' kg) = ' + row.unfundedTransmitterKg + ' kg';
-    values.expansion.textContent = row.deliveredKg + ' kg − ' + row.replacementKg + ' kg − ' + row.newPlantKg + ' kg − ' + row.newTransmitterKg +
-      ' kg = ' + row.expansionKg + ' kg';
-    const activeExpression = timeline.lossFraction === 0 || recoveryPercent === 100 ?
+    const delivery = { delivered: row.deliveredKg, replacement: row.replacementKg, plant: row.newPlantKg,
+      transmitter: row.newTransmitterKg, support: row.supportKg, expansion: row.expansionKg };
+    values.support.textContent = row.expansionPackageKg + ' kg × ' + timeline.busPercent + '% = ' + row.supportKg + ' kg';
+    values.expansion.textContent = row.expansionPackageKg + ' kg − ' + row.supportKg + ' kg = ' + row.expansionKg + ' kg';
+    values.deliveryBalance.textContent = deliveryBalance(delivery);
+    values.cumulativeDelivery.textContent = deliveryBalance(row.cumulative);
+    const zeroSupportExpression = timeline.lossFraction === 0 || recoveryPercent === 100 ?
       row.grossArea + ' m² − (' + row.installedPlantKg + ' kg + ' + row.installedTransmitterKg + ' kg) ÷ ' + filmMassPerArea + ' kg/m²' :
       row.previousArea + ' m² − ' + row.lostArea + ' m² + ((' + row.deliveredKg + ' kg − ' + row.newPlantKg + ' kg − ' + row.newTransmitterKg +
       ' kg + ' + row.recoveredKg + ' kg) ÷ ' + filmMassPerArea + ' kg/m²)';
+    const activeExpression = timeline.busPercent === 0 ? zeroSupportExpression :
+      'min(' + row.grossArea + ' m², ' + row.previousArea + ' m² − ' + row.lostArea + ' m² + (' +
+      row.replacementKg + ' kg + ' + row.recoveredKg + ' kg + ' + row.expansionKg + ' kg) ÷ ' + filmMassPerArea + ' kg/m²)';
     values.active.textContent = activeExpression + ' = ' + row.activeArea + ' m²';
     drawFilm(retiredFilm, { retired: row.replacementNeedKg, recovered: row.recoveredKg, residue: row.unrecoveredKg },
       'retired', ['recovered', 'residue']);
-    drawFilm(virginFilm, { delivered: row.deliveredKg, replacement: row.replacementKg, plant: row.newPlantKg, transmitter: row.newTransmitterKg,
-      expansion: row.expansionKg }, 'delivered', ['replacement', 'plant', 'transmitter', 'expansion']);
+    drawFilm(virginFilm, delivery, 'delivered', ['replacement', 'plant', 'transmitter', 'support', 'expansion']);
     showEnergy(row);
   }
 
@@ -129,10 +148,12 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
     const swarm = getSwarmAllocation();
     transmitterValue.textContent = transmitter.value + ' kg/kW';
     transmitter.setAttribute('aria-valuetext', transmitter.value + ' kilograms per kilowatt');
+    busValue.textContent = bus.value + '%';
+    bus.setAttribute('aria-valuetext', bus.value + ' percent of the expansion package');
     const options = {
       lossPercent: rate.valueAsNumber, operatingYears: horizon.valueAsNumber,
       recoveryPercent: recovery.valueAsNumber, plantCapitalKg: plantMass.valueAsNumber,
-      transmitterSpecificMass: transmitter.valueAsNumber, ...swarm
+      transmitterSpecificMass: transmitter.valueAsNumber, busPercent: bus.valueAsNumber, ...swarm
     };
     const settings = getSettings();
     powerSettings = { ...swarm, intensityKWhPerKg: intensity.valueAsNumber };
@@ -177,6 +198,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       'In-orbit collector film recovery ' + timeline.recoveryPercent + '%',
       'Orbital recycling plant mass ' + timeline.plantCapitalKg + ' kg',
       'Orbital transmitter specific mass ' + timeline.transmitterSpecificMass + ' kg/kW',
+      'Collector structural support ' + timeline.busPercent + '% of the expansion package',
       'Orbital recycling energy intensity ' + powerSettings.intensityKWhPerKg + ' kWh/kg recovered',
       'Swarm geometry ' + powerSettings.shellCount + ' shell(s), Mercury allocation ' + powerSettings.allocationPercent + '%',
       '',
@@ -189,12 +211,17 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
       '- [FRELP recycling electricity inventory](' + collectorEnergySource + ')',
       '- [NASA rack-mounted recycler mass estimate](' + orbitalPlantCapitalSource + ')',
       '- [NASA orbital transmission mass budget](' + transmitterMassSource + ')',
+      '- [NASA concentrator structural mass budget](' + collectorBusSource + ')',
       ''
     ];
     downloadFile('collector-replacement-year-' + selectedYear + '.md', 'text/markdown;charset=utf-8', report.join('\n'));
   });
 
   for (const control of [horizon, rate, recovery, intensity, plantMass, transmitter]) control.addEventListener('input', render);
+  bus.addEventListener('input', () => {
+    syncAddress();
+    render();
+  });
   plantMassNumber.addEventListener('input', () => {
     if (!plantMassNumber.validity.valid || plantMassNumber.value === '') return;
     plantMass.value = plantMassNumber.value;
@@ -209,5 +236,7 @@ export function collectorReplacementPanel(panel, getSettings, downloadFile, getS
   panel.addEventListener('toggle', render);
   rateValue.textContent = rate.value + '% per year';
   recoveryValue.textContent = recovery.value + '%';
-  return { render };
+  return { render, shareParameters: () => ({
+    'collector-support': bus.valueAsNumber === collectorBusRange.value ? undefined : bus.valueAsNumber
+  }) };
 }
