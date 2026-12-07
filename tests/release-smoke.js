@@ -107,6 +107,15 @@ async function checkLocalFile(browser, errors) {
   assert.equal(await page.locator('#usableMass').inputValue(), '20');
   assert.equal(await page.locator('#radius').inputValue(), '100000');
   assert.match(await page.locator('#summary').textContent(), /Available Mercury material/);
+  await page.getByText('Edit Scenario B', { exact: true }).click();
+  await page.locator('#b-doubling').fill('1');
+  await page.locator('#b-efficiency').fill('0');
+  await page.getByLabel('Inspect year').fill('100');
+  await page.reload();
+  assert.equal(await page.locator('#b-doubling').inputValue(), '1');
+  assert.equal(await page.locator('#b-efficiency').inputValue(), '0');
+  assert.equal(await page.getByLabel('Inspect year').inputValue(), '100');
+  assert.match(await page.locator('#scenario-b-year').textContent(), /At depletion \(year 48\)/);
 }
 
 const firefoxBrowser = await firefox.launch();
