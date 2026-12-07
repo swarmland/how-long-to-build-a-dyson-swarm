@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { replacementTimeline } from '../site/collector-replacement.js';
 
 export async function checkCollectorReplacement(page, address) {
@@ -7,8 +8,18 @@ export async function checkCollectorReplacement(page, address) {
   const panel = page.locator('#collector-replacement');
   await panel.locator('summary').click();
   const rate = panel.getByRole('slider', { name: 'Annual collector loss' });
+  const recovery = panel.getByRole('slider', { name: 'In-orbit collector film recovery' });
+  const retiredGroup = panel.locator('#collector-retired-film');
+  const virginGroup = panel.locator('#collector-virgin-film');
+  const retiredGraph = retiredGroup.getByRole('img');
+  const virginGraph = virginGroup.getByRole('img');
+  const diagramMass = async (group, key) => parseFloat(await group.locator('[data-flow-value="' + key + '"]').textContent());
   const status = panel.locator('#replacement-status');
   await status.filter({ hasText: /Mercury depletion in year 444/ }).waitFor({ state: 'visible' });
+  assert.equal(await recovery.inputValue(), '90.8');
+  assert.equal(await panel.locator('#collector-film-recovery-value').textContent(), '90.8%');
+  assert.match(await panel.getByRole('link', { name: 'JRC photovoltaic recycling study' }).getAttribute('href'), /JRC100783/);
+  await recovery.press('Home');
   assert.match(await status.textContent(), /first reaches the target in year 404/);
   assert.equal(await rate.inputValue(), '0.5');
   assert.equal(await panel.locator('#collector-loss-value').textContent(), '0.5% per year');
@@ -44,6 +55,48 @@ export async function checkCollectorReplacement(page, address) {
   assert.equal(await value('expansion'), 0);
   close(await value('need'), later.replacementNeedKg);
   close(await value('active'), later.activeArea);
+  await recovery.fill('50');
+  const partial = replacementTimeline({}, { lossPercent: 10, recoveryPercent: 50, operatingYears: 100 });
+  const postDepletion = partial.years[445];
+  close(await value('recovered'), postDepletion.recoveredKg);
+  close(await value('residue'), postDepletion.unrecoveredKg);
+  close(await value('unfunded'), postDepletion.unfundedKg);
+  assert.equal(await value('replacement'), 0);
+  assert.equal(await value('expansion'), 0);
+  assert.equal(await inspect.inputValue(), '445');
+  close(await value('active'), postDepletion.previousArea * 0.95);
+  close(await diagramMass(retiredGroup, 'retired'),
+    await diagramMass(retiredGroup, 'recovered') + await diagramMass(retiredGroup, 'residue'));
+  assert.equal(await retiredGraph.locator('path').count(), 2);
+  assert.equal(await virginGraph.locator('path').count(), 0);
+  await inspect.fill('444');
+  const deliveredYear = partial.years[444];
+  close(await value('replacement'), deliveredYear.replacementKg);
+  close(await value('expansion'), deliveredYear.expansionKg);
+  close(await diagramMass(virginGroup, 'delivered'),
+    await diagramMass(virginGroup, 'replacement') + await diagramMass(virginGroup, 'expansion'));
+  assert.equal(await virginGraph.locator('path').count(), 2);
+
+  await inspect.fill('445');
+  await recovery.press('End');
+  assert.equal(await recovery.inputValue(), '100');
+  assert.equal(await inspect.inputValue(), '445');
+  assert.equal(await value('active'), row.grossArea);
+  assert.equal(await value('residue'), 0);
+  assert.equal(await value('unfunded'), 0);
+  assert.equal(await retiredGraph.locator('path').count(), 1);
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const auditEvent = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Download collector replacement audit' }).click();
+  const download = await auditEvent;
+  assert.equal(download.suggestedFilename(), 'collector-replacement-year-445.md');
+  const report = await readFile(await download.path(), 'utf8');
+  assert.match(report, /elapsed year 445/);
+  assert.match(report, /In-orbit collector film recovery 100%/);
+  assert.match(report, /JRC photovoltaic recycling study/);
+  for (const key of ['recovered', 'residue', 'replacement', 'unfunded', 'expansion', 'active']) {
+    assert.ok(report.includes(await read(key)));
+  }
   await page.locator('#efficiency').fill('0');
   assert.equal(await value('active'), 0);
   assert.match(await status.textContent(), /stays below the target/);
