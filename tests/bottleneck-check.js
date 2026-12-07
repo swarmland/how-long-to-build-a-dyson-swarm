@@ -14,7 +14,11 @@ export async function checkBottlenecks(page, address) {
   const readout = panel.locator('#bottleneck-readout');
   assert.deepEqual(await years(), ['337', '370', '393', '403', '444']);
   assert.equal(await year.inputValue(), '444');
-  assert.match(await readout.textContent(), /Delivered film 1\.0580e\+22 kg.*Harvest curtailed 4\.7932e\+21 kg/);
+  const inspection = await readout.textContent();
+  for (const [label, expected] of [['Delivered film', 1.0580150052895765e22], ['Harvest curtailed', 4.793213222655338e21]]) {
+    const mass = inspection.match(new RegExp(label + ' ([0-9.e+]+) kg'))?.[1];
+    assert.ok(Math.abs(Number(mass) - expected) <= expected * 1e-12);
+  }
   assert.ok(await chart.evaluate(canvas => {
     const context = canvas.getContext('2d');
     return context.getImageData(0, 0, canvas.width, canvas.height).data.some((byte, index) => index % 4 === 3 && byte);
@@ -22,12 +26,12 @@ export async function checkBottlenecks(page, address) {
 
   await year.press('ArrowDown');
   assert.equal(await year.inputValue(), '443');
-  assert.match(await readout.textContent(), /Harvest curtailed 0\.0000e\+0 kg/);
+  assert.match(await readout.textContent(), /Harvest curtailed 0e\+0 kg/);
   const before = await chart.evaluate(canvas => canvas.toDataURL());
   await page.locator('#efficiency').fill('0');
   assert.deepEqual(await years(), ['Unreachable', 'Unreachable', 'Unreachable', 'Unreachable', '444']);
   assert.equal(await year.inputValue(), '443');
-  assert.match(await readout.textContent(), /Delivered film 0\.0000e\+0 kg/);
+  assert.match(await readout.textContent(), /Delivered film 0e\+0 kg/);
   assert.notEqual(await chart.evaluate(canvas => canvas.toDataURL()), before);
 
   const pending = page.waitForEvent('download');

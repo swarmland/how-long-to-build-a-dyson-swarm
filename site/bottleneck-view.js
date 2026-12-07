@@ -76,7 +76,7 @@ export function bottleneckPanel(panel, settings, downloadCsv) {
     readout.textContent = [
       ['Delivered film', delivered], ['Delivery losses', undelivered],
       ['Harvest curtailed', curtailed], ['Potential harvest', potential]
-    ].map(([label, mass]) => label + ' ' + mass.toExponential(4) + ' kg').join(' · ');
+    ].map(([label, mass]) => label + ' ' + mass.toExponential() + ' kg').join(' · ');
     drawChart(canvas, result.annual, selected);
   }
 
