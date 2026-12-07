@@ -39,5 +39,5 @@ export function launcherCapitalTimeline(powerPlant, annualMass, {
     if (completionYear === null && area >= areaTarget) completionYear = year;
     return { year, target, installedAtStart, installedMass, unmetMass, annual: annualMasses, cumulative: cumulativeMasses, area };
   });
-  return { years, areaTarget, depletionYear, completionYear, capitalMass, assistedPercent };
+  return { years, areaTarget, depletionYear, completionYear, capitalMass, assistedPercent, deliveryFraction, filmMassPerArea };
 }
