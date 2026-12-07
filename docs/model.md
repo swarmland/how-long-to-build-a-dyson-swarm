@@ -382,3 +382,11 @@ The illustrative hardware specific mass is **1.86 kg per input kW** and terminal
 The new reserve pays the positive difference between target and opening installed hardware, up to the newly delivered material left after replacement, recycling plant, transmitter and stationkeeping propellant. The rest goes to support and film. The installed thruster stock carries forward and contributes to the following year's dry mass. If hardware is unfunded, the shortfall is reported separately from the propellant and electrical shortfalls.
 
 The offline thruster slider sets the hardware ratio independently of specific impulse. Its selected-year material Sankey and live and Markdown audits distinguish installed hardware from propellant and show the terminal power calculation and unmet hardware target. Scenario URLs retain the selected value.
+
+## Thruster efficiency and waste heat
+
+The reference terminal efficiency is **71%**, demonstrated by the NEXT prototype at its full-power operating point. [NASA/TM-2008-215029, Table 1](https://ntrs.nasa.gov/api/citations/20080012739/downloads/20080012739.pdf#page=7).
+
+The model holds an effective upstream conversion factor at 0.67 ÷ 0.71, using the reported system and terminal reference efficiencies. Multiplying by the selected terminal efficiency gives the overall fraction of input energy that enters the jet. This preserves the reported 0.67 system efficiency at the default. The terminal hardware power calculation uses the same selected terminal efficiency.
+
+Only funded electricity goes through the loss calculation. The input multiplied by the upstream factor reaches the thruster, and the remainder is upstream heat. The terminal input multiplied by selected efficiency becomes jet energy, and the remainder is thruster heat. Both heat terms divided by the annual interval give the average thermal load. Electricity that the local budget could not fund is reported as a shortfall and produces no modeled heat.

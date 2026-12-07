@@ -1,4 +1,4 @@
-import { electricStationkeepingIsp, stationkeepingEnergy, stationkeepingSystemEfficiency, thrusterMassRange } from '../site/stationkeeping-energy.js';
+import { electricStationkeepingIsp, stationkeepingEnergy, stationkeepingSystemEfficiency, thrusterEfficiencyRange, thrusterMassRange } from '../site/stationkeeping-energy.js';
 import { radiatorCapitalRange, radiatorCapitalTimeline } from '../site/radiator-capital.js';
 import { rectennaCapitalRange, rectennaCapitalTimeline } from '../site/rectenna-capital.js';
 import { collectorEnergyRange, collectorRecyclingEnergy } from '../site/collector-recycling-energy.js';
@@ -1935,5 +1935,52 @@ test('thruster capital uses terminal-power demand, carries stock and conserves o
   assert.equal(binding.expansionKg, 0);
   for (const thrusterSpecificMass of [-1, 10001, '1.86', Infinity, NaN]) {
     assert.throws(() => replacementTimeline(settings, { thrusterSpecificMass }), RangeError);
+  }
+});
+
+test('thruster efficiency controls electrical demand and partitions funded stationkeeping heat', () => {
+  const row = { stationkeepingDrawKg: 2 };
+  const near = (actual, expected) => {
+    assert.ok(Math.abs(actual - expected) <= Math.max(1, Math.abs(expected)) * 1e-12, `${actual} vs ${expected}`);
+  };
+  const budget = { remainingJ: 100, intervalSeconds: modeledYearSeconds };
+  assert.equal(thrusterEfficiencyRange.value, 71);
+  const nominal = stationkeepingEnergy(row, budget, 100);
+  assert.deepEqual(nominal, stationkeepingEnergy(row, budget, 100, 71));
+  assert.equal(nominal.systemEfficiency, 0.67);
+  const alternate = stationkeepingEnergy(row, budget, 100, 70);
+  near(alternate.terminalJ, 100 * 0.67 / 0.71);
+  near(alternate.usefulJetJ, 66.056338028169);
+  near(alternate.thrusterHeatJ, 28.30985915493);
+  near(alternate.processingHeatJ, 5.633802816901);
+  near(alternate.averageHeatWatts, alternate.heatJ / modeledYearSeconds);
+  assert.ok(alternate.shortfallJ > 0);
+  assert.ok(alternate.demandJ > nominal.demandJ);
+  const idealTerminal = stationkeepingEnergy(row, budget, 100, 100);
+  assert.equal(idealTerminal.thrusterHeatJ, 0);
+  assert.ok(idealTerminal.processingHeatJ > 0);
+  const full = stationkeepingEnergy(row, { ...budget, remainingJ: 2e6 }, 100, 71);
+  near(full.usefulJetJ, 980.665 ** 2);
+  const blocked = stationkeepingEnergy(row, { ...budget, remainingJ: 0 }, 100, 50);
+  assert.equal(blocked.shortfallJ, blocked.demandJ);
+  assert.equal(blocked.heatJ, 0);
+  for (const result of [nominal, alternate, idealTerminal, full, blocked]) {
+    near(result.usefulJetJ + result.thrusterHeatJ + result.processingHeatJ, result.drawJ);
+    assert.ok(result.usefulJetJ >= 0 && result.thrusterHeatJ >= 0 && result.processingHeatJ >= 0);
+  }
+
+  const settings = { usableMass: 50 };
+  const options = { stationkeepingDeltaV: 1, stationkeepingIsp: 4190, thrusterSpecificMass: 1.86 };
+  const nominalTimeline = replacementTimeline(settings, options);
+  assert.deepEqual(nominalTimeline, replacementTimeline(settings, { ...options, thrusterEfficiencyPercent: 71 }));
+  const lessEfficient = replacementTimeline(settings, { ...options, thrusterEfficiencyPercent: 50 });
+  const initial = nominalTimeline.years[2];
+  const changed = lessEfficient.years[2];
+  assert.equal(initial.stationkeepingDrawKg, changed.stationkeepingDrawKg);
+  near(changed.thruster.terminalKW / initial.thruster.terminalKW, 0.71 / 0.5);
+  near(changed.thruster.reservedKg / initial.thruster.reservedKg, 0.71 / 0.5);
+  for (const thrusterEfficiencyPercent of [0, 101, '71', Infinity, NaN]) {
+    assert.throws(() => replacementTimeline(settings, { thrusterEfficiencyPercent }), RangeError);
+    assert.throws(() => stationkeepingEnergy(row, budget, 100, thrusterEfficiencyPercent), RangeError);
   }
 });

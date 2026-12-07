@@ -6,13 +6,23 @@ export const electricStationkeepingIsp = Object.freeze({ ...specificImpulseRange
 export const stationkeepingSystemEfficiency = 0.67;
 export const thrusterMassSource = 'https://ntrs.nasa.gov/api/citations/20080012739/downloads/20080012739.pdf#page=7';
 export const thrusterMassRange = Object.freeze({ min: 0, max: 10000, value: 1.86 });
-export const thrusterEfficiency = 0.71;
+export const thrusterEfficiencyRange = Object.freeze({ min: 1, max: 100, value: 71 });
+export const thrusterEfficiency = thrusterEfficiencyRange.value / 100;
+const upstreamEfficiency = stationkeepingSystemEfficiency / thrusterEfficiency;
+
+export function thrusterEfficiencyFraction(percent) {
+  if (!Number.isFinite(percent) || percent < thrusterEfficiencyRange.min || percent > thrusterEfficiencyRange.max) {
+    throw new RangeError('Thruster efficiency must be between 1% and 100%.');
+  }
+  return percent / 100;
+}
 
 export function jetEnergyJ(propellantKg, exhaustSpeed) {
   return 0.5 * propellantKg * exhaustSpeed ** 2;
 }
 
-export function stationkeepingEnergy(row, recyclingBudget, specificImpulse = electricStationkeepingIsp.value) {
+export function stationkeepingEnergy(row, recyclingBudget, specificImpulse = electricStationkeepingIsp.value,
+  efficiencyPercent = thrusterEfficiencyRange.value) {
   const { stationkeepingDrawKg } = row;
   const { remainingJ: availableJ, intervalSeconds } = recyclingBudget;
   if (!Number.isFinite(stationkeepingDrawKg) || stationkeepingDrawKg < 0 ||
@@ -24,12 +34,22 @@ export function stationkeepingEnergy(row, recyclingBudget, specificImpulse = ele
     throw new RangeError('Unsupported stationkeeping specific impulse.');
   }
 
+  const efficiency = thrusterEfficiencyFraction(efficiencyPercent);
+  const systemEfficiency = stationkeepingSystemEfficiency * (efficiency / thrusterEfficiency);
   const exhaustSpeed = standardGravity * specificImpulse;
-  const demandJ = jetEnergyJ(stationkeepingDrawKg, exhaustSpeed) / stationkeepingSystemEfficiency;
+  const demandJ = jetEnergyJ(stationkeepingDrawKg, exhaustSpeed) / systemEfficiency;
   if (!Number.isFinite(demandJ)) throw new RangeError('Stationkeeping demand exceeds the supported numerical range.');
   const drawJ = Math.min(availableJ, demandJ);
+  const terminalJ = drawJ * upstreamEfficiency;
+  const usefulJetJ = terminalJ * efficiency;
+  const thrusterHeatJ = terminalJ - usefulJetJ;
+  const processingHeatJ = drawJ - terminalJ;
+  const heatJ = thrusterHeatJ + processingHeatJ;
   return {
-    exhaustSpeed, availableJ, demandJ, drawJ, remainingJ: availableJ - drawJ, shortfallJ: demandJ - drawJ,
+    exhaustSpeed, upstreamEfficiency, systemEfficiency, efficiency, availableJ, demandJ, drawJ,
+    remainingJ: availableJ - drawJ, shortfallJ: demandJ - drawJ,
+    terminalJ, usefulJetJ, thrusterHeatJ, processingHeatJ, heatJ,
+    averageHeatWatts: intervalSeconds === 0 ? 0 : heatJ / intervalSeconds,
     averageDrawWatts: intervalSeconds === 0 ? 0 : drawJ / intervalSeconds
   };
 }
