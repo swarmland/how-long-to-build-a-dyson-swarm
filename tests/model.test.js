@@ -1,3 +1,4 @@
+import { refiningEnergyDemand } from '../site/refining-energy.js';
 import { mercuryLaunchAssistance } from '../site/mercury-launch-assistance.js';
 import { swarmPowerTransfer } from '../site/swarm-power-transfer.js';
 import { mercuryProcessPower } from '../site/mercury-power.js';
@@ -1097,4 +1098,29 @@ test('assisted Mercury shipments trade surface propellant for ideal electrical w
   assert.equal(withAssist.downstreamPropellant, pureRocket.downstreamPropellant);
   assert.equal(withAssist.wetStackMass, withAssist.dryMass + withAssist.downstreamPropellant);
   assert.throws(() => mercuryLaunchAssistance(rows, 1, { ...options, assistedPercent: 101 }), RangeError);
+});
+
+test('refining energy applies an output-based terrestrial proxy to the capped annual ore mass', () => {
+  assert.deepEqual(refiningEnergyDemand(100, 25), {
+    refinedMass: 25, intensityJPerKg: 82_260_000, refiningJ: 2_056_500_000, totalDemandJ: null
+  });
+  const combined = refiningEnergyDemand(100, 25, 22.85, 1500);
+  assert.equal(combined.totalDemandJ, 2_056_501_500);
+  assert.equal(refiningEnergyDemand(100, 0, 22.85, 1500).totalDemandJ, 1500);
+  assert.equal(refiningEnergyDemand(100, 25, 0, 1500).totalDemandJ, 1500);
+
+  const { years } = simulate();
+  const { annual } = materialBottlenecks();
+  const budget = mercuryProcessPower(years, 1);
+  const nearBudget = budget.availableJ - 1e14;
+  const ordinary = mercuryProcessPower(years, 1, 0, nearBudget);
+  assert.equal(ordinary.shortfallJ, 0);
+  const { totalDemandJ } = refiningEnergyDemand(annual[1].harvested, 50, 22.85, nearBudget);
+  const inclusive = mercuryProcessPower(years, 1, 0, totalDemandJ);
+  assert.ok(inclusive.shortfallJ > 0);
+  assert.ok(inclusive.supportedFraction < 1);
+  const { refined } = oreRefiningTimeline({}, 50).years[1].annual;
+  assert.equal(refiningEnergyDemand(annual[1].harvested, 50).refinedMass, refined);
+  assert.throws(() => refiningEnergyDemand(100, 25, -1), RangeError);
+  assert.throws(() => refiningEnergyDemand(100, 101), RangeError);
 });
