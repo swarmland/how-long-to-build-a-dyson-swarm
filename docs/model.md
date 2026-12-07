@@ -160,3 +160,11 @@ A ray avoids a shell with probability 1−f. Independent placements give total d
 The shading multiplier is the intercepted power divided by the unshaded estimate A × S, with S the incident irradiance at r. Its zero-area limit is one. Two half-covered shells intercept 75% of direct sunlight, even though their combined geometric area equals one full shell. The model accepts 1–64 shells and estimates direct light only. The output is separate from the geometric completion timeline and user-entered useful electrical power.
 
 In `offline.html`, the yearly mass and energy panel uses the selected flow year to determine the available area. The shell count is stored in shared URLs and optional in version 1 snapshots. Existing inputs without the count use one shell.
+
+## Mercury surface escape as mining progresses
+
+Use the remaining whole-planet mass M = max(0, M₀ − cumulative harvest) from the remnant model. At constant density the surface radius is **R = R₀ × (M/M₀)¹⁄³**, with the [NASA Mercury Fact Sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html) mean radius R₀ = 2,439.7 km and mass M₀ = 3.3010 × 10²³ kg.
+
+For an unpowered projectile starting at the surface of an isolated spherical Mercury, zero total energy at infinity gives a minimum starting specific kinetic energy **GM/R** in J/kg and **escape speed √(2GM/R)** in m/s. The [CODATA gravitational constant](https://physics.nist.gov/cuu/pdf/wall_2022.pdf#page=1) is 6.67430 × 10⁻¹¹ m³/(kg s²). The [Newtonian derivation](https://openstax.org/books/university-physics-volume-1/pages/13-key-equations) uses conservation of kinetic and gravitational potential energy.
+
+At half the initial mass the energy is about 63.0% of the initial value. At complete exhaustion the uniform-density model approaches zero radius, energy and speed, which are displayed as limiting values. At partial usable-reserve exhaustion the whole planet still has mass and surface gravity. This diagnostic omits rotation and trajectory losses. It does not drive the material timeline, the heliocentric transfer calculation or the user-entered energy budget.
