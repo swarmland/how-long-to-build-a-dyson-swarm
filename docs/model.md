@@ -324,3 +324,9 @@ The illustrative plant capital is **150 kg**, the midpoint of the 100–200 kg e
 The target activates when the recovery scenario first returns a positive film mass. Newly delivered material pays virgin film replacement first, then any unfunded plant capital, with the rest available for expansion. Installed plant mass carries forward and is outside the active collector area. Recovery rates and virgin delivered mass remain prescribed inputs, including in a year with unfunded plant capital. With ideal full recovery, the active area equals nominal area minus the equivalent area of installed plant mass. A zero capital setting reproduces the earlier material budget.
 
 The offline capital setting accepts a slider input or an exact mass in kilograms. The selected-year virgin film diagram shows replacement, equipment and expansion separately. Both the live and downloaded audit show the activated target, new equipment, total installed stock and unfunded mass.
+
+## Receiver mass for beamed power
+
+The illustrative receiver specific mass is **1 kg/kW**, from the thin-film hardware mass scale in [NASA Contractor Report 193310](https://ntrs.nasa.gov/citations/19940006885). The value is a scenario mass proxy expressed per kilowatt of received electrical power.
+
+For each operating year, the model sums independently received beam power and the received swarm contribution, then divides by 1,000 W/kW. Multiplying by the selected kg/kW gives required installed receiver mass. Annual material first pays the existing equipment and virgin replacement allocations. The receiver uses the lesser of the remaining refined stream and the gap between required and already installed receiver mass. Installed receiver mass persists in this budget. Year zero has no operating power requirement. This material calculation uses the specified power inputs without changing the ideal supply comparison.
