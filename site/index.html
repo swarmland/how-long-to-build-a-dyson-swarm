@@ -156,6 +156,29 @@
 </div>
 </details>
 </details>
+<details id="collector-replacement">
+<summary>Collector degradation and replacement</summary>
+<div class="replacement-controls">
+<label>Annual collector loss <input id="collector-loss" type="range" min="0" max="100" step="0.1" aria-describedby="collector-loss-value"></label>
+<output id="collector-loss-value" for="collector-loss"></output>
+<label>Operating years after depletion <input id="replacement-operating-years" type="number" min="0" step="1" value="100" required></label>
+</div>
+<p>The illustrative default uses the upper end of the annual short-circuit current decline measured on the ISS P6 solar arrays as an effective-area proxy. <a id="collector-loss-source">NASA P6 degradation measurements</a></p>
+<p id="replacement-status" role="status"></p>
+<div id="replacement-results" hidden>
+<label class="inspect">Inspect replacement year <input id="replacement-inspect-year" type="number" min="0" step="1" required></label>
+<p data-replacement-value="coverage"></p>
+<h4>Replacement mass audit for the selected year</h4>
+<dl class="replacement-audit">
+<dt>Film areal mass</dt><dd data-replacement-value="film"></dd>
+<dt>Lost effective area</dt><dd data-replacement-value="loss"></dd>
+<dt>Replacement need</dt><dd data-replacement-value="need"></dd>
+<dt>Replacement film</dt><dd data-replacement-value="replacement"></dd>
+<dt>Expansion film</dt><dd data-replacement-value="expansion"></dd>
+<dt>Active collector area</dt><dd data-replacement-value="active"></dd>
+</dl>
+</div>
+</details>
 <details id="goal-seek"><summary>Find a setting for a completion year</summary>
 <p>Search one Scenario A input while holding the others fixed.</p>
 <form>
