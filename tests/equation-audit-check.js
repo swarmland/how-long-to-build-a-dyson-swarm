@@ -40,6 +40,7 @@ export async function checkEquationAudit(page, address) {
     assert.ok(report.includes(await cap.textContent()));
     assert.match(report, /NASA Mercury Fact Sheet/);
     assert.match(report, /IAU 2015 Resolution B3/);
+    assert.match(report, /JPL Hohmann transfer equations/);
     assert.match(report, /Royal Society of Chemistry aluminium reference/);
   };
 
@@ -63,13 +64,28 @@ export async function checkEquationAudit(page, address) {
   assert.match(await area.textContent(), / m²$/);
   assert.match(await flux.textContent(), / W\/m²$/);
   assert.match(await page.getByRole('link', { name: 'NASA Mercury semimajor axis' }).getAttribute('href'), /mercuryfact/);
-  assert.match(await page.getByRole('link', { name: 'IAU nominal solar luminosity' }).getAttribute('href'), /iau\.org/);
+  assert.match(await page.getByRole('link', { name: 'IAU nominal solar constants' }).getAttribute('href'), /iau\.org/);
+  const deltaV = page.locator('#orbital-transfer-delta-v');
+  const transferEnergy = page.locator('#orbital-transfer-energy');
+  assert.equal(await deltaV.textContent(), '0 m/s');
+  assert.equal(await transferEnergy.textContent(), '0 J/kg');
+  assert.equal(await numeric('deliveredTransferEnergy'), 0);
+  assert.match(await page.getByRole('link', { name: 'JPL Hohmann transfer equations' }).getAttribute('href'), /jpl\.nasa\.gov/);
   await page.locator('#radius').fill('115818');
   close(Number((await area.textContent()).split(' ')[0]), area0 * 4);
   close(Number((await flux.textContent()).split(' ')[0]), flux0 / 4);
   await checkYear({ radius: 115818 }, 444);
   assert.match(await result('irradiance').locator('..').textContent(), /3\.828e\+26 W ÷ .* m²/);
+  close(parseFloat(await deltaV.textContent()), 13617.565933067093);
+  close(parseFloat(await transferEnergy.textContent()), 572935295.0318604);
+  close(await numeric('specificTransferEnergy'), 572935295.0318604);
+  const { sample: payload } = auditAtYear({ ...defaults, radius: 115818 }, 444);
+  close(await numeric('deliveredTransferEnergy'), payload.launched * 572935295.0318604);
   await checkReport(444, ['| Collector orbital radius | 115818 | thousand km |']);
+  await page.locator('#radius').fill('30000');
+  close(parseFloat(await deltaV.textContent()), 18153.83417739105);
+  close(parseFloat(await transferEnergy.textContent()), -1066003409.9362794);
+  close(await numeric('specificTransferEnergy'), -1066003409.9362794);
   await page.locator('#radius').fill('57909');
 
   await scrubber.press('Home');
