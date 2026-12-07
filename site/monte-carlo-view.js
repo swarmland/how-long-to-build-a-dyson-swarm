@@ -213,7 +213,9 @@ export function monteCarloPanel(panel, query, getSettings, changed, fields, down
   };
   let result;
   let fingerprint;
-  let inspected;
+  const diagnostics = panel.querySelector('#mc-diagnostics');
+  const savedYear = query.get('mc-year');
+  let inspected = /^\d+$/.test(savedYear ?? '') && Number.isSafeInteger(Number(savedYear)) ? Number(savedYear) : undefined;
 
   function draw() {
     if (panel.open && result) drawCoverage(chart, result.years, inspected);
@@ -244,6 +246,7 @@ export function monteCarloPanel(panel, query, getSettings, changed, fields, down
       traces.map(([key]) => key.toUpperCase() + ' ' + (result.completion[key] ?? 'unreachable')).join(' · ');
     showYear();
     renderDiagnostics(panel, result, fields);
+    changed();
   }
 
   for (const [input, name, max] of [
@@ -273,10 +276,13 @@ export function monteCarloPanel(panel, query, getSettings, changed, fields, down
     if (result && year.validity.valid && Number.isInteger(year.valueAsNumber)) {
       inspected = year.valueAsNumber;
       showYear();
+      changed();
     }
   });
   year.addEventListener('blur', () => { year.value = inspected; });
   panel.open = query.get('mc') === '1';
+  diagnostics.open = query.get('mc-diagnostics-open') === '1';
+  diagnostics.addEventListener('toggle', changed);
   panel.addEventListener('toggle', () => {
     changed();
     render();
@@ -293,12 +299,22 @@ export function monteCarloPanel(panel, query, getSettings, changed, fields, down
   }
 
   function shareParameters() {
-    const parameters = { mc: Number(panel.open), 'mc-spread': state.uncertaintyPercent, 'mc-seed': state.seed };
+    const parameters = {
+      mc: Number(panel.open), 'mc-spread': state.uncertaintyPercent, 'mc-seed': state.seed,
+      'mc-year': inspected, 'mc-diagnostics-open': diagnostics.open ? 1 : undefined
+    };
     for (const { key, endpoints } of inputs) {
       endpoints.forEach((input, i) => { parameters[input.id] = state.bounds[key]?.[i]; });
     }
     return parameters;
   }
 
-  return { render, shareParameters };
+  function snapshot() {
+    const latestYear = inspected ?? runMonteCarlo(getSettings(), state).years.at(-1).year;
+    return {
+      open: panel.open, diagnosticsOpen: diagnostics.open, year: latestYear,
+      spread: state.uncertaintyPercent, seed: state.seed, bounds: state.bounds
+    };
+  }
+  return { render, shareParameters, snapshot };
 }

@@ -69,8 +69,9 @@ function showQuantities(group, quantities, unit) {
   }
 }
 
-export function processFlowPanel(panel, settings, outcome, downloadFile) {
-  const equationAudit = equationAuditPanel(panel.querySelector('#equation-audit'), downloadFile);
+export function processFlowPanel(panel, query, settings, outcome, downloadFile, changed) {
+  const auditDisclosure = panel.querySelector('#equation-audit');
+  const equationAudit = equationAuditPanel(auditDisclosure, downloadFile);
   const geometry = shellGeometryPanel(panel.querySelector('#shell-geometry'));
   const range = panel.querySelector('#flow-year');
   const number = panel.querySelector('#flow-year-number');
@@ -82,10 +83,12 @@ export function processFlowPanel(panel, settings, outcome, downloadFile) {
   const energyDiagram = energyGroup.querySelector('svg');
   const status = panel.querySelector('#flow-status');
   let model;
-  let selected;
+  const savedYear = query.get('flow-year');
+  let selected = /^\d+$/.test(savedYear ?? '') && Number.isSafeInteger(Number(savedYear)) ? Number(savedYear) : undefined;
   let fingerprint;
 
   function showYear() {
+    if (!model) return;
     range.value = selected;
     number.value = selected;
     geometry.render(outcome(), selected, settings());
@@ -119,7 +122,7 @@ export function processFlowPanel(panel, settings, outcome, downloadFile) {
     const scenario = settings();
     const nextFingerprint = JSON.stringify(scenario);
     if (nextFingerprint !== fingerprint) {
-      const atEnd = !model || selected === model.depletionYear;
+      const atEnd = selected === undefined || selected === model?.depletionYear;
       model = materialBottlenecks(scenario);
       fingerprint = nextFingerprint;
       selected = atEnd ? model.depletionYear : Math.min(selected, model.depletionYear);
@@ -127,6 +130,7 @@ export function processFlowPanel(panel, settings, outcome, downloadFile) {
       number.max = model.depletionYear;
     }
     showYear();
+    changed();
   }
 
   for (const input of [range, number]) {
@@ -134,10 +138,45 @@ export function processFlowPanel(panel, settings, outcome, downloadFile) {
       if (!input.validity.valid) return;
       selected = input.valueAsNumber;
       showYear();
+      changed();
     });
   }
   number.addEventListener('blur', () => { number.value = selected; });
-  for (const input of [mining, delivery]) input.addEventListener('input', showYear);
-  panel.addEventListener('toggle', render);
-  return { render };
+  for (const [input, key] of [[mining, 'flow-mining'], [delivery, 'flow-delivery']]) {
+    const saved = query.get(key);
+    if (saved !== null && saved.trim() !== '' && Number.isFinite(Number(saved)) && Number(saved) >= 0) {
+      input.value = Number(saved);
+    }
+    input.addEventListener('input', () => {
+      showYear();
+      changed();
+    });
+  }
+  panel.open = query.get('flow') === '1';
+  auditDisclosure.open = query.get('flow-audit-open') === '1';
+  auditDisclosure.addEventListener('toggle', changed);
+  panel.addEventListener('toggle', () => {
+    render();
+    changed();
+  });
+
+  const intensity = input => input.validity.valid && input.value !== '' ? input.valueAsNumber : null;
+  function snapshot() {
+    const end = outcome().years.at(-1).year;
+    const year = selected === undefined || selected === model?.depletionYear ? end : Math.min(selected, end);
+    return {
+      open: panel.open, auditOpen: auditDisclosure.open, year,
+      miningJoulesPerKg: intensity(mining), deliveryJoulesPerKg: intensity(delivery)
+    };
+  }
+  function shareParameters() {
+    return {
+      flow: panel.open ? 1 : undefined,
+      'flow-audit-open': auditDisclosure.open ? 1 : undefined,
+      'flow-year': selected,
+      'flow-mining': intensity(mining) ?? undefined,
+      'flow-delivery': intensity(delivery) ?? undefined
+    };
+  }
+  return { render, shareParameters, snapshot };
 }

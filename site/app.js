@@ -1,3 +1,4 @@
+import { snapshotTools } from './snapshot-view.js';
 import { processFlowPanel } from './process-flow-view.js';
 import { bottleneckPanel } from './bottleneck-view.js';
 import { simulate, defaults, assumptionDefaults, scenarioRanges } from './model.js';
@@ -32,7 +33,11 @@ let inspectedYear = /^\d+$/.test(yearParam ?? '') && Number.isSafeInteger(yearNu
 function syncAddress() {
   const url = new URL(location.href);
   const params = fromDisk ? new URLSearchParams(url.hash.slice(1)) : url.searchParams;
-  const parameters = { ...settings, ...monteCarlo.shareParameters(), ...parameterGrid.shareParameters(), year: inspectedYear, scale: scaleChoice.value };
+  const parameters = {
+    ...settings, ...monteCarlo.shareParameters(), ...parameterGrid.shareParameters(), ...processFlows.shareParameters(),
+    year: inspectedYear, scale: scaleChoice.value, 'annual-open': annualResults.open ? 1 : undefined,
+    'sensitivity-open': sensitivity.open ? 1 : undefined
+  };
   const omitted = { ...scenarioDefaults, year: 0, scale: 'log', compare: 0, mc: 0,
     'mc-spread': monteCarloDefaults.uncertaintyPercent, 'mc-seed': monteCarloDefaults.seed };
   parameters.compare = Number(comparing);
@@ -381,7 +386,9 @@ function renderSensitivity() {
   });
   sensitivityRows.replaceChildren(...entries);
 }
+sensitivity.open = query.get('sensitivity-open') === '1';
 sensitivity.addEventListener('toggle', () => {
+  syncAddress();
   if (sensitivity.open) renderSensitivity();
 });
 
@@ -391,7 +398,9 @@ function renderAnnualTable() {
   tableBody.innerHTML = current.years.map(r =>
     '<tr><td>' + [r.year, ...rowValues(r)].join('</td><td>') + '</td></tr>').join('');
 }
+annualResults.open = query.get('annual-open') === '1';
 annualResults.addEventListener('toggle', () => {
+  syncAddress();
   if (annualResults.open) renderAnnualTable();
   else tableBody.replaceChildren();
 });
@@ -453,6 +462,19 @@ function render() {
 const monteCarlo = monteCarloPanel(document.querySelector('#monte-carlo'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const parameterGrid = parameterGridPanel(document.querySelector('#parameter-grid'), query, () => settings, syncAddress, controlFields, downloadCsv);
 const bottlenecks = bottleneckPanel(document.querySelector('#bottlenecks'), () => settings, downloadCsv);
-const processFlows = processFlowPanel(document.querySelector('#process-flows'), () => settings, () => current, downloadFile);
+const processFlows = processFlowPanel(document.querySelector('#process-flows'), query, () => settings, () => current,
+  downloadFile, syncAddress);
+snapshotTools(document.querySelector('#snapshot-tools'), () => ({
+  scenarioA: settings,
+  scenarioB: secondarySettings,
+  comparing,
+  year: inspectedYear,
+  scale: scaleChoice.value,
+  annualOpen: annualResults.open,
+  sensitivityOpen: sensitivity.open,
+  monteCarlo: monteCarlo.snapshot(),
+  grid: parameterGrid.snapshot(),
+  flow: processFlows.snapshot()
+}), downloadFile);
 new ResizeObserver(chart).observe(canvas);
 render();

@@ -165,5 +165,5 @@ export function parameterGridPanel(panel, query, scenario, syncAddress, controlF
     syncAddress();
     render();
   });
-  return { render, shareParameters };
+  return { render, shareParameters, snapshot: () => ({ open: panel.open, ...config }) };
 }

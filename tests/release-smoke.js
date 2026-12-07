@@ -1,3 +1,4 @@
+import { checkSnapshots } from './snapshot-check.js';
 import { checkEquationAudit } from './equation-audit-check.js';
 import { checkShellGeometry } from './shell-geometry-check.js';
 import { checkProcessFlows } from './process-flow-check.js';
@@ -136,6 +137,7 @@ async function checkLocalFile(browser, errors) {
   await checkProcessFlows(page, file);
   await checkShellGeometry(page, file);
   await checkEquationAudit(page, file);
+  await checkSnapshots(page, file);
   await page.getByLabel('Scenario A preset').selectOption('baseline');
   const sensitivity = page.locator('#sensitivity');
   await sensitivity.getByText('Completion-year sensitivity', { exact: true }).click();
