@@ -56,3 +56,5 @@ Open **Two-input completion heatmap** to set the two axes, their bounds and the 
 Each year after zero accounts for the interval since the preceding sample. Potential harvest follows the same exponential integral without the usable Mercury cap. The cap can reduce harvest in the final interval. Of what is harvested, the selected delivery fraction becomes collector film and the rest is a delivery loss. Potential harvest is the sum of delivered film, delivery loss and harvest curtailed by depletion. These figures describe the simulator's material assumptions. No further years are computed once the material budget runs out.
 
 Coverage milestones report the first whole year at or above 1%, 10%, 50%, and 100% of the target area. A threshold beyond the final coverage is unreachable. Depletion is always reported.
+
+Open **Yearly material bottlenecks** to see the annual mass components and the coverage and depletion milestones for Scenario A. Use the year input to inspect any stacked point, or download the annual masses and all seven Scenario A inputs as CSV.

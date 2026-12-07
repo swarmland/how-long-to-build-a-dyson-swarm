@@ -61,5 +61,14 @@
 </div>
 <button id="grid-download" type="button">Download heatmap data (CSV)</button>
 </details>
+<details id="bottlenecks"><summary>Yearly material bottlenecks</summary>
+<p>Annual Scenario A mass in kilograms. Potential harvest is the sum of delivered film, delivery losses, and harvest curtailed when usable material runs out.</p>
+<ul class="bottleneck-legend"><li>Delivered film</li><li>Delivery losses</li><li>Harvest curtailed</li></ul>
+<canvas role="img" aria-label="Stacked chart of annual delivered film, delivery losses, and harvest curtailed in kilograms" aria-describedby="bottleneck-readout"></canvas>
+<p class="axis">Elapsed years</p>
+<label class="inspect">Inspect bottleneck year <input id="bottleneck-year" type="number" min="0" step="1" required></label>
+<output id="bottleneck-readout" for="bottleneck-year"></output>
+<div class="scroll"><table><caption>Scenario A coverage and depletion milestones</caption><thead><tr><th scope="col">Milestone</th><th scope="col">Year</th></tr></thead><tbody></tbody></table></div>
+<button type="button">Download annual bottleneck data (CSV)</button></details>
 <details open><summary>Model and sources</summary><p>The target is the area of a sphere at the selected collector radius (4πr²). The default radius is Mercury’s orbital semimajor axis. It assumes ideal Sun-facing collectors with no overlap. Area alone does not establish a stable orbit or predict power delivered.</p><p>By default, harvesting starts at a hypothetical billion kilograms per year and grows exponentially until Mercury is exhausted. Launch efficiency is the fraction of harvested mass delivered as collector film. Default film density is 2,700 kg/m³. Support structures, energy budgets, fabrication delays and material composition are outside this model.</p><p>Mass and orbital distance come from the <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html">NASA Mercury Fact Sheet</a>. Film density uses the <a href="https://periodic-table.rsc.org/element/13/Aluminium">Royal Society of Chemistry value for aluminium</a>.</p></details>
 </main></body></html>
