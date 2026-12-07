@@ -27,6 +27,11 @@ export async function checkCollectorReplacement(page, address) {
   const transmitter = panel.getByRole('slider', { name: 'Orbital transmitter specific mass' });
   assert.equal(await transmitter.inputValue(), '0.76');
   assert.match(await panel.getByRole('link', { name: 'NASA orbital transmission mass budget' }).getAttribute('href'), /19760008509.*page=127/);
+  const stationkeeping = panel.getByRole('slider', { name: 'Annual stationkeeping delta-v' });
+  assert.equal(await stationkeeping.inputValue(), '1');
+  assert.match(await panel.getByRole('link', { name: 'NASA ACE and WIND stationkeeping experience' }).getAttribute('href'),
+    /20110008638/);
+  await stationkeeping.press('Home');
   const support = panel.getByRole('slider', { name: 'Collector structural support' });
   assert.equal(await support.inputValue(), '47.5');
   assert.match(await panel.getByRole('link', { name: 'NASA concentrator structural mass budget' }).getAttribute('href'),
@@ -278,5 +283,57 @@ export async function checkCollectorReplacement(page, address) {
   await page.reload();
   if (!await support.isVisible()) await panel.locator('summary').click();
   assert.equal(await support.inputValue(), '25');
+  assert.equal(await stationkeeping.inputValue(), '0');
   assert.equal(await page.locator('#result').textContent(), '403 years');
+
+  await status.filter({ hasText: /Mercury depletion in year 444/ }).waitFor({ state: 'visible' });
+  await rate.press('Home');
+  await transmitter.press('Home');
+  await stationkeeping.fill('1');
+  await inspect.fill('1');
+  assert.equal(await value('stationkeepingDemand'), 0);
+  assert.equal(await virginGraph.locator('path[data-flow="stationkeeping"]').count(), 0);
+
+  await inspect.fill('2');
+  close(await value('stationkeepingDry'), firstDelivery);
+  close(await value('stationkeepingDemand'), firstDelivery * Math.expm1(1 / (9.80665 * 350)));
+  close(await value('stationkeepingDraw'), await value('stationkeepingDemand'));
+  assert.equal(await value('stationkeepingShortfall'), 0);
+  close(await diagramMass(virginGroup, 'stationkeeping'), await value('stationkeepingDraw'));
+  assert.equal(await virginGraph.locator('path[data-flow="stationkeeping"]').count(), 1);
+  close(await value('deliveryBalance'), secondDelivery);
+  close(await value('cumulativeDelivery'), firstDelivery + secondDelivery);
+  assert.match(await read('deliveryBalance'), /stationkeeping propellant/);
+
+  await page.getByText('Physical assumptions', { exact: true }).click();
+  await page.locator('#specific-impulse').fill('100');
+  close(await value('stationkeepingDemand'), firstDelivery * Math.expm1(1 / (9.80665 * 100)));
+  await stationkeeping.press('End');
+  close(await value('stationkeepingDraw'), secondDelivery);
+  assert.ok(await value('stationkeepingShortfall') > 0);
+  assert.equal(await diagramMass(virginGroup, 'expansion'), 0);
+  assert.equal(await inspect.inputValue(), '2');
+  const stationkeepingDownload = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Download collector replacement audit' }).click();
+  const stationkeepingReport = await readFile(await (await stationkeepingDownload).path(), 'utf8');
+  assert.match(stationkeepingReport, /Stationkeeping delta-v 1000 m\/s per year at Isp 100 s/);
+  assert.match(stationkeepingReport, /20110008638/);
+  for (const key of ['stationkeepingDry', 'stationkeepingRatio', 'stationkeepingDemand', 'stationkeepingDraw',
+    'stationkeepingShortfall', 'deliveryBalance', 'cumulativeDelivery']) {
+    assert.ok(stationkeepingReport.includes(await read(key)));
+  }
+  await inspect.fill('445');
+  assert.equal(await value('stationkeepingDraw'), 0);
+  assert.ok(await value('stationkeepingDemand') > 0);
+  assert.equal(await value('stationkeepingShortfall'), await value('stationkeepingDemand'));
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  await stationkeeping.fill('12.5');
+  const stationkeepingUrl = new URL(page.url());
+  const stationkeepingParams = stationkeepingUrl.protocol === 'file:' ?
+    new URLSearchParams(stationkeepingUrl.hash.slice(1)) : stationkeepingUrl.searchParams;
+  assert.equal(stationkeepingParams.get('stationkeeping-dv'), '12.5');
+  await page.goto(stationkeepingUrl.href);
+  await page.reload();
+  if (!await stationkeeping.isVisible()) await panel.locator('summary').click();
+  assert.equal(await stationkeeping.inputValue(), '12.5');
 }

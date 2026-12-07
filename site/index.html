@@ -428,6 +428,8 @@
 <label>Exact plant mass (kg) <input id="collector-plant-mass-number" type="number" step="1" required></label>
 <label>Orbital transmitter specific mass <input id="collector-transmitter-mass" type="range" step="0.001" aria-describedby="collector-transmitter-mass-value collector-transmitter-method"></label>
 <output id="collector-transmitter-mass-value" for="collector-transmitter-mass"></output>
+<label>Annual stationkeeping delta-v <input id="stationkeeping-delta-v" type="range" step="0.1" aria-describedby="stationkeeping-delta-v-value stationkeeping-method"></label>
+<output id="stationkeeping-delta-v-value" for="stationkeeping-delta-v"></output>
 <label>Collector structural support <input id="collector-support-share" type="range" step="0.1" aria-describedby="collector-support-share-value collector-support-method"></label>
 <output id="collector-support-share-value" for="collector-support-share"></output>
 <label>Operating years after depletion <input id="replacement-operating-years" type="number" min="0" step="1" value="100" required></label>
@@ -437,6 +439,7 @@
 <p id="collector-recycling-intensity-method">Recycling can use intercepted sunlight left after the Mercury share set in Yearly mass and energy flows. The comparison treats that energy as an ideal supply ceiling. <a id="collector-recycling-energy-source">FRELP recycling electricity inventory</a></p>
 <p id="collector-plant-mass-method">The target starts with the first recovered film. Newly delivered material pays for replacement and then the recycling plant before the rest expands collector area. <a id="collector-plant-mass-source">NASA rack-mounted recycler mass estimate</a></p>
 <p id="collector-transmitter-method">The transmitter target follows the input power allocated toward Mercury. It uses newly delivered material after virgin replacement and the recycling plant. <a id="collector-transmitter-source">NASA orbital transmission mass budget</a></p>
+<p id="stationkeeping-method">Size propellant from opening active film and installed support using the specific impulse in Physical assumptions. New delivery pays for stationkeeping after replacement and equipment, before expansion. <a id="stationkeeping-source">NASA ACE and WIND stationkeeping experience</a></p>
 <p id="collector-support-method">The selected share of the expansion package funds structural support after replacement and equipment. The rest becomes collector film. <a id="collector-support-source">NASA concentrator structural mass budget</a></p>
 <p id="replacement-status" role="status"></p>
 <div id="replacement-results" hidden>
@@ -454,12 +457,13 @@
 </section>
 <section id="collector-virgin-film" aria-labelledby="collector-virgin-heading">
 <h4 id="collector-virgin-heading">Newly delivered material</h4>
-<svg viewBox="0 0 462 214" role="img" aria-label="Selected-year virgin collector material flows"></svg>
+<svg viewBox="0 0 462 238" role="img" aria-label="Selected-year virgin collector material flows"></svg>
 <dl class="flow-values">
 <div><dt data-node="delivered">Delivered material</dt><dd data-flow-value="delivered"></dd></div>
 <div><dt data-node="replacement">Virgin replacement</dt><dd data-flow-value="replacement"></dd></div>
 <div><dt data-node="plant">Orbital recycling plant</dt><dd data-flow-value="plant"></dd></div>
 <div><dt data-node="transmitter">Orbital transmitter</dt><dd data-flow-value="transmitter"></dd></div>
+<div><dt data-node="stationkeeping">Stationkeeping propellant</dt><dd data-flow-value="stationkeeping"></dd></div>
 <div><dt data-node="support">Structural support</dt><dd data-flow-value="support"></dd></div>
 <div><dt data-node="expansion">Expansion film</dt><dd data-flow-value="expansion"></dd></div>
 </dl>
@@ -494,6 +498,11 @@
 <dt>Material reserved for the transmitter</dt><dd data-replacement-value="transmitterReserve"></dd>
 <dt>Installed transmitter mass</dt><dd data-replacement-value="transmitterInstalled"></dd>
 <dt>Unfunded transmitter mass</dt><dd data-replacement-value="transmitterGap"></dd>
+<dt>Opening stationkeeping dry mass</dt><dd data-replacement-value="stationkeepingDry"></dd>
+<dt>Ideal propellant per kilogram</dt><dd data-replacement-value="stationkeepingRatio"></dd>
+<dt>Required stationkeeping propellant</dt><dd data-replacement-value="stationkeepingDemand"></dd>
+<dt>Stationkeeping propellant drawn</dt><dd data-replacement-value="stationkeepingDraw"></dd>
+<dt>Unfunded stationkeeping propellant</dt><dd data-replacement-value="stationkeepingShortfall"></dd>
 <dt>Collector structural support</dt><dd data-replacement-value="support"></dd>
 <dt>Expansion film</dt><dd data-replacement-value="expansion"></dd>
 <dt>Annual delivered material balance</dt><dd data-replacement-value="deliveryBalance"></dd>
