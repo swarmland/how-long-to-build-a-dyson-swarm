@@ -1,3 +1,4 @@
+import { swarmPowerTransfer } from '../site/swarm-power-transfer.js';
 import { mercuryProcessPower } from '../site/mercury-power.js';
 import { allocateSlagPropellant, slagPropellantTimeline } from '../site/slag-propellant.js';
 import { heliocentricPropellant, idealPropellant, standardGravity } from '../site/ideal-propellant.js';
@@ -1022,4 +1023,39 @@ test('local Mercury sunlight and received power bound the selected-year process 
   assert.throws(() => mercuryProcessPower(years, -1), RangeError);
   assert.throws(() => mercuryProcessPower(years, 1, 1001), RangeError);
   assert.throws(() => mercuryProcessPower(years, 1, 0, Infinity), RangeError);
+});
+
+test('swarm energy allocation feeds Mercury with explicit end-to-end losses', () => {
+  const radius = 57909;
+  const { areaTarget } = orbitalEnvironment(radius);
+  const rows = [{ harvested: 0, area: 0 }, { harvested: 1e9, area: areaTarget }, { harvested: 2e9, area: areaTarget * 2 }];
+  const startup = swarmPowerTransfer(rows, 1, radius, 2, { allocationPercent: 100, efficiencyPercent: 100 });
+  assert.equal(startup.startArea, 0);
+  assert.equal(startup.receivedWatts, 0);
+
+  const defaultTransfer = swarmPowerTransfer(rows, 2, radius, 2);
+  const intercepted = 3.828e26 * 0.75;
+  assert.equal(defaultTransfer.interceptedWatts, intercepted);
+  assert.equal(defaultTransfer.allocatedWatts, 0);
+  assert.equal(defaultTransfer.unallocatedWatts, intercepted);
+  const partial = swarmPowerTransfer(rows, 2, radius, 2, { allocationPercent: 40, efficiencyPercent: 25 });
+  assert.equal(partial.startArea, areaTarget);
+  assert.equal(partial.allocatedWatts, intercepted * 0.4);
+  assert.equal(partial.receivedWatts, intercepted * 0.1);
+  assert.ok(Math.abs((partial.unallocatedWatts + partial.lossWatts + partial.receivedWatts) / intercepted - 1) < 1e-15);
+  const noEfficiency = swarmPowerTransfer(rows, 2, radius, 2, { allocationPercent: 100, efficiencyPercent: 0 });
+  assert.equal(noEfficiency.receivedWatts, 0);
+  assert.equal(noEfficiency.lossWatts, intercepted);
+  const full = swarmPowerTransfer(rows, 2, radius, 2, { allocationPercent: 100, efficiencyPercent: 100 });
+  assert.equal(full.receivedWatts, intercepted);
+  assert.equal(full.lossWatts, 0);
+
+  const short = mercuryProcessPower(rows, 2, 200, 2e25);
+  const supplied = mercuryProcessPower(rows, 2, 200, 2e25, partial.receivedWatts);
+  assert.ok(short.shortfallJ > 0);
+  assert.equal(supplied.shortfallJ, 0);
+  assert.equal(supplied.beamedPowerW, short.beamedPowerW);
+  assert.equal(supplied.swarmReceivedW, partial.receivedWatts);
+  assert.throws(() => swarmPowerTransfer(rows, 2, radius, 2, { allocationPercent: -1 }), RangeError);
+  assert.throws(() => swarmPowerTransfer(rows, 2, radius, 2, { efficiencyPercent: 101 }), RangeError);
 });
