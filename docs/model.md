@@ -348,3 +348,9 @@ The illustrative radiator mass is **3.9 kg per thermal kW**, the radiator assump
 The radiator target is average thermal kW times the selected kg/kW. It uses refined material left after factory, surface power, launcher, virgin replacement and receiver reservations. Installed radiator stock carries forward, and the gap is reported if material is insufficient. Without complete process energy inputs the target is unavailable and no new mass is reserved. This diagnostic uses the prescribed harvest and power results.
 
 The offline material panel shows the heat-equivalent load, required and installed radiator mass and shortfall. The material Sankey and downloadable audit show the radiator branch separately. Share links and snapshots retain the selected specific mass.
+
+## Collector support mass
+
+The illustrative **47.5%** value is the rounded ratio of 7,679 kg of supporting structure plus 2,214 kg of tripods to a 20,842 kg concentrator in [NASA-CR-181617, Table 3.3-1](https://ntrs.nasa.gov/api/citations/19880017013/downloads/19880017013.pdf#page=62). The historical concentrator is a structural mass proxy for the scenario.
+
+The remaining expansion package is the newly delivered material after virgin film replacement, orbital recycling equipment and transmitter capital. Support uses the selected percentage of that package. Only the other share becomes additional collector film. Supports carry forward for replacement use, and the budget does not model their independent retirement. Each annual and cumulative delivery splits into virgin replacement film, recycling equipment, transmitter equipment, support and expansion film. The nominal geometric scenario is independent of this orbital budget.

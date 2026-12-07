@@ -23,7 +23,7 @@ import { photovoltaicThermal, photovoltaicThermalDefaults } from '../site/photov
 import { hohmannTransfer, nominalSolarMassParameter, hohmannEquationSource } from '../site/hohmann-transfer.js';
 import { nominalSolarLuminosity, orbitalEnvironment, solarLuminositySource } from '../site/model.js';
 import { defaultUsableOrePercent, oreRefiningTimeline, usableOreSource } from '../site/ore-refining.js';
-import { collectorRecoveryRange, orbitalPlantCapitalRange, transmitterMassRange, replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
+import { collectorBusRange, collectorRecoveryRange, orbitalPlantCapitalRange, transmitterMassRange, replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
 import { energyReturn, modeledYearSeconds } from '../site/energy-return.js';
 import { seekCompletion } from '../site/goal-seek.js';
 import { shellGeometry } from '../site/shell-geometry.js';
@@ -1736,4 +1736,60 @@ test('radiator demand matches the existing annual process demand without modifyi
   assert.equal(radiator.depletionYear, receiver.depletionYear);
   assert.equal(radiator.years.at(-1).cumulative.harvested, mercuryMass / 2);
   assert.deepEqual(zero.years.map(row => row.area), receiver.years.map(row => row.area));
+});
+
+test('collector support consumes only the expansion package and contributes no collecting area', () => {
+  const settings = { usableMass: 50 };
+  const options = {
+    lossPercent: 10, recoveryPercent: 50, operatingYears: 2, plantCapitalKg: 150,
+    allocationPercent: 1, transmitterSpecificMass: 0.001
+  };
+  const zero = replacementTimeline(settings, options);
+  assert.deepEqual(replacementTimeline(settings, { ...options, busPercent: 0 }), zero);
+  assert.equal(collectorBusRange.value, Math.round((7679 + 2214) / 20842 * 1000) / 10);
+  const partial = replacementTimeline(settings, { ...options, busPercent: collectorBusRange.value });
+  const full = replacementTimeline(settings, { ...options, busPercent: 100 });
+  const first = partial.years[1];
+  const expectedDelivery = 1e9 * (2 ** 0.1 - 1) / (Math.log(2) / 10) * 0.6;
+  const near = (actual, expected) => {
+    assert.ok(Math.abs(actual - expected) <= Math.max(1, Math.abs(expected)) * 1e-12, `${actual} vs ${expected}`);
+  };
+  near(first.deliveredKg, expectedDelivery);
+  near(first.supportKg, expectedDelivery * 0.475);
+  near(first.expansionKg, expectedDelivery * 0.525);
+  near(first.activeArea, first.expansionKg / partial.filmMassPerArea);
+  const next = partial.years[2];
+  assert.ok(next.replacementKg > 0);
+  assert.equal(next.newPlantKg, 150);
+  assert.ok(next.newTransmitterKg > 0);
+  near(next.supportKg, (next.deliveredKg - next.replacementKg - 150 - next.newTransmitterKg) * 0.475);
+  near(next.activeArea, next.previousArea - next.lostArea +
+    (next.replacementKg + next.recoveredKg + next.expansionKg) / partial.filmMassPerArea);
+  assert.ok(full.years.every(row => row.expansionKg === 0 && row.activeArea === 0));
+  assert.equal(full.completionYear, null);
+
+  const capped = simulate({ ...defaults, ...settings });
+  for (const timeline of [zero, partial, full]) {
+    const running = { delivered: 0, replacement: 0, plant: 0, transmitter: 0, support: 0, expansion: 0 };
+    for (const row of timeline.years) {
+      const { deliveredKg, replacementKg, newPlantKg, newTransmitterKg, supportKg, expansionKg } = row;
+      near(replacementKg + newPlantKg + newTransmitterKg + supportKg + expansionKg, deliveredKg);
+      running.delivered += deliveredKg;
+      running.replacement += replacementKg;
+      running.plant += newPlantKg;
+      running.transmitter += newTransmitterKg;
+      running.support += supportKg;
+      running.expansion += expansionKg;
+      assert.deepEqual(row.cumulative, running);
+      near(running.replacement + running.plant + running.transmitter + running.support + running.expansion, running.delivered);
+      assert.equal(deliveredKg, zero.years[row.year].deliveredKg);
+      assert.ok(row.activeArea <= row.grossArea);
+    }
+    near(timeline.years.at(-1).cumulative.delivered, capped.years.at(-1).launched);
+    assert.equal(capped.years.at(-1).harvested, mercuryMass * 0.5);
+    assert.equal(timeline.years.at(-1).supportKg, 0);
+  }
+  for (const busPercent of [-1, 100.1, '47.5', Infinity, NaN]) {
+    assert.throws(() => replacementTimeline(settings, { busPercent }), RangeError);
+  }
 });
