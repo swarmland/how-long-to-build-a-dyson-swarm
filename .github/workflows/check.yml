@@ -34,10 +34,13 @@ jobs:
           unzip -q "$bundle" -d "$RUNNER_TEMP/preview/swarm"
           (cd "$RUNNER_TEMP/preview/swarm" && sha256sum -c SHA256SUMS && test "$(cat COMMIT)" = "$GITHUB_SHA")
           cmp docs/model.md "$RUNNER_TEMP/preview/swarm/model.md"
+          cp "$bundle" "$RUNNER_TEMP/preview/mercury-swarm.zip"
           python3 -m http.server 8000 --bind 127.0.0.1 --directory "$RUNNER_TEMP/preview" &
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           curl --retry 8 --retry-connrefused --fail --silent http://127.0.0.1:8000/swarm/ >/dev/null
+          curl --fail --silent http://127.0.0.1:8000/mercury-swarm.zip -o "$RUNNER_TEMP/downloaded.zip"
+          cmp "$bundle" "$RUNNER_TEMP/downloaded.zip"
           mkdir "$RUNNER_TEMP/single-file"
           cp "$RUNNER_TEMP/preview/swarm/offline.html" "$RUNNER_TEMP/single-file/offline.html"
           node tests/release-smoke.js http://127.0.0.1:8000/swarm/ "$RUNNER_TEMP/single-file/offline.html"
