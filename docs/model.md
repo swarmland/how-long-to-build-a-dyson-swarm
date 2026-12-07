@@ -158,3 +158,5 @@ For this illustrative case, divide the year’s cumulative projected collector a
 A ray avoids a shell with probability 1−f. Independent placements give total direct transmission (1−f)ᴺ. The direct intercepted power is **L⊙ × [1−(1−f)ᴺ]** in watts. The remaining direct power is **L⊙ × (1−f)ᴺ**. Each ray contributes only once, so the total intercepted power is bounded by the [IAU nominal solar luminosity](https://www.iau.org/static/resolutions/IAU2015_English.pdf#page=7), 3.828 × 10²⁶ W.
 
 The shading multiplier is the intercepted power divided by the unshaded estimate A × S, with S the incident irradiance at r. Its zero-area limit is one. Two half-covered shells intercept 75% of direct sunlight, even though their combined geometric area equals one full shell. The model accepts 1–64 shells and estimates direct light only. The output is separate from the geometric completion timeline and user-entered useful electrical power.
+
+In `offline.html`, the yearly mass and energy panel uses the selected flow year to determine the available area. The shell count is stored in shared URLs and optional in version 1 snapshots. Existing inputs without the count use one shell.

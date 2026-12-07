@@ -40,7 +40,7 @@ test('versioned snapshot keeps all applied settings, zero, and unset inputs', ()
       open: true, points: 21, horizontal: { key: 'thickness', min: 1740, max: 1741 },
       vertical: { key: 'efficiency', min: 59, max: 60 }
     },
-    flow: { open: true, auditOpen: true, year: 350, miningJoulesPerKg: 0, deliveryJoulesPerKg: null }
+    flow: { open: true, auditOpen: true, year: 350, shellCount: 2, miningJoulesPerKg: 0, deliveryJoulesPerKg: null }
   };
   const encoded = encodeSnapshot(custom);
   const restored = decodeSnapshot(encoded);
@@ -77,6 +77,7 @@ test('snapshot validation rejects malformed and incompatible data before returni
     [{ grid: { ...state.grid, points: 22 } }, /point count/],
     [{ grid: { ...state.grid, horizontal: { key: 'doubling', min: 2, max: 1 } } }, /ordered interval/],
     [{ flow: { ...state.flow, year: 445 } }, /Flow year/],
+    [{ flow: { ...state.flow, shellCount: 65 } }, /Collector shell count/],
     [{ flow: { ...state.flow, miningJoulesPerKg: -1 } }, /Mining intensity/]
   ]) {
     const input = JSON.stringify({ ...valid, state: { ...state, ...change } });

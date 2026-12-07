@@ -22,7 +22,7 @@ export function equationAuditPanel(panel, downloadFile) {
 
   function draw() {
     if (!panel.open || !current) return;
-    audit = equationAudit(current.settings, current.year, current.pvCoefficient);
+    audit = equationAudit(current.settings, current.year, current.pvCoefficient, current.shellCount);
     for (const [key, [expression, result]] of Object.entries(audit.equations)) {
       rows[key].expression.textContent = expression + ' = ';
       rows[key].result.textContent = result;
@@ -37,8 +37,8 @@ export function equationAuditPanel(panel, downloadFile) {
     downloadFile(`mercury-swarm-audit-year-${audit.year}.md`, 'text/markdown;charset=utf-8', auditMarkdown(audit));
   });
   return {
-    render(year, settings, pvCoefficient) {
-      current = { year, settings, pvCoefficient };
+    render(year, settings, pvCoefficient, shellCount) {
+      current = { year, settings, pvCoefficient, shellCount };
       draw();
     }
   };

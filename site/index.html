@@ -89,6 +89,19 @@
 <label>Flow year <input id="flow-year" type="range" min="0" step="1"></label>
 <label class="inspect">Exact flow year <input id="flow-year-number" type="number" min="0" step="1" required></label>
 </div>
+<section id="shell-shading" aria-labelledby="shell-shading-title">
+<h3 id="shell-shading-title">Direct sunlight across collector shells</h3>
+<p id="shell-shading-method">The model splits the selected year’s collector area across equally covered, nearby shells. Each shell casts an independent shadow.</p>
+<label class="inspect">Collector shells <input id="shell-count" type="number" step="1" required aria-describedby="shell-shading-method"></label>
+<dl class="orbital-readout">
+<div><dt>Cover per shell</dt><dd id="shell-shading-cover"></dd></div>
+<div><dt>Direct sunlight intercepted</dt><dd id="shell-shading-intercepted"></dd></div>
+<div><dt>Direct sunlight escaping</dt><dd id="shell-shading-transmitted"></dd></div>
+<div><dt>Power without shadows</dt><dd id="shell-shading-unshaded"></dd></div>
+<div><dt>Fraction of unshaded power</dt><dd id="shell-shading-multiplier"></dd></div>
+</dl>
+<p>Direct intercepted power is capped at solar luminosity. <a id="shell-shading-source">Huston and Wright on opaque coverage</a> · <a id="shell-luminosity-source">IAU nominal solar luminosity</a></p>
+</section>
 <details id="equation-audit"><summary>Model equation audit</summary>
 <p>Scenario A, year <strong id="equation-year"></strong></p>
 <p id="equation-cap"></p>

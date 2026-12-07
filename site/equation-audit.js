@@ -1,3 +1,4 @@
+import { opaqueShellSource, shellCountRange, shellShading } from './shell-shading.js';
 import { circularReleaseBeta, radiationMomentumSource, radiationPressure, radiationPressureSource,
   speedOfLight, speedOfLightSource } from './radiation-pressure.js';
 import { nasaThermalBalanceSource, photovoltaicThermal, photovoltaicThermalDefaults,
@@ -30,10 +31,16 @@ export const equationLabels = {
   radiationBeta: 'Radiation-pressure ratio β',
   releaseEnergy: 'Specific energy after circular-speed release',
   releaseStatus: 'Circular-speed release classification',
+  shellCover: 'Opaque cover per shell',
+  interceptedSunlight: 'Direct sunlight intercepted',
+  transmittedSunlight: 'Direct sunlight escaping',
+  unshadedSunlight: 'Power without shell shadows',
+  shadingMultiplier: 'Shell shading multiplier',
   coverage: 'Target coverage'
 };
 
-export function equationAudit(settings, year, pvCoefficient = photovoltaicThermalDefaults.coefficientPercentPerK) {
+export function equationAudit(settings, year, pvCoefficient = photovoltaicThermalDefaults.coefficientPercentPerK,
+  shellCount = shellCountRange.value) {
   const scenario = { ...defaults, ...assumptionDefaults, ...settings };
   const { model, sample, potential, coverageFraction } = auditAtYear(scenario, year);
   const { doubling, growth, initialRate, massLimit, usableMass, deliveryFraction,
@@ -45,6 +52,7 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
   const { heatAbsorptance, emissivity, radiatingFaces, stefanBoltzmann, referenceTemperatureK } =
     photovoltaicThermalDefaults;
   const radiation = radiationPressure(scenario.radius, filmMassPerArea);
+  const sunlight = shellShading(scenario.radius, sample.area, shellCount);
   const equations = {
     growth: [`ln(2) ÷ ${doubling} yr`, `${growth} yr⁻¹`],
     potential: [`(${initialRate} kg/yr × expm1(${growth} yr⁻¹ × ${year} yr)) ÷ ${growth} yr⁻¹`, `${potential} kg`],
@@ -85,14 +93,28 @@ export function equationAudit(settings, year, pvCoefficient = photovoltaicTherma
       `${radiation.releaseSpecificEnergy} J/kg`
     ],
     releaseStatus: [`Bound below β = ${circularReleaseBeta}, marginal at equality, unbound above`, radiation.releaseStatus],
+    shellCover: [`min(1, ${sample.area} m² ÷ (${shellCount} × ${areaTarget} m²))`, String(sunlight.coverPerShell)],
+    interceptedSunlight: [
+      `${nominalSolarLuminosity} W × [1 − (1 − ${sunlight.coverPerShell})^${shellCount}]`,
+      `${sunlight.interceptedWatts} W`
+    ],
+    transmittedSunlight: [
+      `${nominalSolarLuminosity} W × (1 − ${sunlight.coverPerShell})^${shellCount}`,
+      `${sunlight.transmittedWatts} W`
+    ],
+    unshadedSunlight: [`${sample.area} m² × ${incidentIrradiance} W/m²`, `${sunlight.unshadedWatts} W`],
+    shadingMultiplier: [
+      sample.area === 0 ? 'Limit at zero collector area' : `${sunlight.interceptedWatts} W ÷ ${sunlight.unshadedWatts} W`,
+      String(sunlight.shadingMultiplier)
+    ],
     coverage: [`(${sample.area} m² ÷ ${areaTarget} m²) in percent`, `${coverageFraction * 100}%`]
   };
   const cap = potential >= massLimit ? 'Harvest is at the usable Mercury limit.' :
     'Harvest is below the usable Mercury limit.';
-  return { scenario, year, equations, cap, pvCoefficient };
+  return { scenario, year, equations, cap, pvCoefficient, shellCount };
 }
 
-export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient }) {
+export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient, shellCount }) {
   const { doubling, efficiency, thickness, seedRate, usableMass, density, radius } = scenario;
   const settings = [
     ['Factory doubling time', doubling, 'years'],
@@ -102,7 +124,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient })
     ['Usable Mercury', usableMass, '%'],
     ['Collector density', density, 'kg/m³'],
     ['Collector orbital radius', radius, 'thousand km'],
-    ['PV power temperature coefficient', pvCoefficient, '%/K']
+    ['PV power temperature coefficient', pvCoefficient, '%/K'],
+    ['Collector shells', shellCount, 'count']
   ];
   return [
     '# Mercury swarm equation audit',
@@ -136,6 +159,8 @@ export function auditMarkdown({ scenario, year, equations, cap, pvCoefficient })
     `- [Burns, Lamy and Soter on radiative forces](${radiationPressureSource}) for β as radiation force divided by gravity.`,
     `- [NASA solar-sail momentum model](${radiationMomentumSource}) for the radiation force on a Sun-facing sheet.`,
     `- [CODATA speed of light](${speedOfLightSource}) for the incident momentum per unit energy.`,
+    `- [Huston and Wright on opaque coverage](${opaqueShellSource}) for the complement of direct transmission.`,
+    'Shell shading assumes independent angular masks and counts direct stellar interception once across the shells.',
     'The thermal calculation uses illustrative optical properties and a fixed net absorbed heat fraction.',
     '- [Royal Society of Chemistry aluminium reference](https://periodic-table.rsc.org/element/13/Aluminium) for the default film density.',
     '- [Model equations and assumptions](https://github.com/swarmland/how-long-to-build-a-dyson-swarm/blob/main/docs/model.md).',
