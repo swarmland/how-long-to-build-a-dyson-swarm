@@ -453,6 +453,34 @@ test('built chart responds to each input', async () => {
       await restoredBounds.getByText('Customize sampling bounds', { exact: true }).click();
       assert.equal(await restoredBounds.locator('#mc-thickness-low').inputValue(), '1740');
       assert.equal(await restoredBounds.locator('#mc-thickness-high').inputValue(), '1741');
+      const downloadEvent = restoredBounds.waitForEvent('download');
+      await restoredBounds.getByRole('button', { name: 'Download Monte Carlo data (CSV)' }).click();
+      const download = await downloadEvent;
+      assert.equal(download.suggestedFilename(), 'mercury-swarm-monte-carlo.csv');
+      const [headers, ...csvRows] = (await readFile(await download.path(), 'utf8')).trimEnd().split(/\r?\n/);
+      const columns = headers.split(',');
+      assert.deepEqual(columns, [
+        'year', 'coverage_p10_percent', 'coverage_p50_percent', 'coverage_p90_percent',
+        'completion_p10_year', 'completion_p50_year', 'completion_p90_year', 'seed',
+        'uncertainty_spread_percent', 'sample_count', 'reachable_count',
+        'doubling_years_min', 'doubling_years_max', 'delivery_percent_min', 'delivery_percent_max',
+        'thickness_um_min', 'thickness_um_max', 'initial_harvest_million_kg_per_year_min',
+        'initial_harvest_million_kg_per_year_max', 'usable_mercury_percent_min', 'usable_mercury_percent_max',
+        'density_kg_per_m3_min', 'density_kg_per_m3_max', 'orbital_radius_thousand_km_min',
+        'orbital_radius_thousand_km_max'
+      ]);
+      const expected = await restoredBounds.evaluate(async () => {
+        const { runMonteCarlo } = await import('./monte-carlo.js');
+        return runMonteCarlo({}, { seed: 42, uncertaintyPercent: 0,
+          bounds: { doubling: [10, 10], efficiency: [60, 60], thickness: [1740, 1741] } });
+      });
+      assert.equal(csvRows.length, expected.years.length);
+      for (const [index, row] of expected.years.entries()) {
+        const cells = csvRows[index].split(',');
+        assert.deepEqual(cells.slice(0, 4).map(Number), [row.year, row.p10, row.p50, row.p90]);
+        assert.deepEqual(cells.slice(4, 11), ['444', 'unreachable', 'unreachable', '42', '0', '256', '120']);
+        assert.deepEqual(cells.slice(11).map(Number), Object.values(expected.bounds).flat());
+      }
       await restoredBounds.locator('#mc-thickness-low').fill('');
       await restoredBounds.locator('#mc-thickness-high').fill('');
       await restoredBounds.getByRole('button', { name: 'Apply bounds' }).click();

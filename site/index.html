@@ -28,6 +28,7 @@
 <canvas id="mc-chart" role="img" aria-label="P10, P50 and P90 annual collector coverage" aria-describedby="mc-readout"></canvas>
 <p class="axis">Elapsed years</p>
 <label class="inspect" for="mc-year">Inspect coverage year <input id="mc-year" type="number" min="0" step="1" required></label>
-<output id="mc-readout" for="mc-year"></output></details>
+<output id="mc-readout" for="mc-year"></output>
+<button id="mc-download" type="button">Download Monte Carlo data (CSV)</button></details>
 <details open><summary>Model and sources</summary><p>The target is the area of a sphere at the selected collector radius (4πr²). The default radius is Mercury’s orbital semimajor axis. It assumes ideal Sun-facing collectors with no overlap. Area alone does not establish a stable orbit or predict power delivered.</p><p>By default, harvesting starts at a hypothetical billion kilograms per year and grows exponentially until Mercury is exhausted. Launch efficiency is the fraction of harvested mass delivered as collector film. Default film density is 2,700 kg/m³. Support structures, energy budgets, fabrication delays and material composition are outside this model.</p><p>Mass and orbital distance come from the <a href="https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html">NASA Mercury Fact Sheet</a>. Film density uses the <a href="https://periodic-table.rsc.org/element/13/Aluminium">Royal Society of Chemistry value for aluminium</a>.</p></details>
 </main></body></html>
