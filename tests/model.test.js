@@ -1,9 +1,10 @@
+import { completionGrid, gridPointRange } from '../site/parameter-grid.js';
 import { completionHistogram, spearmanCorrelation } from '../site/completion-diagnostics.js';
 import test from 'node:test';
 import { sweepCompletion } from '../site/sensitivity.js';
 import { runMonteCarlo, sampleScenarios } from '../site/monte-carlo.js';
 import assert from 'node:assert/strict';
-import { simulate, defaults, mercuryMass, targetArea } from '../site/model.js';
+import { simulate, defaults, mercuryMass, targetArea, scenarioRanges } from '../site/model.js';
 
 for (const [changes, expected] of [[{},403],[{doubling:20},786],[{efficiency:30},413],[{thickness:200},413],[{efficiency:0},null],[{thickness:1},337],[{thickness:5000},null]]) {
   test(JSON.stringify(changes), () => {
@@ -260,4 +261,52 @@ test('Monte Carlo diagnostics describe the same seeded samples as the percentile
   assert.deepEqual(fixed.histogram, { bins: [{ startYear: 444, endYear: 444, count: 120 }], unreachableCount: 136 });
   assert.deepEqual(fixed.drivers[0], { key: 'thickness', rho: 1 });
   assert.ok(fixed.drivers.slice(1).every(driver => driver.rho === null));
+});
+
+
+test('two-input grid matches direct model runs for all pairs and preserves the other settings', () => {
+  const settings = { ...defaults, doubling: 20, efficiency: 30, thickness: 200, seedRate: 1500, usableMass: 54, density: 3500, radius: 80000 };
+  const keys = Object.keys(scenarioRanges);
+  let pairs = 0;
+  for (const [index, x] of keys.entries()) {
+    for (const y of keys.slice(index + 1)) {
+      const grid = completionGrid(settings, { horizontal: { key: x }, vertical: { key: y }, points: 3 });
+      assert.deepEqual(grid.scenario, settings);
+      for (const axis of [grid.x, grid.y]) {
+        assert.equal(axis.values[0], scenarioRanges[axis.key].min);
+        assert.equal(axis.values.at(-1), scenarioRanges[axis.key].max);
+        assert.ok(axis.values.every((value, index, values) => !index || value > values[index - 1]));
+      }
+      for (const [rowIndex, yValue] of grid.y.values.entries()) {
+        for (const [columnIndex, xValue] of grid.x.values.entries()) {
+          const sample = { ...settings, [x]: xValue, [y]: yValue };
+          const direct = simulate(sample);
+          assert.equal(grid.rows[rowIndex][columnIndex], direct.completionYear);
+          assert.ok(direct.years.every(row => row.launched <= row.harvested &&
+            row.harvested <= mercuryMass * (sample.usableMass / 100)));
+        }
+      }
+      pairs++;
+    }
+  }
+  assert.equal(pairs, 21);
+});
+
+test('two-input grid keeps narrow intervals unique and reports unreachable cells', () => {
+  const axes = {
+    horizontal: { key: 'thickness', min: 1740, max: 1741 },
+    vertical: { key: 'efficiency', min: 59, max: 60 },
+    points: gridPointRange.max
+  };
+  const grid = completionGrid({}, axes);
+  assert.deepEqual(grid.x.values, [1740, 1741]);
+  assert.deepEqual(grid.y.values, [59, 60]);
+  assert.deepEqual(grid.rows, [[null, null], [444, null]]);
+  assert.deepEqual(completionGrid({}, axes), grid);
+  const fixed = completionGrid({}, { ...axes, vertical: { key: 'efficiency', min: 60, max: 60 } });
+  assert.deepEqual(fixed.rows, [[444, null]]);
+  assert.throws(() => completionGrid({}, { ...axes, vertical: axes.horizontal }), RangeError);
+  assert.throws(() => completionGrid({}, { ...axes, points: gridPointRange.max + 1 }), RangeError);
+  assert.throws(() => completionGrid({}, { ...axes, horizontal: { key: 'thickness', min: 0 } }), RangeError);
+  assert.throws(() => completionGrid({ usableMass: 101 }, axes), RangeError);
 });
