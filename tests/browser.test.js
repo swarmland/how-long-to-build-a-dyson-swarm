@@ -428,6 +428,39 @@ test('built chart responds to each input', async () => {
     await page.reload();
     assert.equal(await seed.inputValue(), '42');
     assert.match(await panel.locator('#mc-completion').textContent(), /95 of 256.*P10 396 · P50 unreachable · P90 unreachable/);
+    await page.goto(root + '/?mc=1&mc-spread=0&mc-seed=42');
+    await panel.getByText('Customize sampling bounds', { exact: true }).click();
+    const bounds = panel.locator('#mc-bounds-form');
+    const apply = bounds.getByRole('button', { name: 'Apply bounds' });
+    for (const [key, values] of Object.entries({ doubling: [10, 10], efficiency: [60, 60], thickness: [1740, 1741] })) {
+      await bounds.locator('#mc-' + key + '-low').fill(String(values[0]));
+      await bounds.locator('#mc-' + key + '-high').fill(String(values[1]));
+    }
+    await apply.click();
+    assert.match(await panel.locator('#mc-completion').textContent(), /120 of 256.*P10 444 · P50 unreachable/);
+    const validAddress = page.url();
+    await bounds.locator('#mc-thickness-low').fill('1742');
+    await apply.click();
+    assert.match(await bounds.getByRole('alert').textContent(), /minimum at or below maximum/);
+    assert.equal(page.url(), validAddress);
+    assert.match(await panel.locator('#mc-completion').textContent(), /120 of 256/);
+
+    const restoredBounds = await browser.newPage({ viewport: size });
+    try {
+      await restoredBounds.goto(validAddress + '&mc-radius-low=9999&mc-radius-high=10000');
+      assert.match(await restoredBounds.locator('#mc-completion').textContent(), /120 of 256/);
+      assert.equal(new URL(restoredBounds.url()).searchParams.has('mc-radius-low'), false);
+      await restoredBounds.getByText('Customize sampling bounds', { exact: true }).click();
+      assert.equal(await restoredBounds.locator('#mc-thickness-low').inputValue(), '1740');
+      assert.equal(await restoredBounds.locator('#mc-thickness-high').inputValue(), '1741');
+      await restoredBounds.locator('#mc-thickness-low').fill('');
+      await restoredBounds.locator('#mc-thickness-high').fill('');
+      await restoredBounds.getByRole('button', { name: 'Apply bounds' }).click();
+      assert.equal(new URL(restoredBounds.url()).searchParams.has('mc-thickness-low'), false);
+      assert.match(await restoredBounds.locator('#mc-completion').textContent(), /256 of 256.*P10 403/);
+    } finally {
+      await restoredBounds.close();
+    }
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

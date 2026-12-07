@@ -160,6 +160,16 @@ async function checkLocalFile(browser, errors) {
     assert.equal(await fresh.getByLabel('Uncertainty spread (%)').inputValue(), '20');
     assert.equal(await fresh.locator('#mc-completion').textContent(), text);
     assert.equal(await fresh.locator('#mc-chart').evaluate(canvas => canvas.toDataURL()), pixels);
+    await fresh.getByText('Customize sampling bounds', { exact: true }).click();
+    await fresh.locator('#mc-efficiency-low').fill('0');
+    await fresh.locator('#mc-efficiency-high').fill('0');
+    await fresh.getByRole('button', { name: 'Apply bounds' }).click();
+    const bounded = await fresh.locator('#mc-completion').textContent();
+    assert.match(bounded, /0 of 256.*P10 unreachable · P50 unreachable · P90 unreachable/);
+    await fresh.reload();
+    assert.equal(await fresh.locator('#mc-efficiency-low').inputValue(), '0');
+    assert.equal(await fresh.locator('#mc-efficiency-high').inputValue(), '0');
+    assert.equal(await fresh.locator('#mc-completion').textContent(), bounded);
   } finally {
     await fresh.close();
   }

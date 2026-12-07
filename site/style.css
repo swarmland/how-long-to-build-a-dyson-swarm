@@ -47,3 +47,11 @@
 .mc-legend span::before {content:"";display:inline-block;width:1.5rem;margin-right:.4rem;vertical-align:middle;border-top:2px dashed #fbcd8d}
 .mc-legend span:nth-child(2)::before {border-top:3px solid #98e4d0}
 .mc-legend span:nth-child(3)::before {border-top:2px dotted #c7b2ef}
+
+#mc-bounds-form {padding:0}
+#mc-bounds-fields {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%, 17rem),1fr));gap:.5rem}
+#mc-bounds-fields fieldset {min-width:0;margin:0;border:1px solid #485761;display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
+#mc-bounds-fields label {margin:0;font-size:.85rem}
+#mc-bounds-fields input {display:block;width:100%;padding:.3rem;color:inherit;background:#14222b;border:1px solid #81919b;border-radius:.25rem;font:inherit}
+#mc-bounds-apply {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}
+#mc-bounds-error:empty {display:none}

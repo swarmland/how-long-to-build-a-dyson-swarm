@@ -181,3 +181,28 @@ test('zero Monte Carlo uncertainty exactly reproduces the deterministic timeline
     }));
   }
 });
+
+test('Monte Carlo supports fixed and asymmetric bounds without changing the seed order', () => {
+  const options = { seed: 42, uncertaintyPercent: 0 };
+  const bounds = { doubling: [10, 10], efficiency: [60, 60], thickness: [1740, 1741] };
+  const draws = sampleScenarios({}, { ...options, bounds });
+  assert.equal(draws[0].thickness, 1741);
+  assert.ok(draws.every(draw => draw.doubling === 10 && draw.efficiency === 60 &&
+    (draw.thickness === 1740 || draw.thickness === 1741)));
+  const mixed = runMonteCarlo({}, { ...options, bounds });
+  assert.equal(mixed.completedCount, 120);
+  assert.deepEqual(mixed.completion, { p10: 444, p50: null, p90: null });
+  assert.deepEqual(mixed.bounds, {
+    ...bounds, seedRate: [1000, 1000], usableMass: [100, 100], density: [2700, 2700], radius: [57909, 57909]
+  });
+  const asymmetric = { ...bounds, efficiency: [40, 60] };
+  assert.equal(sampleScenarios({}, { ...options, bounds: asymmetric })[0].efficiency, 41);
+  assert.equal(runMonteCarlo({}, { ...options, bounds: asymmetric }).completedCount, 5);
+  const previous = sampleScenarios({}, { seed: 42 });
+  assert.deepEqual(sampleScenarios({}, { seed: 42, bounds: {} }), previous);
+  assert.deepEqual(sampleScenarios({}, { seed: 42, bounds: { doubling: [8, 12] } }), previous);
+  for (const invalid of [{ thickness: [4, 3] }, { efficiency: [0] }, { radius: [1, 2] },
+    { usableMass: [20.5, 100] }, { unknown: [1, 2] }]) {
+    assert.throws(() => sampleScenarios({}, { bounds: invalid }), RangeError);
+  }
+});
