@@ -364,3 +364,11 @@ The **1 m/s per year** illustrative maneuver budget comes from reported annual s
 The opening dry mass is the previous active area times film areal mass, plus installed structural support. The annual ideal propellant demand is opening dry mass times expm1(annual Δv ÷ (g₀ × selected specific impulse)). New delivery first allocates replacement and orbital equipment. The stationkeeping draw is the smaller of the remaining delivery and ideal demand. The residual mass splits into expansion support and film. The audit carries the propellant draw in its annual and cumulative delivery balances. The budget treats delivered material as available to supply propellant and leaves propulsion production, tankage, and any effect of shortfall on orbital survival outside the calculation.
 
 The offline collector panel exposes annual Δv and uses the specific impulse selected under Physical assumptions. The selected-year Sankey and live and Markdown audits show the draw, ideal demand, and any deficit. The shared scenario URL retains the selected Δv.
+
+## Electricity for stationkeeping
+
+The illustrative electric propulsion operating point is **4,190 s specific impulse** and **0.67 system efficiency** from [NASA/TM-2008-214986, Table 3](https://ntrs.nasa.gov/api/citations/20080010688/downloads/20080010688.pdf#page=15). Specific impulse sets effective exhaust speed through standard gravity. The scenario holds efficiency at the cited value when varying specific impulse, as a sensitivity calculation.
+
+For the propellant mass funded in a modeled year, electrical demand is half that mass times exhaust speed squared, divided by the system efficiency. This integrates the jet-power expression over the interval. [JPL Fundamentals of Electric Propulsion, Equation 2.3-3](https://descanso.jpl.nasa.gov/SciTechBook/series4/Electric_Propulsion_2nd_edition.pdf#page=44).
+
+Stationkeeping can draw the lesser of its electrical demand and intercepted swarm energy still available after the Mercury allocation and the orbital recycling draw. Average input power is the funded draw divided by the number of seconds in the modeled interval. The audit reports this draw, remaining energy and shortfall. The electrical comparison and the separate propellant material allocation can each show their own shortfall.

@@ -1,3 +1,4 @@
+import { electricStationkeepingIsp, stationkeepingEnergy, stationkeepingSystemEfficiency } from '../site/stationkeeping-energy.js';
 import { radiatorCapitalRange, radiatorCapitalTimeline } from '../site/radiator-capital.js';
 import { rectennaCapitalRange, rectennaCapitalTimeline } from '../site/rectenna-capital.js';
 import { collectorEnergyRange, collectorRecyclingEnergy } from '../site/collector-recycling-energy.js';
@@ -1847,4 +1848,43 @@ test('annual stationkeeping consumes available orbital delivery and tracks unfun
     assert.throws(() => replacementTimeline(settings, { stationkeepingDeltaV }), RangeError);
   }
   assert.throws(() => replacementTimeline(settings, { stationkeepingIsp: 0 }), RangeError);
+});
+
+test('electric stationkeeping draws only the swarm energy left after recycling', () => {
+  assert.equal(electricStationkeepingIsp.value, 4190);
+  assert.equal(stationkeepingSystemEfficiency, 0.67);
+  const startup = stationkeepingEnergy({ stationkeepingDrawKg: 0 }, { remainingJ: 0, intervalSeconds: 0 });
+  assert.deepEqual([startup.demandJ, startup.drawJ, startup.shortfallJ, startup.averageDrawWatts], [0, 0, 0, 0]);
+
+  const row = { stationkeepingDrawKg: 2 };
+  const fullyFunded = stationkeepingEnergy(row, { remainingJ: 2e6, intervalSeconds: modeledYearSeconds }, 100);
+  const demand = 980.665 ** 2 / 0.67;
+  assert.equal(fullyFunded.demandJ, demand);
+  assert.equal(fullyFunded.drawJ, demand);
+  assert.equal(fullyFunded.shortfallJ, 0);
+  assert.equal(fullyFunded.remainingJ + fullyFunded.drawJ, 2e6);
+  assert.equal(fullyFunded.averageDrawWatts, demand / modeledYearSeconds);
+  const limited = stationkeepingEnergy(row, { remainingJ: 100, intervalSeconds: modeledYearSeconds }, 100);
+  assert.equal(limited.drawJ, 100);
+  assert.equal(limited.shortfallJ, demand - 100);
+  assert.equal(limited.remainingJ, 0);
+
+  const cases = [1000, 2000].map(stationkeepingIsp => {
+    const t = replacementTimeline(defaults, { stationkeepingDeltaV: 1, stationkeepingIsp, recoveryPercent: 50 });
+    const sample = t.years[2];
+    const recycling = collectorRecyclingEnergy(sample, defaults.radius, { allocationPercent: 50 });
+    const energy = stationkeepingEnergy(sample, recycling, stationkeepingIsp);
+    const partition = recycling.mercuryJ + recycling.drawJ + energy.drawJ + energy.remainingJ;
+    assert.ok(Math.abs(partition - recycling.interceptedJ) <= recycling.interceptedJ * 1e-15);
+    const blocked = collectorRecyclingEnergy(sample, defaults.radius, { allocationPercent: 100 });
+    const unpowered = stationkeepingEnergy(sample, blocked, stationkeepingIsp);
+    assert.ok(unpowered.demandJ > 0);
+    assert.equal(unpowered.drawJ, 0);
+    assert.equal(unpowered.shortfallJ, unpowered.demandJ);
+    return { mass: sample.stationkeepingDrawKg, energy: energy.demandJ };
+  });
+  assert.ok(cases[1].mass < cases[0].mass);
+  assert.ok(cases[1].energy > cases[0].energy);
+  assert.throws(() => stationkeepingEnergy(row, { remainingJ: -1, intervalSeconds: 8 }, 100), RangeError);
+  assert.throws(() => stationkeepingEnergy(row, { remainingJ: 1, intervalSeconds: 8 }, 99), RangeError);
 });
