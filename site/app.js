@@ -1,4 +1,4 @@
-import { simulate, defaults, assumptionDefaults, physicalAssumptions } from './model.js';
+import { simulate, defaults, assumptionDefaults, scenarioRanges } from './model.js';
 
 const scenarioDefaults = { ...defaults, ...assumptionDefaults };
 const settings = { ...scenarioDefaults };
@@ -142,13 +142,10 @@ const advanced = [
   ['radius', 'Collector orbital radius', 'thousand km', 'NASA Mercury semimajor axis', mercurySource]
 ];
 const controlFields = [
-  ['doubling', 'Factory doubling time', 1, 50, 'years'],
-  ['efficiency', 'Launch efficiency', 0, 100, '%'],
-  ['thickness', 'Collector thickness', 1, 5000, 'μm'],
-  ...advanced.map(([key, title, unit, note, href]) => {
-    const { min, max } = physicalAssumptions[key];
-    return [key, title, min, max, unit, note, href];
-  })
+  ['doubling', 'Factory doubling time', 'years'],
+  ['efficiency', 'Launch efficiency', '%'],
+  ['thickness', 'Collector thickness', 'μm'],
+  ...advanced
 ];
 function addControls(values, coreContainer, physicalContainer, presetContainer, prefix = '') {
   const label = document.createElement('label');
@@ -176,8 +173,10 @@ function addControls(values, coreContainer, physicalContainer, presetContainer, 
     }
     note.hidden = !choice;
   }
-  const refresh = controlFields.map(([key, title, min, max, unit, note, href]) =>
-    addControl({ values, coreContainer, physicalContainer, prefix, key, title, min, max, unit, note, href, syncPreset }));
+  const refresh = controlFields.map(([key, title, unit, note, href]) => {
+    const { min, max } = scenarioRanges[key];
+    return addControl({ values, coreContainer, physicalContainer, prefix, key, title, min, max, unit, note, href, syncPreset });
+  });
   select.addEventListener('change', () => {
     Object.assign(values, presets[select.value].settings);
     refresh.forEach(update => update());

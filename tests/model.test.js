@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { sweepCompletion } from '../site/sensitivity.js';
 import assert from 'node:assert/strict';
 import { simulate, defaults, mercuryMass, targetArea } from '../site/model.js';
 
@@ -85,4 +86,46 @@ test('physical assumptions change only their intended model quantities', () => {
   const slow = simulate({ ...defaults, doubling: 50, seedRate: 100 });
   assert.equal(slow.years.at(-1).harvested, mercuryMass);
   assert.ok(slow.years.length > 2104);
+});
+
+
+test('completion sensitivity varies all seven inputs independently and ranks the default', () => {
+  const { baselineYear, rows } = sweepCompletion();
+  assert.equal(baselineYear, 403);
+  const expected = [
+    ['doubling', 8, 325, 12, 480],
+    ['radius', 46327, 397, 69491, 408],
+    ['efficiency', 48, 406, 72, 400],
+    ['thickness', 80, 400, 120, 406],
+    ['seedRate', 800, 406, 1200, 400],
+    ['density', 2160, 400, 3240, 406],
+    ['usableMass', 80, 403, 100, 403]
+  ];
+  assert.deepEqual(rows.map(({ key, low, high }) =>
+    [key, low.value, low.completionYear, high.value, high.completionYear]), expected);
+  for (const { key, low, high } of rows) {
+    for (const point of [low, high]) {
+      const direct = simulate({ ...defaults, [key]: point.value });
+      assert.equal(point.completionYear, direct.completionYear);
+      assert.equal(point.delta, direct.completionYear - baselineYear);
+    }
+  }
+});
+
+test('completion sensitivity keeps unreachable outcomes and bound-clipped values explicit', () => {
+  const nearLimit = sweepCompletion({ thickness: 1740 });
+  assert.equal(nearLimit.baselineYear, 444);
+  assert.deepEqual(nearLimit.rows.map(row => row.key),
+    ['radius', 'thickness', 'density', 'efficiency', 'usableMass', 'doubling', 'seedRate']);
+  assert.deepEqual(nearLimit.rows[0].high, { value: 69491, completionYear: null, delta: null });
+  const recovery = sweepCompletion({ thickness: 1741 });
+  assert.equal(recovery.baselineYear, null);
+  assert.deepEqual(recovery.rows.slice(0, 4).map(row => row.key), ['radius', 'thickness', 'density', 'efficiency']);
+  assert.deepEqual(recovery.rows[0].low, { value: 46327, completionYear: 438, delta: null });
+  const zero = sweepCompletion({ efficiency: 0 });
+  assert.equal(zero.baselineYear, null);
+  const efficiency = zero.rows.find(row => row.key === 'efficiency');
+  assert.deepEqual(efficiency.low, { value: 0, completionYear: null, delta: null });
+  assert.deepEqual(efficiency.high, { value: 1, completionYear: null, delta: null });
+  assert.deepEqual(sweepCompletion({ efficiency: 0 }), zero);
 });
