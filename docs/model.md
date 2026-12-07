@@ -248,3 +248,11 @@ The default **55 kWh/kg** is a terrestrial energy scale taken from the 2022 syst
 The output is readable even with missing mining or delivery energy inputs. With a complete demand estimate, it enters the annual power comparison once, in addition to mining, refining and delivery. This energy estimate does not feed back into the slag allocation or the material trajectory.
 
 The offline control accepts whole production intensities from 0 to 200 kWh/kg. Share links and optional version 1 snapshot state retain nondefault settings, while existing inputs use the illustrative 55 kWh/kg value.
+
+## Factory capital reserved from refined output
+
+A hypothetical capital budget uses a ratio κ in **kg of installed equipment per kg/year of refined throughput**. The illustrative value 0.84 comes from a [NASA conceptual lunar water pilot plant](https://ntrs.nasa.gov/citations/20205008294), with 840 kg of ridge equipment and an assumed 1,000 kg/year oxygen output. Its product and scope differ from Mercury film processing. The ratio here is a scale proxy, not a Mercury factory measurement.
+
+Treat seed capital equal to κ times the initial refined annual throughput as already installed outside the modeled Mercury harvest. At each annual point target installed capital is κ times that year’s refined output per year. Reserve **min(annual refined output, max(0, target − installed stock))** from refined output. Add this investment to the stock for the next year, with no retirement. If the target remains above the installed stock, the gap is reported as unfunded.
+
+The remaining refined output is subject to the existing delivery fraction. Slag, new capital, delivered film and undelivered refined material sum to capped raw harvest. A zero ratio reproduces the unbudgeted refining timeline. This is a material budget for the prescribed throughput, and the underlying harvest trajectory does not depend on whether the capital target is funded.

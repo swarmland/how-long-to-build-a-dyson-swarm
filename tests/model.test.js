@@ -1,3 +1,4 @@
+import { factoryCapitalTimeline } from '../site/factory-capital.js';
 import { propellantProductionDemand } from '../site/propellant-production.js';
 import { refiningEnergyDemand } from '../site/refining-energy.js';
 import { mercuryLaunchAssistance } from '../site/mercury-launch-assistance.js';
@@ -1152,4 +1153,39 @@ test('propellant production adds once to the energy budget on allocated propella
   assert.throws(() => propellantProductionDemand(1, 201), RangeError);
   assert.throws(() => propellantProductionDemand(-1), RangeError);
   assert.throws(() => propellantProductionDemand(1, 55, -1), RangeError);
+});
+
+test('factory capital is a persistent stock paid from capped refined output', () => {
+  const refining = oreRefiningTimeline({});
+  const zero = factoryCapitalTimeline({}, undefined, 0);
+  assert.deepEqual(zero.years.map(row => row.area), refining.years.map(row => row.area));
+  assert.equal(zero.completionYear, refining.completionYear);
+
+  const standard = factoryCapitalTimeline({});
+  const oversized = factoryCapitalTimeline({ usableMass: 50 }, 7.1, 100);
+  assert.ok(Math.abs(standard.seedCapital - 59_640_000) < 1e-7);
+  const first = standard.years[1];
+  const expectedTarget = refining.years[1].annual.refined * 0.84;
+  assert.equal(first.requiredCapital, expectedTarget);
+  assert.equal(first.annual.capital, expectedTarget - standard.seedCapital);
+  assert.equal(first.unmetCapital, 0);
+  assert.ok(first.annual.delivered < refining.years[1].annual.delivered);
+
+  const unfunded = oversized.years[1];
+  assert.equal(unfunded.annual.capital, unfunded.annual.refined);
+  assert.equal(unfunded.annual.delivered, 0);
+  assert.ok(unfunded.unmetCapital > 0);
+  assert.equal(oversized.years.at(-1).cumulative.harvested, mercuryMass / 2);
+
+  for (const timeline of [zero, standard, oversized]) {
+    for (const [index, row] of timeline.years.entries()) {
+      if (index > 0) assert.ok(row.installedCapital >= timeline.years[index - 1].installedCapital);
+      assert.ok(row.annual.capital <= row.annual.refined);
+      for (const split of [row.annual, row.cumulative]) {
+        const sum = split.slag + split.capital + split.delivered + split.undelivered;
+        assert.ok(Math.abs(sum - split.harvested) <= split.harvested * 1e-14);
+      }
+    }
+  }
+  assert.throws(() => factoryCapitalTimeline({}, 7.1, -1), RangeError);
 });
