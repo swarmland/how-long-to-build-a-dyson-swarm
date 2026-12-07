@@ -262,6 +262,16 @@ test('built chart responds to each input', async () => {
     assert.equal(await page.locator('#usableMass').inputValue(), '20');
     assert.equal(await page.locator('#radius').inputValue(), '100000');
     assert.match(await page.locator('#summary').textContent(), /Available Mercury material/);
+    const physical = page.locator('#physical-controls');
+    assert.equal(await physical.getByRole('link', { name: 'NASA Mercury mass' }).getAttribute('href'),
+      'https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html');
+    assert.equal(await physical.getByRole('link', { name: 'NASA Mercury semimajor axis' }).getAttribute('href'),
+      'https://nssdc.gsfc.nasa.gov/planetary/factsheet/mercuryfact.html');
+    assert.equal(await physical.getByRole('link', { name: 'Royal Society of Chemistry aluminium density' }).getAttribute('href'),
+      'https://periodic-table.rsc.org/element/13/Aluminium');
+    assert.equal(await physical.getByText('Illustrative starting rate.').count(), 1);
+    await page.goto(root + '/?usableMass=101&density=0&radius=1.5&seedRate=malformed');
+    assert.equal(await page.locator('#result').textContent(), '403 years');
     assert.deepEqual(errors, []);
     await context.close();
   } finally { await browser?.close(); await new Promise(resolve => server.close(resolve)); }

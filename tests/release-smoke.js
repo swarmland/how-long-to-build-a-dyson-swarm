@@ -97,6 +97,16 @@ async function checkLocalFile(browser, errors) {
   await page.locator('#efficiency').fill('0');
   assert.equal(await page.locator('#result').textContent(), 'Unreachable');
   await inspectOutcome('Inspect depletion year', 868);
+  await page.getByText('Physical assumptions', { exact: true }).click();
+  await page.locator('#usableMass').fill('20');
+  await page.locator('#radius').fill('100000');
+  await page.reload();
+  const settings = new URLSearchParams(new URL(page.url()).hash.slice(1));
+  assert.equal(settings.get('usableMass'), '20');
+  assert.equal(settings.get('radius'), '100000');
+  assert.equal(await page.locator('#usableMass').inputValue(), '20');
+  assert.equal(await page.locator('#radius').inputValue(), '100000');
+  assert.match(await page.locator('#summary').textContent(), /Available Mercury material/);
 }
 
 const firefoxBrowser = await firefox.launch();
