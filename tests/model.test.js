@@ -1,3 +1,4 @@
+import { defaultUsableOrePercent, oreRefiningTimeline, usableOreSource } from '../site/ore-refining.js';
 import { replacementTimeline, defaultCollectorLossPercent, collectorLossSource } from '../site/collector-replacement.js';
 import { energyReturn, modeledYearSeconds } from '../site/energy-return.js';
 import { seekCompletion } from '../site/goal-seek.js';
@@ -642,4 +643,51 @@ test('replacement recurrence agrees with an independent early-year calculation a
   assert.ok(noDelivery.years.every(row => row.activeArea === 0 && row.replacementKg === 0));
   assert.throws(() => replacementTimeline({}, { lossPercent: 101 }), RangeError);
   assert.throws(() => replacementTimeline({}, { operatingYears: -1 }), RangeError);
+});
+
+test('ore refining conserves both annual and cumulative splits under capped harvest', () => {
+  const settings = { ...defaults, doubling: 1, usableMass: 41 };
+  const original = simulate(settings);
+  const { years, depletionYear } = oreRefiningTimeline(settings, 25);
+  const close = (actual, expected) => assert.ok(Math.abs(actual - expected) <= Math.abs(expected) * 1e-12);
+  const firstOre = 1e9 / Math.LN2;
+  close(years[1].annual.harvested, firstOre);
+  close(years[1].annual.refined, firstOre / 4);
+  close(years[1].annual.slag, firstOre * 0.75);
+  close(years[1].annual.delivered, firstOre * 0.15);
+  close(years[1].annual.undelivered, firstOre * 0.1);
+  assert.equal(depletionYear, original.years.at(-1).year);
+  for (const row of years) {
+    for (const stream of [row.annual, row.cumulative]) {
+      close(stream.slag + stream.refined, stream.harvested);
+      close(stream.undelivered + stream.delivered, stream.refined);
+    }
+    assert.equal(row.cumulative.harvested, original.years[row.year].harvested);
+  }
+  close(years.at(-1).cumulative.harvested, mercuryMass * 0.41);
+});
+
+test('ore refining handles zero yield, full yield, and zero delivery with a sourced default', () => {
+  const original = simulate(defaults);
+  const full = oreRefiningTimeline({}, 100);
+  assert.equal(full.completionYear, original.completionYear);
+  assert.deepEqual(full.years.map(row => row.area), original.years.map(row => row.area));
+  assert.ok(full.years.every(row => row.annual.slag === 0));
+  const zero = oreRefiningTimeline({}, 0);
+  assert.equal(zero.completionYear, null);
+  assert.equal(zero.depletionYear, full.depletionYear);
+  assert.ok(zero.years.every(row => row.area === 0 && row.annual.slag === row.annual.harvested));
+  const noDelivery = oreRefiningTimeline({ efficiency: 0 }, 25);
+  assert.ok(noDelivery.years.every(row => row.annual.undelivered === row.annual.refined && row.area === 0));
+  const reference = oreRefiningTimeline();
+  assert.equal(defaultUsableOrePercent, 7.1);
+  assert.equal(reference.usableOrePercent, defaultUsableOrePercent);
+  assert.equal(reference.completionYear, 441);
+  assert.ok(reference.years[440].area < reference.areaTarget);
+  assert.ok(reference.years[441].area >= reference.areaTarget);
+  assert.equal(usableOreSource, 'https://doi.org/10.1029/2012JE004178');
+  const final = reference.years.at(-1).cumulative;
+  assert.equal(final.refined, final.harvested * (7.1 / 100));
+  assert.throws(() => oreRefiningTimeline({}, 101), RangeError);
+  assert.throws(() => oreRefiningTimeline({}, NaN), RangeError);
 });

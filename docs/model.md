@@ -110,3 +110,9 @@ The illustrative default is 0.5% effective collector area lost each year. NASA G
 Annual lost area equals the previous active area times the selected loss fraction. The equivalent replacement need is lost area times the film's kilograms per square metre. Replacement uses the smaller of that need and the annual delivered film. Expansion uses the remaining delivered film. Active area is the surviving area plus the area of all newly installed film. After Mercury depletion, gross installed area stays fixed and active area continues to decline during the selected operating period.
 
 Open **Collector degradation and replacement** to choose an annual loss and years of operation after depletion. The selected-year audit shows both effective and gross coverage, the substituted loss equation, and the film allocations in kilograms.
+
+## Ore fraction and refining slag
+
+The illustrative useful feedstock fraction defaults to 7.1% by mass. Evans et al. summarize an estimated 7.1 wt% elemental aluminium abundance for MESSENGER's sampled Mercury surface in Table 4, drawing on the gamma-ray analysis of Peplowski et al. The model takes that surface composition as a feedstock proxy and assumes complete recovery of the selected fraction during refining. [Evans et al. (2012), Table 4](https://doi.org/10.1029/2012JE004178)
+
+The refined stream equals harvested mass times the usable fraction. The remainder enters the modeled slag stream. Multiplying refined mass by launch efficiency gives delivered film, and the leftover refined mass is the delivery loss. The adjusted area uses the same film mass per area and target area as the base model. The mass cap still applies to raw harvest, and the graph reports the increment in the selected year.
