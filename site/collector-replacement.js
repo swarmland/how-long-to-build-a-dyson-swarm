@@ -1,5 +1,7 @@
 import { assumptionDefaults, auditAtYear, defaults, simulate } from './model.js';
 import { maxOperatingYears } from './energy-return.js';
+import { shellCountRange, shellShading } from './shell-shading.js';
+import { swarmTransferDefaults } from './swarm-power-transfer.js';
 
 export const defaultCollectorLossPercent = 0.5;
 export const collectorLossSource = 'https://ntrs.nasa.gov/citations/20030068268';
@@ -7,9 +9,12 @@ export const collectorRecoverySource = 'https://publications.jrc.ec.europa.eu/re
 export const collectorRecoveryRange = Object.freeze({ min: 0, max: 100, value: 90.8 });
 export const orbitalPlantCapitalSource = 'https://ntrs.nasa.gov/api/citations/20250004020/downloads/ISM%20Portfolio%20Plan%20Baseline%20for%20Public%20Release%20R1c.pdf#page=21';
 export const orbitalPlantCapitalRange = Object.freeze({ min: 0, max: 10_000_000_000, value: 150 });
+export const transmitterMassSource = 'https://ntrs.nasa.gov/api/citations/19760008509/downloads/19760008509.pdf#page=127';
+export const transmitterMassRange = Object.freeze({ min: 0, max: 10, value: 0.76 });
 
 export function replacementTimeline(settings = {}, {
-  lossPercent = defaultCollectorLossPercent, operatingYears = 0, recoveryPercent = 0, plantCapitalKg = 0
+  lossPercent = defaultCollectorLossPercent, operatingYears = 0, recoveryPercent = 0, plantCapitalKg = 0,
+  transmitterSpecificMass = 0, allocationPercent = swarmTransferDefaults.allocationPercent, shellCount = shellCountRange.value
 } = {}) {
   if (!Number.isFinite(lossPercent) || lossPercent < 0 || lossPercent > 100) {
     throw new RangeError('Collector loss must be between 0% and 100%.');
@@ -20,6 +25,16 @@ export function replacementTimeline(settings = {}, {
   if (!Number.isSafeInteger(plantCapitalKg) || plantCapitalKg < orbitalPlantCapitalRange.min ||
       plantCapitalKg > orbitalPlantCapitalRange.max) {
     throw new RangeError('Unsupported orbital recycling plant mass.');
+  }
+  if (!Number.isFinite(transmitterSpecificMass) || transmitterSpecificMass < transmitterMassRange.min ||
+      transmitterSpecificMass > transmitterMassRange.max) {
+    throw new RangeError('Unsupported transmitter specific mass.');
+  }
+  if (!Number.isFinite(allocationPercent) || allocationPercent < 0 || allocationPercent > 100) {
+    throw new RangeError('Expected the Mercury allocation to be between 0% and 100%.');
+  }
+  if (!Number.isInteger(shellCount) || shellCount < shellCountRange.min || shellCount > shellCountRange.max) {
+    throw new RangeError('Unsupported collector shell count.');
   }
   if (!Number.isInteger(operatingYears) || operatingYears < 0 || operatingYears > maxOperatingYears) {
     throw new RangeError('Enter a whole number of operating years within the supported range.');
@@ -36,6 +51,7 @@ export function replacementTimeline(settings = {}, {
   let completionYear = null;
   let capitalTargetKg = 0;
   let installedPlantKg = 0;
+  let installedTransmitterKg = 0;
   for (let year = 0; year <= depletionYear + operatingYears; year++) {
     const grossArea = original[Math.min(year, depletionYear)].area;
     const previousArea = activeArea;
@@ -54,19 +70,28 @@ export function replacementTimeline(settings = {}, {
     const newPlantKg = Math.min(newlyAvailableKg, Math.max(0, capitalTargetKg - openingPlantKg));
     installedPlantKg += newPlantKg;
     const unfundedPlantKg = Math.max(0, capitalTargetKg - installedPlantKg);
-    const expansionKg = newlyAvailableKg - newPlantKg;
-    activeArea = previousArea - lostArea + (deliveredKg - newPlantKg + recoveredKg) / filmMassPerArea;
+    const allocatedKW = allocationPercent === 0 ? 0 :
+      shellShading(scenario.radius, previousArea, shellCount).interceptedWatts * (allocationPercent / 100) / 1000;
+    const transmitterTargetKg = allocatedKW * transmitterSpecificMass;
+    const openingTransmitterKg = installedTransmitterKg;
+    const afterRecyclingPlantKg = newlyAvailableKg - newPlantKg;
+    const newTransmitterKg = Math.min(afterRecyclingPlantKg, Math.max(0, transmitterTargetKg - openingTransmitterKg));
+    installedTransmitterKg += newTransmitterKg;
+    const unfundedTransmitterKg = Math.max(0, transmitterTargetKg - installedTransmitterKg);
+    const expansionKg = afterRecyclingPlantKg - newTransmitterKg;
+    activeArea = previousArea - lostArea + (deliveredKg - newPlantKg - newTransmitterKg + recoveredKg) / filmMassPerArea;
     if (lossFraction === 0 || recoveryFraction === 1) {
-      activeArea = Math.max(0, grossArea - installedPlantKg / filmMassPerArea);
-    } else if (recoveryFraction > 0) {
+      activeArea = Math.max(0, grossArea - (installedPlantKg + installedTransmitterKg) / filmMassPerArea);
+    } else if (recoveryFraction > 0 || installedTransmitterKg > 0) {
       activeArea = Math.min(grossArea, activeArea);
     }
     if (completionYear === null && activeArea >= areaTarget) completionYear = year;
     years.push({
       year, previousArea, lostArea, deliveredKg, replacementNeedKg, recoveredKg, unrecoveredKg,
       replacementKg, expansionKg, unfundedKg, capitalTargetKg, openingPlantKg, newPlantKg, installedPlantKg,
-      unfundedPlantKg, grossArea, activeArea
+      unfundedPlantKg, allocatedKW, transmitterTargetKg, openingTransmitterKg, newTransmitterKg,
+      installedTransmitterKg, unfundedTransmitterKg, grossArea, activeArea
     });
   }
-  return { years, depletionYear, completionYear, areaTarget, filmMassPerArea, lossFraction, recoveryPercent, plantCapitalKg };
+  return { years, depletionYear, completionYear, areaTarget, filmMassPerArea, lossFraction, recoveryPercent, plantCapitalKg, transmitterSpecificMass, allocationPercent, shellCount };
 }
