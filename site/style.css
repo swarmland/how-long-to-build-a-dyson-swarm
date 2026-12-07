@@ -154,6 +154,7 @@
 #collector-replacement [data-node="remaining"],#collector-replacement [data-flow="remaining"] {--flow-color:#b9b4c7}
 #collector-replacement [data-node="delivered"] {--flow-color:#95b9f2}
 #collector-replacement [data-node="plant"],#collector-replacement [data-flow="plant"] {--flow-color:#d6a6e6}
+#collector-replacement [data-node="transmitter"],#collector-replacement [data-flow="transmitter"] {--flow-color:#efb58f}
 #collector-replacement [data-node="expansion"],#collector-replacement [data-flow="expansion"] {--flow-color:#add9e7}
 .replacement-audit {display:grid;grid-template-columns:minmax(8rem,1fr) minmax(0,2.5fr);gap:.55rem .85rem}
 .replacement-audit dd {margin:0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}

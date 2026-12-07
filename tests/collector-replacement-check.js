@@ -24,6 +24,10 @@ export async function checkCollectorReplacement(page, address) {
   assert.equal(await plant.inputValue(), '150');
   assert.equal(await plantNumber.inputValue(), '150');
   assert.match(await panel.getByRole('link', { name: 'NASA rack-mounted recycler mass estimate' }).getAttribute('href'), /20250004020/);
+  const transmitter = panel.getByRole('slider', { name: 'Orbital transmitter specific mass' });
+  assert.equal(await transmitter.inputValue(), '0.76');
+  assert.match(await panel.getByRole('link', { name: 'NASA orbital transmission mass budget' }).getAttribute('href'), /19760008509.*page=127/);
+  await transmitter.press('Home');
   await plant.press('Home');
   await recovery.press('Home');
   assert.match(await status.textContent(), /first reaches the target in year 404/);
@@ -187,6 +191,44 @@ export async function checkCollectorReplacement(page, address) {
   for (const key of ['plantTarget', 'plantReserve', 'plantInstalled', 'plantGap', 'expansion', 'active']) {
     assert.ok(plantReport.includes(await read(key)));
   }
+  await plantNumber.fill('150');
+  await mercury.fill('0');
+  await transmitter.fill('0.001');
+  assert.equal(await value('transmitterPower'), 0);
+  assert.equal(await value('transmitterReserve'), 0);
+  assert.equal(await virginGraph.locator('path[data-flow="transmitter"]').count(), 0);
+
+  await mercury.fill('1');
+  const allocatedKW = await value('transmitterPower');
+  assert.ok(allocatedKW > 0);
+  close(await value('transmitterTarget'), allocatedKW * 0.001);
+  close(await value('transmitterReserve'), allocatedKW * 0.001);
+  close(await value('transmitterInstalled'), allocatedKW * 0.001);
+  assert.equal(await value('transmitterGap'), 0);
+  assert.equal(await virginGraph.locator('path').count(), 4);
+  assert.equal(await inspect.inputValue(), '2');
+
+  await mercury.fill('100');
+  await transmitter.fill('0.76');
+  assert.ok(await value('transmitterGap') > 0);
+  assert.equal(await value('expansion'), 0);
+  const virginTotal = await diagramMass(virginGroup, 'delivered');
+  close(virginTotal, await diagramMass(virginGroup, 'replacement') + await diagramMass(virginGroup, 'plant') +
+    await diagramMass(virginGroup, 'transmitter') + await diagramMass(virginGroup, 'expansion'));
+  close(await value('transmitterReserve'), await diagramMass(virginGroup, 'transmitter'));
+  assert.equal(await inspect.inputValue(), '2');
+  assert.equal(await page.locator('#result').textContent(), '403 years');
+  const transmitterEvent = page.waitForEvent('download');
+  await panel.getByRole('button', { name: 'Download collector replacement audit' }).click();
+  const transmitterReport = await readFile(await (await transmitterEvent).path(), 'utf8');
+  assert.ok(transmitterReport.includes('Orbital transmitter specific mass 0.76 kg/kW'));
+  assert.match(transmitterReport, /NASA orbital transmission mass budget/);
+  for (const key of ['transmitterPower', 'transmitterTarget', 'transmitterReserve', 'transmitterInstalled', 'transmitterGap', 'expansion']) {
+    assert.ok(transmitterReport.includes(await read(key)));
+  }
+  await inspect.fill('445');
+  assert.equal(await value('transmitterReserve'), 0);
+  assert.ok(await value('transmitterInstalled') > 0);
   await page.locator('#efficiency').fill('0');
   assert.equal(await value('active'), 0);
   assert.match(await status.textContent(), /stays below the target/);
