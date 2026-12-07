@@ -125,6 +125,49 @@ async function checkLocalFile(browser, errors) {
   assert.equal(download.suggestedFilename(), 'mercury-swarm-comparison.csv');
   assert.ok(rows[0].startsWith('A,0,'));
   assert.ok(rows.at(-1).startsWith('B,48,'));
+  await checkSharedPresets(page, browser, file);
+}
+
+async function checkSharedPresets(page, browser, file) {
+  await page.goto(file);
+  await page.reload();
+  await page.getByLabel('Scenario A preset').selectOption('slow');
+  await page.getByText('Edit Scenario B', { exact: true }).click();
+  await page.getByLabel('Scenario B preset').selectOption('budget');
+  await page.getByLabel('Inspect year').fill('500');
+  const readouts = ['#scenario-a-year', '#scenario-b-year'];
+  const inspected = await Promise.all(readouts.map(id => page.locator(id).textContent()));
+  const chart = await page.locator('canvas').evaluate(canvas => canvas.toDataURL());
+  const fragment = new URL(page.url()).hash;
+  const fresh = await browser.newPage({ offline: true });
+  try {
+    await fresh.goto(file + fragment);
+    assert.equal(await fresh.getByLabel('Scenario A preset').inputValue(), 'slow');
+    assert.equal(await fresh.getByLabel('Scenario B preset').inputValue(), 'budget');
+    assert.equal(await fresh.getByLabel('Inspect year').inputValue(), '500');
+    assert.equal(await fresh.locator('#scenario-a-result').textContent(), 'Target reached in year 826 · Depleted in year 868');
+    assert.equal(await fresh.locator('#scenario-b-result').textContent(), 'Target unreachable · Depleted in year 444');
+    assert.deepEqual(await Promise.all(readouts.map(id => fresh.locator(id).textContent())), inspected);
+    assert.equal(await fresh.locator('canvas').evaluate(canvas => canvas.toDataURL()), chart);
+    await fresh.getByText('Year-by-year results', { exact: true }).click();
+    const event = fresh.waitForEvent('download');
+    await fresh.getByRole('button', { name: 'Download comparison (CSV)' }).click();
+    const download = await event;
+    const [, ...rows] = (await readFile(await download.path(), 'utf8')).trimEnd().split(/\r?\n/);
+    assert.equal(rows.length, 869 + 445);
+    const a = rows[500].split(',');
+    const b = rows.at(-1).split(',');
+    assert.deepEqual([a[0], a[1], ...a.slice(5)], ['A', '500', '20', '30', '200', '1000', '100', '2700', '57909']);
+    assert.deepEqual([b[0], b[1], ...b.slice(5)], ['B', '444', '10', '50', '1452', '1000', '100', '2700', '57909']);
+    for (const [index, row] of [a, b].entries()) {
+      const [harvested, launched, area] = row.slice(2, 5).map(Number);
+      const prefix = index ? 'At depletion (year 444) · ' : '';
+      assert.equal(inspected[index], prefix + harvested.toExponential(4) + ' kg harvested · ' +
+        launched.toExponential(4) + ' kg launched · ' + (area / 1e6).toExponential(4) + ' km² of collectors');
+    }
+  } finally {
+    await fresh.close();
+  }
 }
 
 const firefoxBrowser = await firefox.launch();
