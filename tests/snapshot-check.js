@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { decodeSnapshot } from '../site/simulator-snapshot.js';
+
+const open = (page, section) => page.locator(section + ' > summary').click();
+
+async function downloadSnapshot(page) {
+  const pending = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Download JSON snapshot' }).click();
+  const download = await pending;
+  assert.equal(download.suggestedFilename(), 'mercury-swarm-snapshot.json');
+  return readFile(await download.path(), 'utf8');
+}
+
+export async function checkSnapshots(page, address) {
+  await page.goto(address);
+  await page.reload();
+  await page.locator('#efficiency').fill('0');
+  await open(page, '#compare-controls');
+  await page.getByLabel('Scenario B preset').selectOption('slow');
+  await page.getByLabel('Inspect year', { exact: true }).fill('550');
+  await page.locator('#vertical-scale').selectOption('linear');
+  await open(page, '#annual-results');
+  await open(page, '#sensitivity');
+
+  await open(page, '#monte-carlo');
+  await page.locator('#mc-completion').filter({ hasText: /runs reach the target/ }).waitFor({ state: 'visible' });
+  await page.locator('#mc-spread').fill('0');
+  await page.locator('#mc-spread').press('Tab');
+  await page.locator('#mc-seed').fill('42');
+  await page.locator('#mc-seed').press('Tab');
+  await page.getByText('Customize sampling bounds', { exact: true }).click();
+  await page.locator('#mc-efficiency-low').fill('0');
+  await page.locator('#mc-efficiency-high').fill('0');
+  await page.getByRole('button', { name: 'Apply bounds' }).click();
+  await page.locator('#mc-year').fill('300');
+  await open(page, '#mc-diagnostics');
+
+  await open(page, '#parameter-grid');
+  await page.locator('#grid-x').selectOption('thickness');
+  await page.locator('#grid-x-min').fill('1740');
+  await page.locator('#grid-x-max').fill('1741');
+  await page.locator('#grid-y-min').fill('59');
+  await page.locator('#grid-y-max').fill('60');
+  await page.locator('#grid-points').fill('2');
+  await page.getByRole('button', { name: 'Apply sweep' }).click();
+  assert.equal(await page.locator('#grid-table td').count(), 4);
+
+  await open(page, '#process-flows');
+  await page.locator('#remaining-mercury').filter({ hasText: /kg/ }).waitFor({ state: 'visible' });
+  await page.locator('#flow-year-number').fill('350');
+  await page.locator('#flow-mining').fill('0');
+  await open(page, '#equation-audit');
+  await page.locator('#equation-audit').getByText('350', { exact: true }).waitFor({ state: 'visible' });
+  await open(page, '#snapshot-tools');
+
+  const text = await downloadSnapshot(page);
+  const expected = decodeSnapshot(text);
+  assert.equal(expected.scenarioA.efficiency, 0);
+  assert.equal(expected.scenarioB.doubling, 20);
+  assert.equal(expected.year, 550);
+  assert.equal(expected.scale, 'linear');
+  assert.deepEqual(expected.monteCarlo.bounds, { efficiency: [0, 0] });
+  assert.equal(expected.monteCarlo.seed, 42);
+  assert.equal(expected.monteCarlo.year, 300);
+  assert.deepEqual(expected.grid.horizontal, { key: 'thickness', min: 1740, max: 1741 });
+  assert.deepEqual(expected.flow, {
+    open: true, auditOpen: true, year: 350, miningJoulesPerKg: 0, deliveryJoulesPerKg: null
+  });
+
+  const fresh = await page.context().browser().newPage({ offline: address.startsWith('file:') });
+  const errors = [];
+  fresh.on('pageerror', error => errors.push(error.message));
+  if (address.startsWith('file:')) {
+    fresh.on('request', request => {
+      const url = request.url();
+      if (url.split('#')[0] !== address && !url.startsWith('data:') && !url.startsWith('blob:')) errors.push(url);
+    });
+  }
+  try {
+    await fresh.goto(address);
+    await open(fresh, '#snapshot-tools');
+    const file = fresh.locator('#import-snapshot');
+    await file.setInputFiles({
+      name: 'broken.json', mimeType: 'application/json', buffer: Buffer.from('{')
+    });
+    await fresh.locator('#snapshot-error').filter({ hasText: /not valid JSON/ }).waitFor({ state: 'visible' });
+    assert.equal(await fresh.locator('#result').textContent(), '403 years');
+    assert.equal(await fresh.locator('#efficiency').inputValue(), '60');
+
+    await file.setInputFiles({
+      name: 'mercury-swarm-snapshot.json', mimeType: 'application/json', buffer: Buffer.from(text)
+    });
+    await fresh.locator('#equation-audit').getByText('350', { exact: true }).waitFor({ state: 'visible' });
+    assert.equal(await fresh.locator('#result').textContent(), 'Unreachable');
+    assert.equal(await fresh.getByLabel('Scenario B preset').inputValue(), 'slow');
+    assert.equal(await fresh.getByLabel('Inspect year', { exact: true }).inputValue(), '550');
+    assert.equal(await fresh.locator('#mc-year').inputValue(), '300');
+    assert.equal(await fresh.locator('#grid-table td').count(), 4);
+    assert.equal(await fresh.locator('#flow-mining').inputValue(), '0');
+    assert.equal(await fresh.locator('#flow-delivery').inputValue(), '');
+    assert.equal(await fresh.locator('#annual-results').getAttribute('open'), '');
+    assert.equal(await fresh.locator('#sensitivity').getAttribute('open'), '');
+    await open(fresh, '#snapshot-tools');
+    assert.equal(await downloadSnapshot(fresh), text);
+    assert.deepEqual(errors, []);
+  } finally {
+    await fresh.close();
+  }
+}

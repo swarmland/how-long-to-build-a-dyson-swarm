@@ -126,3 +126,7 @@
 #equation-audit dt {color:#94d4c6;font-weight:600}
 #equation-audit dd {margin:.2rem 0 0;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #download-equation-audit {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}
+#download-snapshot {font:inherit;color:#a3dcd0;background:transparent;border:1px solid currentColor;padding:.35rem .7rem;margin:.75rem 0;cursor:pointer}
+#snapshot-tools input {display:block;max-width:100%;font:inherit}
+#snapshot-error {color:#fbcd8d}
+#snapshot-error:empty {display:none}

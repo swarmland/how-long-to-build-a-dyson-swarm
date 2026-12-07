@@ -1,3 +1,4 @@
+import { checkSnapshots } from './snapshot-check.js';
 import { checkEquationAudit } from './equation-audit-check.js';
 import { checkShellGeometry } from './shell-geometry-check.js';
 import { checkProcessFlows } from './process-flow-check.js';
@@ -210,6 +211,7 @@ async function checkLocalFile(browser, errors) {
   } finally {
     await fresh.close();
   }
+  await checkSnapshots(page, file);
 }
 
 async function checkSharedPresets(page, browser, file) {
