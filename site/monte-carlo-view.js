@@ -1,0 +1,151 @@
+import { monteCarloDefaults, monteCarloLimits, runMonteCarlo } from './monte-carlo.js';
+
+const traces = [
+  ['p10', '#fbcd8d', [6, 4]],
+  ['p50', '#98e4d0', []],
+  ['p90', '#c7b2ef', [2, 3]]
+];
+
+function drawCoverage(canvas, years, inspected) {
+  const { width, height } = canvas.getBoundingClientRect();
+  if (width === 0 || height === 0) return;
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = Math.round(width * scale);
+  canvas.height = Math.round(height * scale);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.font = '12px sans-serif';
+  const final = years.at(-1);
+  const magnitude = Math.ceil(Math.log10(Math.max(100, final.p90)));
+  const maxPercent = 10 ** magnitude;
+  const labels = [0, ...Array.from({ length: magnitude + 1 }, (_, n) => 10 ** n)].map(value =>
+    [value, (value >= 1e6 ? value.toExponential() : value) + '%']);
+  const left = Math.ceil(Math.max(...labels.map(([, label]) => ctx.measureText(label).width))) + 8;
+  const right = width - Math.ceil(ctx.measureText(String(final.year)).width / 2) - 4;
+  const top = 12;
+  const bottom = height - 26;
+  const x = year => left + (right - left) * year / Math.max(1, final.year);
+  const y = percent => bottom - (bottom - top) * Math.log1p(percent) / Math.log1p(maxPercent);
+  ctx.textAlign = 'right';
+  for (const [value, label] of labels) {
+    ctx.fillStyle = '#dce3df';
+    ctx.fillText(label, left - 4, y(value) + 4);
+    ctx.beginPath();
+    ctx.moveTo(left, y(value));
+    ctx.lineTo(right, y(value));
+    ctx.strokeStyle = value === 100 ? '#c19b65' : '#43515a';
+    ctx.stroke();
+  }
+  ctx.textAlign = 'center';
+  for (const year of new Set([0, Math.floor(final.year / 2), final.year])) {
+    ctx.fillText(String(year), x(year), height - 6);
+  }
+  ctx.beginPath();
+  for (const row of years) ctx.lineTo(x(row.year), y(row.p90));
+  for (let index = years.length - 1; index >= 0; index--) {
+    const row = years[index];
+    ctx.lineTo(x(row.year), y(row.p10));
+  }
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(152, 228, 208, 0.15)';
+  ctx.fill();
+
+  for (const [key, color, dash] of [traces[0], traces[2], traces[1]]) {
+    ctx.beginPath();
+    for (const row of years) ctx.lineTo(x(row.year), y(row[key]));
+    ctx.setLineDash(dash);
+    ctx.lineWidth = key === 'p50' ? 2.5 : 1.5;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  }
+  ctx.setLineDash([]);
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(x(inspected), top);
+  ctx.lineTo(x(inspected), bottom);
+  ctx.strokeStyle = '#dce3df';
+  ctx.stroke();
+}
+
+export function monteCarloPanel(panel, query, getSettings, changed) {
+  const spread = panel.querySelector('#mc-spread');
+  const seed = panel.querySelector('#mc-seed');
+  const chart = panel.querySelector('#mc-chart');
+  const year = panel.querySelector('#mc-year');
+  const completion = panel.querySelector('#mc-completion');
+  const readout = panel.querySelector('#mc-readout');
+  const percent = new Intl.NumberFormat('en-US', { maximumSignificantDigits: 4 });
+  const state = {
+    uncertaintyPercent: monteCarloDefaults.uncertaintyPercent,
+    seed: monteCarloDefaults.seed
+  };
+  let result;
+  let fingerprint;
+  let inspected;
+
+  function draw() {
+    if (panel.open && result) drawCoverage(chart, result.years, inspected);
+  }
+
+  function showYear() {
+    const row = result.years[inspected];
+    readout.textContent = 'Year ' + inspected + ' coverage · ' + traces.map(([key]) =>
+      key.toUpperCase() + ' ' + percent.format(row[key]) + '%').join(' · ');
+    draw();
+  }
+
+  function render() {
+    if (!panel.open) return;
+    const settings = getSettings();
+    const next = JSON.stringify([settings, state]);
+    if (next === fingerprint) {
+      draw();
+      return;
+    }
+    result = runMonteCarlo(settings, state);
+    fingerprint = next;
+    const finalYear = result.years.at(-1).year;
+    inspected = Math.min(inspected ?? finalYear, finalYear);
+    year.max = finalYear;
+    year.value = inspected;
+    completion.textContent = result.completedCount + ' of ' + result.sampleCount + ' runs reach the target. Completion year · ' +
+      traces.map(([key]) => key.toUpperCase() + ' ' + (result.completion[key] ?? 'unreachable')).join(' · ');
+    showYear();
+  }
+
+  for (const [input, name, max] of [
+    [spread, 'uncertaintyPercent', monteCarloLimits.maxUncertaintyPercent],
+    [seed, 'seed', monteCarloLimits.maxSeed]
+  ]) {
+    input.max = max;
+    const raw = query.get(input.id);
+    const value = Number(raw);
+    if (/^\d+$/.test(raw ?? '') && Number.isSafeInteger(value) && value <= max) state[name] = value;
+    input.value = state[name];
+    input.addEventListener('change', () => {
+      if (input.validity.valid && Number.isSafeInteger(input.valueAsNumber)) state[name] = input.valueAsNumber;
+      input.value = state[name];
+      changed();
+      render();
+    });
+  }
+  year.addEventListener('input', () => {
+    if (result && year.validity.valid && Number.isInteger(year.valueAsNumber)) {
+      inspected = year.valueAsNumber;
+      showYear();
+    }
+  });
+  year.addEventListener('blur', () => { year.value = inspected; });
+  panel.open = query.get('mc') === '1';
+  panel.addEventListener('toggle', () => {
+    changed();
+    render();
+  });
+  new ResizeObserver(draw).observe(chart);
+
+  function shareParameters() {
+    return { mc: Number(panel.open), 'mc-spread': state.uncertaintyPercent, 'mc-seed': state.seed };
+  }
+
+  return { render, shareParameters };
+}

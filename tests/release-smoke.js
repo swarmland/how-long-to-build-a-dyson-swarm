@@ -46,10 +46,10 @@ try {
   await phone.getByText('Year-by-year results', {exact:true}).tap();
   await phone.locator('tbody tr').first().waitFor({state:'visible'});
   await fitsViewport(320);
-  const portraitWidth = await phone.locator('canvas').evaluate(c => c.width);
+  const portraitWidth = await phone.locator('#swarm-chart').evaluate(c => c.width);
   await phone.setViewportSize({ width: 640, height: 320 });
   await phone.waitForFunction(oldWidth => {
-    const canvas = document.querySelector('canvas');
+    const canvas = document.querySelector('#swarm-chart');
     const rect = canvas.getBoundingClientRect();
     return canvas.width !== oldWidth && canvas.width === Math.round(rect.width * devicePixelRatio) &&
       canvas.height === Math.round(rect.height * devicePixelRatio);
@@ -136,6 +136,33 @@ async function checkLocalFile(browser, errors) {
   await page.locator('#thickness').fill('1741');
   assert.equal(await sensitivity.locator('li').first().getAttribute('data-setting'), 'radius');
   assert.match(await sensitivity.locator('li').first().textContent(), /Year 438.*Unreachable/);
+  await page.getByLabel('Scenario A preset').selectOption('baseline');
+  const panel = page.locator('#monte-carlo');
+  await panel.getByText('Monte Carlo uncertainty', { exact: true }).click();
+  const spread = panel.getByLabel('Uncertainty spread (%)');
+  const seed = panel.getByLabel('Random seed');
+  await spread.fill('0');
+  await spread.press('Tab');
+  assert.match(await panel.locator('#mc-completion').textContent(), /P10 403 · P50 403 · P90 403/);
+  await spread.fill('20');
+  await spread.press('Tab');
+  await seed.fill('42');
+  await seed.press('Tab');
+  await page.locator('#thickness').fill('1740');
+  const text = await panel.locator('#mc-completion').textContent();
+  assert.match(text, /95 of 256.*P10 396 · P50 unreachable · P90 unreachable/);
+  await panel.getByLabel('Inspect coverage year').fill('533');
+  const pixels = await panel.locator('#mc-chart').evaluate(canvas => canvas.toDataURL());
+  const fresh = await browser.newPage({ offline: true });
+  try {
+    await fresh.goto(file + new URL(page.url()).hash);
+    assert.equal(await fresh.getByLabel('Random seed').inputValue(), '42');
+    assert.equal(await fresh.getByLabel('Uncertainty spread (%)').inputValue(), '20');
+    assert.equal(await fresh.locator('#mc-completion').textContent(), text);
+    assert.equal(await fresh.locator('#mc-chart').evaluate(canvas => canvas.toDataURL()), pixels);
+  } finally {
+    await fresh.close();
+  }
 }
 
 async function checkSharedPresets(page, browser, file) {
@@ -148,7 +175,7 @@ async function checkSharedPresets(page, browser, file) {
   await page.getByLabel('Inspect year').fill('500');
   const readouts = ['#scenario-a-year', '#scenario-b-year'];
   const inspected = await Promise.all(readouts.map(id => page.locator(id).textContent()));
-  const chart = await page.locator('canvas').evaluate(canvas => canvas.toDataURL());
+  const chart = await page.locator('#swarm-chart').evaluate(canvas => canvas.toDataURL());
   const fragment = new URL(page.url()).hash;
   const fresh = await browser.newPage({ offline: true });
   try {
@@ -159,7 +186,7 @@ async function checkSharedPresets(page, browser, file) {
     assert.equal(await fresh.locator('#scenario-a-result').textContent(), 'Target reached in year 826 · Depleted in year 868');
     assert.equal(await fresh.locator('#scenario-b-result').textContent(), 'Target unreachable · Depleted in year 444');
     assert.deepEqual(await Promise.all(readouts.map(id => fresh.locator(id).textContent())), inspected);
-    assert.equal(await fresh.locator('canvas').evaluate(canvas => canvas.toDataURL()), chart);
+    assert.equal(await fresh.locator('#swarm-chart').evaluate(canvas => canvas.toDataURL()), chart);
     await fresh.getByText('Year-by-year results', { exact: true }).click();
     const event = fresh.waitForEvent('download');
     await fresh.getByRole('button', { name: 'Download comparison (CSV)' }).click();
